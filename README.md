@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.6.0
+- **Version:** 0.7.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -23,14 +23,14 @@ npm run preview  # serve dist/
 | `Shift` | Run |
 | Mouse drag | Orbit camera |
 | Mouse wheel | Zoom |
-| `E` | Talk / read sign / collect hidden sparkle / advance dialog |
+| `E` | Talk / read sign / collect hidden sparkle / advance dialog (remappable in Menu → Settings) |
 | `F` | Fish when standing next to water (timing minigame) |
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
 | Menu | Music/SFX toggles + volume sliders, Outfit, 3 save slots, Export/Import, Medals |
 | Touch | Virtual joystick + E/F/M buttons on coarse-pointer devices |
-| `M` or `Esc` | Pause menu (party, bag, box, journal, save) |
+| `M` or `Esc` | Pause menu (party, bag, box, journal, save, accessibility & key remap) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
 ## Gameplay loop
@@ -46,16 +46,19 @@ npm run preview  # serve dist/
 9. Care for the 3 garden plots in Your Home: plant a Berry (`E`), water it, wait ~15s, then harvest 2 Berries. Berries heal 20 HP in battle.
 10. Play the daily minigame with Game Host Pip in Palmwind Town (alternates between Pukimon Dance timing and Berry Guess) for 150 coins + 2 Berries once per real day.
 11. Earn Medals for exploration, catches, fishing, hidden sparkles, gardening, minigames, and evolution. Unlock 3 Medals to earn a spinning Propeller Hat cosmetic.
-12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, JSON export/import, separate music/SFX mute + volume, and the game is installable as an offline PWA.
+12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, JSON export/import, separate music/SFX mute + volume, accessibility options (reduce motion, large text, high contrast) and key remapping, and the game is installable as an offline PWA.
+13. Challenge trainers by walking into their sightline, rematch them for scaling levels and rewards, and claim side quests from Quest Clerk Rani in Palmwind Town. Explore the two cave dungeons — **Mossy Cave** (Mosswood) and **Ember Mine** (Ember Ridge) — each with a keeper boss, guide NPC, signs, and hidden items.
+14. Hold **Power Band** (+15% attack) or **Guard Shell** (+15% defense) on a party Pukimon, or use an **Evolution Stone** from the party menu to evolve it immediately.
 
 ## Content
 
-- **Species (13):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk.
+- **Species (18):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, Cindercub → Flamemane, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk, Zapbun, Duneworm, Tidebub.
 - **Types:** Normal, Fire, Water, Grass, Spark, Rock with a simple effectiveness chart.
-- **Moves (15):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`.
+- **Moves (21):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`, `emberbite`, `aquajet`, `thornwhip`, `zapzap`, `rockroll`, `comettail`.
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
-- **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
-- **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP). Hidden sparkles on every map give bonus orbs, potions, and coins.
+- **Maps (10):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables + 2 cave dungeons (Mossy Cave, Ember Mine).
+- **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.
+- **Gameplay depth (v0.7.0):** trainer sightline auto-challenges; rematch scaling (+2 levels per rematch, capped 40, scaled rewards); 5 side quests claimed from Quest Clerk Rani; 2 cave dungeons with dark lighting/fog, keeper bosses, and guide NPCs; held items and Evolution Stone; accessibility settings (reduce motion, large text, high contrast) and remappable action keys persisted in localStorage; dynamic HUD key hints.
 - **Visual polish (v0.6.0):** rounded low-poly Pukimon with type-specific ears/tails/crests, blinking eyes, rounded stylized trainers with hair/skin/hat/backpack variety and 5-color outfit switching; SVG species portraits in starter picker, HUD, menu, box, and battle; self-hosted Fredoka font; glassmorphism panels, animated menus, gradient HP/XP bars, SVG item/UI icons, battle intro banners; gradient sky dome with stars and drifting clouds; toon-ish rim light, ACES tone mapping, swaying grass, foamy animated water, per-type move FX (fire/water/grass/spark/rock), evolution sparkles, footstep dust, and region landmarks (giant tree, volcano, lighthouse).
 - **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), separate music/SFX volume sliders + toggles, damage numbers, critical hits, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations, evolution and Warden battle camera cinematics.
 - **Weather in battle:** Rain (Tidal Shore) boosts Water ×1.25, Storm (Mosswood) boosts Spark ×1.25, Sun (Ember Ridge) boosts Fire ×1.25; shown as a battle badge and intro message. 6% chance an enemy gets distracted doing a silly dance.
@@ -77,12 +80,14 @@ src/
   data/
     species.ts            species, moves, type chart
     maps.ts               tile maps, warps, NPCs, trainers, signs, encounters
+    dungeons.ts           Mossy Cave + Ember Mine dungeon generators
     regions.ts            region metadata + palettes
     worldgen.ts           seeded 64x64 region generators (Mosswood, Ember, Tidal)
   game/
-    state.ts              Puki instances, XP/evolution, save/load, dex, box, coins
+    state.ts              Puki instances, XP/evolution/evolveNow, held items, save/load, dex, box, coins, rematches
     battle.ts             damage, crits, weather boosts, capture, wild generation, XP rewards
     achievements.ts       medal definitions + unlock sync
+    quests.ts             side quest definitions + claim rewards
   engine/
     models.ts             rounded procedural Pukimon + customizable trainer meshes
     sky.ts                gradient sky dome, stars, drifting clouds
@@ -94,6 +99,7 @@ src/
     battle-ui.ts          battle HUD, banners, portraits, menus, damage numbers, flash
     portraits.ts          procedural SVG species portraits
     icons.ts              inline SVG UI/item icons
+    settings.ts           accessibility + key remap persistence
     cinematics.ts         fade-to-black transitions, loading bar, region title cards
 public/                   PWA manifest, service worker, icon, Fredoka font (OFL)
 docs/                     PRD, changelog, workflow, reverse-engineering notes

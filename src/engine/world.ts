@@ -107,13 +107,18 @@ export class World {
 
   private addTile(x: number, z: number, ch: string): void {
     const p = this.palette;
-    const indoor = this.map.id === 'center' || this.map.id === 'home';
+    const cave = !!this.map.cave;
+    const indoor = this.map.id === 'center' || this.map.id === 'home' || cave;
     const cx = x + 0.5;
     const cz = z + 0.5;
     const alt = (x + z) % 2 === 0;
 
     if (indoor) {
-      this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0xb89468 : 0xae8a5f) : 0xcdb78f, cx, 0.01, cz);
+      if (cave) {
+        this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0x5a554e : 0x524d46) : (alt ? 0x4b4742 : 0x433f3a), cx, 0.01, cz);
+      } else {
+        this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0xb89468 : 0xae8a5f) : 0xcdb78f, cx, 0.01, cz);
+      }
     } else if (ch === '=' || ch === 'D') {
       this.addPlane(alt ? p.pathA : p.pathB, cx, 0.01, cz);
     } else if (ch === '~') {
@@ -147,8 +152,13 @@ export class World {
       }
       case '#': {
         if (indoor) {
-          this.addBox(alt ? 0xf2e6c9 : 0xe7d8b6, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
-          this.addBox(0x8a6a4a, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
+          if (cave) {
+            this.addBox(alt ? 0x3a3836 : 0x343230, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
+            this.addBox(0x262422, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
+          } else {
+            this.addBox(alt ? 0xf2e6c9 : 0xe7d8b6, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
+            this.addBox(0x8a6a4a, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
+          }
         } else {
           this.addBox(p.rock, undefined, true, cx, 0.41, cz, 0.92, 0.82, 0.92, ((x * 7 + z * 13) % 5) * 0.08);
           this.addBox(0xa3a8b0, undefined, true, cx, 0.92, cz, 0.5, 0.3, 0.5);

@@ -11,6 +11,7 @@ export interface PukiInst {
   def: number;
   spd: number;
   moves: string[];
+  held?: 'band' | 'shell';
 }
 
 export interface Bag {
@@ -18,6 +19,9 @@ export interface Bag {
   potion: number;
   greatorb: number;
   berry: number;
+  band: number;
+  shell: number;
+  evostone: number;
 }
 
 export interface GardenPlot {
@@ -50,6 +54,7 @@ export interface GameState {
   stats?: GameStats;
   garden?: Record<string, GardenPlot>;
   outfit?: number;
+  rematches?: Record<string, number>;
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -135,6 +140,22 @@ export function evolveCheck(p: PukiInst): string | null {
   return from;
 }
 
+export function evolveNow(p: PukiInst): string | null {
+  const sp = SPECIES[p.species];
+  if (!sp.evolvesTo || !SPECIES[sp.evolvesTo]) return null;
+  const from = p.species;
+  p.species = sp.evolvesTo;
+  const st = statsFor(p.species, p.level);
+  const hpGain = st.maxHp - p.maxHp;
+  p.maxHp = st.maxHp;
+  p.atk = st.atk;
+  p.def = st.def;
+  p.spd = st.spd;
+  p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpGain));
+  p.moves = [...SPECIES[p.species].moves];
+  return from;
+}
+
 export function firstAliveIndex(party: PukiInst[]): number {
   return party.findIndex((p) => p.hp > 0);
 }
@@ -142,7 +163,7 @@ export function firstAliveIndex(party: PukiInst[]): number {
 export function newGame(starterId: string): GameState {
   return {
     party: [createPuki(starterId, 5)],
-    bag: { orb: 5, potion: 3, greatorb: 0, berry: 2 },
+    bag: { orb: 5, potion: 3, greatorb: 0, berry: 2, band: 0, shell: 0, evostone: 0 },
     box: [],
     coins: 200,
     map: 'town',
@@ -155,6 +176,7 @@ export function newGame(starterId: string): GameState {
     stats: { battles: 0, catches: 0, fishing: 0, hidden: 0, minigames: 0, harvests: 0 },
     garden: {},
     outfit: 0,
+    rematches: {},
   };
 }
 
@@ -175,6 +197,9 @@ function normalizeState(raw: unknown): GameState | null {
   if (typeof data.bag.potion !== 'number') data.bag.potion = 3;
   if (typeof data.bag.greatorb !== 'number') data.bag.greatorb = 0;
   if (typeof data.bag.berry !== 'number') data.bag.berry = 0;
+  if (typeof data.bag.band !== 'number') data.bag.band = 0;
+  if (typeof data.bag.shell !== 'number') data.bag.shell = 0;
+  if (typeof data.bag.evostone !== 'number') data.bag.evostone = 0;
   const st = data.stats;
   data.stats = {
     battles: typeof st?.battles === 'number' ? st.battles : 0,
@@ -186,6 +211,7 @@ function normalizeState(raw: unknown): GameState | null {
   };
   if (!data.garden || typeof data.garden !== 'object') data.garden = {};
   if (typeof data.outfit !== 'number') data.outfit = 0;
+  if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
   return data;
 }
 

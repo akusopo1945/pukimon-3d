@@ -27,7 +27,9 @@ export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: strin
   const eff = effectiveness(move.type, defSpecies.type);
   const crit = rng() < 1 / 16;
   const boost = (weather === 'rain' && move.type === 'water') || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire') ? 1.25 : 1;
-  const base = Math.floor(((2 * attacker.level) / 5 + 2) * move.power * attacker.atk / defender.def / 50) + 2;
+  const atk = attacker.atk * (attacker.held === 'band' ? 1.15 : 1);
+  const def = defender.def * (defender.held === 'shell' ? 1.15 : 1);
+  const base = Math.floor(((2 * attacker.level) / 5 + 2) * move.power * atk / def / 50) + 2;
   const rand = 0.85 + rng() * 0.15;
   const dmg = Math.max(1, Math.floor(base * eff * rand * boost * (crit ? 1.5 : 1)));
   return { dmg, eff, missed: false, crit };

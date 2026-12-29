@@ -236,3 +236,38 @@ html, body { font-family: 'Fredoka', 'Trebuchet MS', 'Segoe UI', system-ui, sans
   .starter-portrait { width: 96px; height: 96px; }
   .title-logo h1 { letter-spacing: 2px; }
 }
+
+/* ===== v0.7.0 Gameplay depth UI ===== */
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.row-actions .btn { padding: 8px 11px; font-size: 13px; }
+.adv-settings { margin: 10px 0 4px; background: rgba(16,26,38,.6); border: 2px solid #33475c; border-radius: 12px; padding: 8px 12px; }
+.adv-settings summary { cursor: pointer; font-weight: 700; font-size: 14px; color: #ffcf4a; }
+.adv-settings .settings-grid { background: rgba(12,20,30,.55); }
+.key-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
+.key-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; background: #1a2734; border: 2px solid #33475c; border-radius: 9px; padding: 6px 9px; }
+.key-row select { background: #16202b; color: #f4f1e8; border: 2px solid #3a5168; border-radius: 7px; padding: 4px 6px; font: 700 13px 'Fredoka', sans-serif; }
+
+/* Accessibility */
+html.a11y-reduce-motion *, html.a11y-reduce-motion *::before, html.a11y-reduce-motion *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  scroll-behavior: auto !important;
+}
+html.a11y-large-text #ui { zoom: 1.12; }
+html.a11y-large-text .btn, html.a11y-large-text .battle-btn { font-size: 17px; }
+html.a11y-contrast .panel, html.a11y-contrast .dialog-box, html.a11y-contrast .battle-info, html.a11y-contrast .battle-msg, html.a11y-contrast .fish-panel {
+  border-color: #ffffff !important;
+  background: #0a1018 !important;
+  backdrop-filter: none !important;
+}
+html.a11y-contrast .menu-row, html.a11y-contrast .party-chip, html.a11y-contrast .map-chip, html.a11y-contrast .icon-btn, html.a11y-contrast .battle-btn, html.a11y-contrast .btn {
+  background: #101a26 !important;
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+}
+html.a11y-contrast .btn, html.a11y-contrast .battle-btn { box-shadow: 0 3px 0 #000 !important; }
+html.a11y-contrast .sub, html.a11y-contrast .hint-bar, html.a11y-contrast .dex { color: #ffffff !important; }
+html.a11y-contrast .battle-msg { color: #ffffff !important; }
+html.a11y-contrast .battle-msg .more { color: #ffcf4a !important; }
+html.a11y-contrast .interact-prompt, html.a11y-contrast .toast { background: #000 !important; color: #fff !important; border-color: #fff !important; }

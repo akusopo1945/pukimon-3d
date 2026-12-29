@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.0 — Gameplay depth & accessibility
+
+- **Trainer sightline:** trainers with teams spot the player within 4.2 tiles and auto-challenge (4s cooldown); post-battle dialog reflects rematches.
+- **Rematch scaling:** `rematches[npcId]` increments per win; enemy levels +2 per rematch (cap 40), scaled coin/orb rewards, REMATCH / WARDEN REMATCH banners.
+- **Dungeons:** new `mossycave` and `embermine` 24×20 sub-maps (`src/data/dungeons.ts`) with carved warps from Mosswood and Ember Ridge, dark cave rendering/fog, keeper bosses (Burl, Druk), guide NPCs, signs, and hidden items (band, shell, evostone, greatorb).
+- **Side quests:** 5 quests (`src/game/quests.ts`) claimed from Quest Clerk Rani in Palmwind Town; rewards orbs, potions, coins, Power Band, Guard Shell, Evolution Stone; shown in Journal.
+- **New content:** 4 species (Cindercub → Flamemane, Zapbun, Duneworm, Tidebub), 6 moves (Ember Bite, Aqua Jet, Thorn Whip, Zap Zap, Rock Roll, Comet Tail), held items Power Band (+15% atk) and Guard Shell (+15% def), Evolution Stone instant-evolve via `evolveNow`.
+- **Accessibility:** reduce motion (suppresses camera shake), large text, high contrast toggles persisted in `pukimon3d_a11y`; remappable action keys (`pukimon3d_keys`) with validated options and live-updating HUD hints/menu label.
+- **PWA/docs:** service worker cache bumped to v4; README/PRD/changelog/workflow updated; package version 0.7.0.
+- **Verified:** `npm run build` passes; BFS validation passes for all 10 maps; runtime tests pass (quests, evolveNow, held item damage, a11y/key settings persistence, old-save normalize, cave World builds).
+
 ## v0.6.0 — Visual & character polish
 
 - **Characters:** rebuilt Pukimon meshes with rounded forms, type-specific ears, tails, crests, snouts, paws, and expressive eyes with blink animation in battle; rounded trainers with varied skin/hair/pants, hats, backpacks, and per-NPC scaling (kid/elder); player outfit switching (5 colors) in pause menu.

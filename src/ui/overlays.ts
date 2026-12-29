@@ -5,6 +5,8 @@ import type { GameState } from '../game/state';
 import type { AudioSettings } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
+import { QUESTS } from '../game/quests';
+import { KEY_OPTIONS, keyLabel, type A11ySettings, type KeyMap } from './settings';
 
 export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
@@ -17,8 +19,15 @@ export interface MenuCallbacks {
   onMap: () => void;
   onAchievements: () => void;
   onOutfit: () => void;
+  onHold: (idx: number) => void;
+  onEvolve: (idx: number) => void;
   onAudio: (settings: AudioSettings) => void;
+  onA11y: (settings: A11ySettings) => void;
+  onKeys: (keys: KeyMap) => void;
 }
+
+const hintText = (k: KeyMap) =>
+  `WASD move · Shift run · Drag orbit · ${keyLabel(k.interact)} interact · ${keyLabel(k.fish)} fish · ${keyLabel(k.journal)} journal · ${keyLabel(k.map)} map · ${keyLabel(k.sound)} sound · ${keyLabel(k.menu)} menu`;
 
 export class Overlays {
   private toastWrap: HTMLElement;
@@ -94,13 +103,22 @@ export class Overlays {
     this.root.append(el);
   }
 
+  setKeyHints(keys: KeyMap): void {
+    const h = this.root.querySelector('[data-hint]');
+    if (h) h.textContent = hintText(keys);
+    const m = this.root.querySelector('[data-menu]');
+    if (m) m.innerHTML = `${icon('journal', 14)} Menu (${keyLabel(keys.menu)})`;
+  }
+
   createHud(
     onMenu: () => void,
     onInteract?: () => void,
     onFish?: () => void,
     onMove?: (x: number, y: number) => void,
+    keys?: KeyMap,
   ): void {
     this.hideHud();
+    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM' };
     const hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
@@ -109,10 +127,10 @@ export class Overlays {
         <div class="party-mini" data-party></div>
       </div>
       <div class="hud-topright">
-        <button class="icon-btn" data-menu>${icon('journal', 14)} Menu (M)</button>
+        <button class="icon-btn" data-menu>${icon('journal', 14)} Menu (${keyLabel(k.menu)})</button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
-      <div class="hint-bar">WASD move · Shift run · Drag orbit · E interact · F fish · J journal · Tab map · N sound · M menu</div>
+      <div class="hint-bar" data-hint>${hintText(k)}</div>
       <div class="touch-controls">
         <div class="joy" data-joy><i data-knob></i></div>
         <div class="touch-btns">
@@ -266,7 +284,7 @@ export class Overlays {
     });
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -285,7 +303,11 @@ export class Overlays {
             <b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP</span>
             <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           </div>
-          <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} Potion</button>
+          <div class="row-actions">
+            <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} Potion</button>
+            <button class="btn alt" data-hold="${i}" ${p.held || state.bag.band > 0 || state.bag.shell > 0 ? '' : 'disabled'}>${p.held ? `Held: ${p.held === 'band' ? 'Band' : 'Shell'}` : 'Hold'}</button>
+            <button class="btn alt" data-evolve="${i}" ${state.bag.evostone > 0 && SPECIES[p.species].evolvesTo ? '' : 'disabled'}>${icon('medal', 13)} Stone</button>
+          </div>
         </div>`;
       }).join('');
       const dex = state.dex ?? {};
@@ -293,7 +315,7 @@ export class Overlays {
       const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
       const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
       panel.innerHTML = `
-        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b> · ${icon('greatorb', 13)} <b>${state.bag.greatorb}</b> · ${icon('potion', 13)} <b>${state.bag.potion}</b> · ${icon('berry', 13)} <b>${state.bag.berry}</b></span></div>
+        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b> · ${icon('greatorb', 13)} <b>${state.bag.greatorb}</b> · ${icon('potion', 13)} <b>${state.bag.potion}</b> · ${icon('berry', 13)} <b>${state.bag.berry}</b> · ${icon('medal', 13)} <b>${state.bag.evostone}</b> · Band <b>${state.bag.band}</b> · Shell <b>${state.bag.shell}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="settings-grid">
           <label class="setting-row"><input type="checkbox" data-music-on ${audio.musicOn ? 'checked' : ''}> Music</label>
@@ -301,6 +323,23 @@ export class Overlays {
           <label class="setting-row"><input type="checkbox" data-sfx-on ${audio.sfxOn ? 'checked' : ''}> SFX</label>
           <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
         </div>
+        <details class="adv-settings">
+          <summary>Accessibility & Controls</summary>
+          <div class="settings-grid">
+            <label class="setting-row"><input type="checkbox" data-a11y-motion ${a11y.reduceMotion ? 'checked' : ''}> Reduce motion</label>
+            <span class="sub">Disables UI animations and camera shake</span>
+            <label class="setting-row"><input type="checkbox" data-a11y-text ${a11y.largeText ? 'checked' : ''}> Large text</label>
+            <span class="sub">Scales UI larger</span>
+            <label class="setting-row"><input type="checkbox" data-a11y-contrast ${a11y.contrast ? 'checked' : ''}> High contrast</label>
+            <span class="sub">Stronger borders and brighter text</span>
+          </div>
+          <div class="key-grid">
+            ${([['interact', 'Interact'], ['fish', 'Fish'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+              <label class="key-row">${label}
+                <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+              </label>`).join('')}
+          </div>
+        </details>
         <div class="menu-actions">
           <button class="btn alt" data-map>${icon('map', 14)} Map</button>
           <button class="btn alt" data-journal>${icon('journal', 14)} Journal</button>
@@ -320,6 +359,18 @@ export class Overlays {
           render();
         };
       });
+      panel.querySelectorAll<HTMLButtonElement>('[data-hold]').forEach((b) => {
+        b.onclick = () => {
+          cb.onHold(Number(b.dataset.hold));
+          render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-evolve]').forEach((b) => {
+        b.onclick = () => {
+          cb.onEvolve(Number(b.dataset.evolve));
+          render();
+        };
+      });
       const audioNow = (): AudioSettings => ({
         musicOn: panel.querySelector<HTMLInputElement>('[data-music-on]')!.checked,
         sfxOn: panel.querySelector<HTMLInputElement>('[data-sfx-on]')!.checked,
@@ -329,6 +380,23 @@ export class Overlays {
       panel.querySelectorAll<HTMLInputElement>('[data-music-on],[data-sfx-on],[data-music-vol],[data-sfx-vol]').forEach((inp) => {
         inp.oninput = () => cb.onAudio(audioNow());
         inp.onchange = () => cb.onAudio(audioNow());
+      });
+      const a11yNow = (): A11ySettings => ({
+        reduceMotion: panel.querySelector<HTMLInputElement>('[data-a11y-motion]')!.checked,
+        largeText: panel.querySelector<HTMLInputElement>('[data-a11y-text]')!.checked,
+        contrast: panel.querySelector<HTMLInputElement>('[data-a11y-contrast]')!.checked,
+      });
+      panel.querySelectorAll<HTMLInputElement>('[data-a11y-motion],[data-a11y-text],[data-a11y-contrast]').forEach((inp) => {
+        inp.onchange = () => cb.onA11y(a11yNow());
+      });
+      panel.querySelectorAll<HTMLSelectElement>('[data-key]').forEach((sel) => {
+        sel.onchange = () => {
+          const next: KeyMap = { ...keys };
+          const field = sel.dataset.key as keyof KeyMap;
+          next[field] = sel.value;
+          keys = next;
+          cb.onKeys(next);
+        };
       });
       panel.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => cb.onMap();
       panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
@@ -418,6 +486,11 @@ export class Overlays {
       { title: 'Win a daily minigame', done: (state.stats?.minigames ?? 0) >= 1, hint: 'Talk to Game Host Pip in Palmwind Town.' },
       { title: 'Harvest berries at home', done: (state.stats?.harvests ?? 0) >= 1, hint: 'Plant, water, then harvest a garden plot in Your Home.' },
       { title: 'Collect 3 hidden sparkles', done: (state.stats?.hidden ?? 0) >= 3, hint: `Found so far: ${state.stats?.hidden ?? 0}` },
+      ...QUESTS.map((q) => ({
+        title: `Side Quest: ${q.title}${state.flags[`quest_${q.id}`] ? ' (claimed)' : ''}`,
+        done: q.done(state),
+        hint: `${q.desc} Claim rewards from Quest Clerk Rani in Palmwind Town.`,
+      })),
     ];
     const rows = quests.map((q) => `<div class="menu-row">
       <div class="info"><b>${q.done ? '✓' : '○'} ${q.title}</b><div class="sub">${q.hint}</div></div>

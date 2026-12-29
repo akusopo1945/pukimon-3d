@@ -1,4 +1,5 @@
 import { generateEmber, generateMosswood, generateTidal } from './worldgen';
+import { generateEmberMine, generateMossyCave } from './dungeons';
 
 export interface NpcDef {
   id: string;
@@ -7,7 +8,7 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift' | 'shop' | 'minigame';
+  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest';
   giftFlag?: string;
   facing?: number;
   team?: { species: string; level: number }[];
@@ -40,7 +41,7 @@ export interface EncounterEntry {
 export interface HiddenItemDef {
   x: number;
   z: number;
-  item: 'orb' | 'greatorb' | 'potion' | 'coins';
+  item: 'orb' | 'greatorb' | 'potion' | 'coins' | 'evostone' | 'band' | 'shell';
   amount: number;
 }
 
@@ -55,6 +56,7 @@ export interface MapDef {
   encounters: EncounterEntry[];
   hidden?: HiddenItemDef[];
   garden?: { x: number; z: number }[];
+  cave?: boolean;
   music: string;
 }
 
@@ -101,6 +103,7 @@ export const MAPS: Record<string, MapDef> = {
       { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
       { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
       { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 150 coins — and maybe a silly dance!'] },
+      { id: 'quest_rani', name: 'Quest Clerk Rani', x: 22, z: 8, color: 0x4ad8ff, kind: 'quest', dialog: ['Got proof of your adventures? I hand out rewards for side quests!', 'Come back when you have finished a quest.'] },
     ],
     signs: [
       { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },
@@ -315,6 +318,8 @@ export const MAPS: Record<string, MapDef> = {
 MAPS.mosswood = generateMosswood();
 MAPS.ember = generateEmber();
 MAPS.tidal = generateTidal();
+MAPS.mossycave = generateMossyCave();
+MAPS.embermine = generateEmberMine();
 
 export function getMap(id: string): MapDef {
   const m = MAPS[id];

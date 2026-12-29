@@ -1,0 +1,89 @@
+export interface A11ySettings {
+  reduceMotion: boolean;
+  largeText: boolean;
+  contrast: boolean;
+}
+
+export interface KeyMap {
+  interact: string;
+  fish: string;
+  journal: string;
+  map: string;
+  sound: string;
+  menu: string;
+}
+
+export const DEFAULT_KEYS: KeyMap = {
+  interact: 'KeyE',
+  fish: 'KeyF',
+  journal: 'KeyJ',
+  map: 'Tab',
+  sound: 'KeyN',
+  menu: 'KeyM',
+};
+
+export const KEY_OPTIONS: { code: string; label: string }[] = [
+  { code: 'KeyE', label: 'E' },
+  { code: 'KeyF', label: 'F' },
+  { code: 'KeyJ', label: 'J' },
+  { code: 'KeyK', label: 'K' },
+  { code: 'KeyL', label: 'L' },
+  { code: 'KeyN', label: 'N' },
+  { code: 'KeyM', label: 'M' },
+  { code: 'KeyQ', label: 'Q' },
+  { code: 'KeyR', label: 'R' },
+  { code: 'KeyT', label: 'T' },
+  { code: 'KeyG', label: 'G' },
+  { code: 'KeyH', label: 'H' },
+  { code: 'Tab', label: 'Tab' },
+  { code: 'Space', label: 'Space' },
+];
+
+export function keyLabel(code: string): string {
+  return KEY_OPTIONS.find((k) => k.code === code)?.label ?? code.replace(/^Key/, '');
+}
+
+export function loadA11y(): A11ySettings {
+  try {
+    const raw = localStorage.getItem('pukimon3d_a11y');
+    if (raw) {
+      const d = JSON.parse(raw) as Partial<A11ySettings>;
+      return { reduceMotion: !!d.reduceMotion, largeText: !!d.largeText, contrast: !!d.contrast };
+    }
+  } catch { /* ignore */ }
+  return { reduceMotion: false, largeText: false, contrast: false };
+}
+
+export function saveA11y(a: A11ySettings): void {
+  try { localStorage.setItem('pukimon3d_a11y', JSON.stringify(a)); } catch { /* ignore */ }
+}
+
+export function applyA11y(a: A11ySettings): void {
+  const cl = document.documentElement.classList;
+  cl.toggle('a11y-reduce-motion', a.reduceMotion);
+  cl.toggle('a11y-large-text', a.largeText);
+  cl.toggle('a11y-contrast', a.contrast);
+}
+
+export function loadKeys(): KeyMap {
+  try {
+    const raw = localStorage.getItem('pukimon3d_keys');
+    if (raw) {
+      const d = JSON.parse(raw) as Partial<KeyMap>;
+      const valid = (v: unknown, def: string) => (typeof v === 'string' && KEY_OPTIONS.some((k) => k.code === v) ? v : def);
+      return {
+        interact: valid(d.interact, DEFAULT_KEYS.interact),
+        fish: valid(d.fish, DEFAULT_KEYS.fish),
+        journal: valid(d.journal, DEFAULT_KEYS.journal),
+        map: valid(d.map, DEFAULT_KEYS.map),
+        sound: valid(d.sound, DEFAULT_KEYS.sound),
+        menu: valid(d.menu, DEFAULT_KEYS.menu),
+      };
+    }
+  } catch { /* ignore */ }
+  return { ...DEFAULT_KEYS };
+}
+
+export function saveKeys(k: KeyMap): void {
+  try { localStorage.setItem('pukimon3d_keys', JSON.stringify(k)); } catch { /* ignore */ }
+}

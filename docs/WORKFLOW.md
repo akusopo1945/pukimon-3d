@@ -27,11 +27,11 @@ Before committing:
 
 1. `npm run build` — strict TypeScript + Vite production build.
 2. Map validation script (esbuild bundle + node): every map row width matches, all warp tiles are walkable and reachable, arrival tiles are walkable and not warps, NPCs/signs are reachable and not on blocked tiles, hidden items are walkable and reachable.
-3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit smoke test, audio settings persistence, `World.buildAsync` for all regions, garden plots update, hidden meshes exist.
-4. Model test (esbuild bundle + node): `buildCreature` for all 13 species (mesh count + eyes) and `buildTrainer` userData (shirtMats/eyes).
-3. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
-4. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue.
-5. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200.
+3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit/held-item smoke test, quests claim, `evolveNow`, a11y/key settings persistence, audio settings persistence, `World.buildAsync` for all regions + caves, garden plots update, hidden meshes exist.
+4. Model test (esbuild bundle + node): `buildCreature` for all 18 species (mesh count + eyes) and `buildTrainer` userData (shirtMats/eyes).
+5. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
+6. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue, cave entry, sightline challenge, rematch, quest claim, a11y/key remap.
+7. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200 (service worker cache is versioned; hard refresh if stale).
 
 ## 4. Reverse engineering workflow (REA)
 
@@ -69,7 +69,7 @@ tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
 
 ## 6. Save data
 
-- Key: `localStorage["pukimon3d_save_v1"]`.
+- Keys: active slots `pukimon3d_save_slot_1..3`, legacy `pukimon3d_save_v1`, settings `pukimon3d_a11y`, `pukimon3d_keys`, `pukimon3d_sound`.
 - Shape: `{ party, bag, box, coins, map, px, pz, camYaw, timeOfDay, flags, dex }`; optional fields defaulted on load.
 - Broken/blocked positions are reset to `town (13.5, 16.5)`; unknown maps reject the save.
 - Big maps are generated deterministically in `src/data/worldgen.ts`; after editing generators re-run map validation (row widths, warps/arrivals, NPC/sign reachability) before committing.

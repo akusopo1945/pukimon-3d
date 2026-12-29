@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.6.0 · Status: active prototype
+Version 0.7.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -126,6 +126,16 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Battle FX:** `moveFx(side, type, color)` type-specific particle patterns; `sparkle(side)` evolution burst; battle banner overlay.
 - **UI:** self-hosted Fredoka variable font, glass panels, entrance animations, touch joystick + buttons (coarse pointer media query).
 
+## 5.14 Gameplay depth & accessibility (v0.7.0)
+
+- **Trainer sightline:** trainers with teams auto-challenge the player when within 4.2 tiles and roughly facing/in front (4s cooldown after battle); defeated trainers can be rematched.
+- **Rematch scaling:** `GameState.rematches[npcId]` counts wins; enemy levels rise by +2 per rematch (cap 40); rewards scale with rematch count; banner shows REMATCH / WARDEN REMATCH.
+- **Dungeons:** `mossycave` and `embermine` sub-maps (24×20) generated in `src/data/dungeons.ts`, entered via carved warps from Mosswood and Ember Ridge; cave flag switches dark lighting/fog, no weather. Each has a keeper boss, guide NPC, sign, and 3 hidden items.
+- **Side quests:** `QUESTS` in `src/game/quests.ts` (catch 2, fish 1, visit 4 regions, catch a Spark-type, defeat both cave keepers); claimed from Quest Clerk Rani in town; rewards include orbs, potions, coins, Power Band, Guard Shell, Evolution Stone; tracked with `quest_*` flags and shown in Journal.
+- **New content:** species Cindercub → Flamemane, Zapbun, Duneworm, Tidebub; moves Ember Bite, Aqua Jet, Thorn Whip, Zap Zap, Rock Roll, Comet Tail; held items Power Band (+15% atk) and Guard Shell (+15% def) applied in `calcDamage`; Evolution Stone via `evolveNow(p)` from the party menu.
+- **Accessibility:** `pukimon3d_a11y` stores reduceMotion/largeText/contrast, applied as root classes `a11y-reduce-motion`, `a11y-large-text`, `a11y-contrast`; reduce motion suppresses camera shake; key remap `pukimon3d_keys` for interact/fish/journal/map/sound/menu with validated defaults; HUD hint bar and menu button update live.
+- **PWA:** service worker cache bumped to `pukimon3d-v4`.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -144,5 +154,4 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **v0.7.0:** trainer sightline auto-challenges, dungeon/cave sub-maps, rematch scaling, more quests/NPCs.
-- **Later:** trading/battle link, leaderboards, accessibility options (remappable keys, reduced motion).
+- **Later:** trading/battle link, leaderboards, more regions/dungeons, manual browser QA pass and economy/level balance tuning.

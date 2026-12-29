@@ -129,6 +129,7 @@ export function generateMosswood(): MapDef {
   const warps: WarpDef[] = [
     { x: 32, z: 63, to: 'town', toX: 11, toZ: 1, label: 'Palmwind Town' },
     { x: 63, z: 30, to: 'ember', toX: 2, toZ: 32, label: 'Ember Ridge' },
+    { x: 38, z: 42, to: 'mossycave', toX: 11, toZ: 18, label: 'Mossy Cave' },
   ];
   const npcs: NpcDef[] = [
     {
@@ -170,10 +171,12 @@ export function generateMosswood(): MapDef {
     ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 32, z: 63, r: 3 },
     { x: 63, z: 30, r: 3 },
+    { x: 38, z: 42, r: 3 },
   ];
   g.circle(14, 44, 4, '~');
   g.circle(30, 50, 2, '~');
   g.carve([[32, 63], [32, 36], [20, 36], [20, 16], [44, 16], [62, 16], [62, 30], [63, 30]]);
+  g.carve([[32, 36], [32, 42], [38, 42]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
   for (const h of hidden) g.reserve(h.x, h.z, 1);
@@ -207,6 +210,7 @@ export function generateEmber(): MapDef {
   const warps: WarpDef[] = [
     { x: 1, z: 32, to: 'mosswood', toX: 62, toZ: 30, label: 'Mosswood' },
     { x: 32, z: 63, to: 'tidal', toX: 2, toZ: 32, label: 'Tidal Shore' },
+    { x: 25, z: 25, to: 'embermine', toX: 11, toZ: 18, label: 'Ember Mine' },
   ];
   const npcs: NpcDef[] = [
     {
@@ -248,6 +252,7 @@ export function generateEmber(): MapDef {
     ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 1, z: 32, r: 3 },
     { x: 32, z: 63, r: 3 },
+    { x: 25, z: 25, r: 3 },
   ];
   for (let i = 0; i < 9; i++) {
     const cx = 6 + Math.floor(rnd() * (W - 12));
@@ -257,6 +262,7 @@ export function generateEmber(): MapDef {
   }
   g.carve([[1, 32], [32, 32], [32, 63]]);
   g.carve([[32, 32], [46, 32], [46, 20]]);
+  g.carve([[32, 32], [25, 32], [25, 25]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
   for (const h of hidden) g.reserve(h.x, h.z, 1);
