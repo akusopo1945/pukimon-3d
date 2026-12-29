@@ -1,0 +1,197 @@
+export interface NpcDef {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  color: number;
+  dialog: string[];
+  kind?: 'heal' | 'gift';
+  giftFlag?: string;
+  facing?: number;
+}
+
+export interface SignDef {
+  x: number;
+  z: number;
+  text: string;
+}
+
+export interface WarpDef {
+  x: number;
+  z: number;
+  to: string;
+  toX: number;
+  toZ: number;
+  label?: string;
+}
+
+export interface EncounterEntry {
+  species: string;
+  weight: number;
+  min: number;
+  max: number;
+}
+
+export interface MapDef {
+  id: string;
+  name: string;
+  rows: string[];
+  warps: WarpDef[];
+  npcs: NpcDef[];
+  signs: SignDef[];
+  encounters: EncounterEntry[];
+  music: string;
+}
+
+// Legend: . grass  , tall grass  = path  ~ water  T tree  # rock  F flower
+//         H house wall  D door (walkable, warps)  f fence  S sign  o Puki Center roof
+export const MAPS: Record<string, MapDef> = {
+  town: {
+    id: 'town',
+    name: 'Palmwind Town',
+    music: 'palmwind',
+    rows: [
+      'TTTTTTTTTTTTTTTTTTTTTTTT',
+      'T......................T',
+      'T..HHHHH.......HHHHH...T',
+      'T..HHHHH.......HHHHH...T',
+      'T..HHDHH.......HHDHH...T',
+      'T....=..........S=.....T',
+      'T....==============....T',
+      'T....=...........=.....T',
+      'T....=====...=====.....T',
+      'T........=...=.........T',
+      'T..,,,,,.=====.F.......T',
+      'T..,,,,,.......F.......T',
+      'T..,,,,,..ooooo........T',
+      'T.........ooooo........T',
+      'T.........ooDoo........T',
+      'T............=.........T',
+      'T...........S=....,,,,.T',
+      'T............=....,,,,.T',
+      'T............=....,,,,.T',
+      'TTTTTTTTTTTTT.TTTTTTTTTT',
+    ],
+    warps: [
+      { x: 5, z: 4, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
+      { x: 12, z: 14, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
+      { x: 13, z: 19, to: 'route', toX: 8, toZ: 1, label: 'Route 29' },
+    ],
+    npcs: [
+      { id: 'kid', name: 'Town Kid', x: 9, z: 10, color: 0x4a7bd1, dialog: ['Tall grass hides wild Pukimon!', 'Walk through it and one might jump out.'] },
+      { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.'] },
+      { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
+    ],
+    signs: [
+      { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },
+      { x: 12, z: 16, text: 'ROUTE 29 — South. Wild Pukimon ahead.' },
+    ],
+    encounters: [
+      { species: 'wispurr', weight: 60, min: 2, max: 4 },
+      { species: 'leafling', weight: 40, min: 2, max: 4 },
+    ],
+  },
+  route: {
+    id: 'route',
+    name: 'Route 29',
+    music: 'route29',
+    rows: [
+      'TTTTTTTT.TTTTTTTTT',
+      'T................T',
+      'T..,,,,,..,,,....T',
+      'T..,,,,,..,,,....T',
+      'T..,,,,,..,,,..F.T',
+      'T.........=......T',
+      'T..###....=......T',
+      'T..###....=..,,,.T',
+      'T.........=..,,,.T',
+      'T..,,,....=..,,,.T',
+      'T..,,,....=......T',
+      'T..,,,....=====..T',
+      'T.........=......T',
+      'T...~~~...=......T',
+      'T..~~~~~..=..,,,,T',
+      'T..~~~~~..=..,,,,T',
+      'T...~~~...=..,,,,T',
+      'T.........=..,,,,T',
+      'T.........=......T',
+      'T..,,,,,..=......T',
+      'T..,,,,,..=..##..T',
+      'T..,,,,,..=..##..T',
+      'T.........=......T',
+      'T..F......=......T',
+      'T....,,,,,=,,,,..T',
+      'T....,,,,,=,,,,..T',
+      'T....,,,,,=,,,,..T',
+      'T.........=......T',
+      'T........S.......T',
+      'TTTTTTTTTTTTTTTTTT',
+    ],
+    warps: [{ x: 8, z: 0, to: 'town', toX: 13, toZ: 18, label: 'Palmwind Town' }],
+    npcs: [
+      { id: 'scout', name: 'Scout Nela', x: 10, z: 11, color: 0xd1604a, dialog: ['Wild Pukimon here are stronger than in town.', 'Weaken one first, then toss an Orb!'] },
+    ],
+    signs: [{ x: 9, z: 28, text: 'ROUTE 29 — Palmwind Town: North.' }],
+    encounters: [
+      { species: 'leafling', weight: 30, min: 3, max: 6 },
+      { species: 'sparkit', weight: 30, min: 3, max: 6 },
+      { species: 'wispurr', weight: 22, min: 3, max: 5 },
+      { species: 'pebblo', weight: 18, min: 4, max: 6 },
+    ],
+  },
+  center: {
+    id: 'center',
+    name: 'Puki Center',
+    music: 'center',
+    rows: [
+      '###########',
+      '#.........#',
+      '#....=....#',
+      '#....=....#',
+      '#....=....#',
+      '#....=....#',
+      '#....=....#',
+      '#....=....#',
+      '#####=#####',
+    ],
+    warps: [{ x: 5, z: 8, to: 'town', toX: 12, toZ: 15, label: 'Palmwind Town' }],
+    npcs: [
+      {
+        id: 'nurse',
+        name: 'Nurse Lila',
+        x: 5,
+        z: 1,
+        color: 0xff7fa8,
+        kind: 'heal',
+        dialog: ['Welcome to the Puki Center!', 'Let me take care of your Pukimon.'],
+      },
+      {
+        id: 'gifter',
+        name: 'Aide Jono',
+        x: 2,
+        z: 5,
+        color: 0x3f9f8f,
+        kind: 'gift',
+        giftFlag: 'gift_orbs',
+        dialog: ['New trainer? Take these Puki Orbs!', 'Press B in battle to open your bag.'],
+      },
+    ],
+    signs: [],
+    encounters: [],
+  },
+};
+
+export function getMap(id: string): MapDef {
+  const m = MAPS[id];
+  if (!m) throw new Error('Unknown map: ' + id);
+  return m;
+}
+
+export function tileAt(map: MapDef, x: number, z: number): string {
+  if (z < 0 || z >= map.rows.length) return 'T';
+  const row = map.rows[z];
+  if (x < 0 || x >= row.length) return 'T';
+  return row[x];
+}
+
+export const BLOCKED = new Set(['T', '#', 'H', 'o', '~', 'f', 'S']);

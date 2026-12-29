@@ -1,0 +1,153 @@
+import { SPECIES } from '../data/species';
+
+export interface PukiInst {
+  uid: string;
+  species: string;
+  level: number;
+  xp: number;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  moves: string[];
+}
+
+export interface Bag {
+  orb: number;
+  potion: number;
+}
+
+export interface GameState {
+  party: PukiInst[];
+  bag: Bag;
+  map: string;
+  px: number;
+  pz: number;
+  camYaw: number;
+  flags: Record<string, boolean>;
+}
+
+const SAVE_KEY = 'pukimon3d_save_v1';
+
+let uidCounter = 0;
+function nextUid(): string {
+  uidCounter += 1;
+  return `${Date.now().toString(36)}-${uidCounter}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+export function statsFor(speciesId: string, level: number) {
+  const s = SPECIES[speciesId];
+  const calc = (base: number) => Math.floor((base * 2 * level) / 100) + 5;
+  return {
+    maxHp: Math.floor((s.base.hp * 2 * level) / 100) + level + 10,
+    atk: calc(s.base.atk),
+    def: calc(s.base.def),
+    spd: calc(s.base.spd),
+  };
+}
+
+export function createPuki(speciesId: string, level: number): PukiInst {
+  const s = SPECIES[speciesId];
+  if (!s) throw new Error('Unknown species ' + speciesId);
+  const st = statsFor(speciesId, level);
+  return {
+    uid: nextUid(),
+    species: speciesId,
+    level,
+    xp: 0,
+    hp: st.maxHp,
+    maxHp: st.maxHp,
+    atk: st.atk,
+    def: st.def,
+    spd: st.spd,
+    moves: [...s.moves],
+  };
+}
+
+export function xpNeed(level: number): number {
+  return level * level * 6;
+}
+
+export function gainXp(p: PukiInst, amount: number): number[] {
+  const ups: number[] = [];
+  p.xp += amount;
+  while (p.level < 100 && p.xp >= xpNeed(p.level)) {
+    p.xp -= xpNeed(p.level);
+    p.level += 1;
+    const st = statsFor(p.species, p.level);
+    const hpGain = st.maxHp - p.maxHp;
+    p.maxHp = st.maxHp;
+    p.atk = st.atk;
+    p.def = st.def;
+    p.spd = st.spd;
+    p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpGain));
+    ups.push(p.level);
+  }
+  return ups;
+}
+
+export function healParty(state: GameState): void {
+  for (const p of state.party) p.hp = p.maxHp;
+}
+
+export function firstAliveIndex(party: PukiInst[]): number {
+  return party.findIndex((p) => p.hp > 0);
+}
+
+export function newGame(starterId: string): GameState {
+  return {
+    party: [createPuki(starterId, 5)],
+    bag: { orb: 5, potion: 3 },
+    map: 'town',
+    px: 13.5,
+    pz: 16.5,
+    camYaw: 0,
+    flags: {},
+  };
+}
+
+export function saveGame(state: GameState): boolean {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasSave(): boolean {
+  try {
+    return localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function loadGame(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as GameState;
+    if (!data || !Array.isArray(data.party) || data.party.length === 0 || !data.bag) return null;
+    for (const p of data.party) {
+      if (!SPECIES[p.species] || typeof p.hp !== 'number' || typeof p.level !== 'number') return null;
+    }
+    if (typeof data.px !== 'number' || typeof data.pz !== 'number') return null;
+    if (!data.flags || typeof data.flags !== 'object') data.flags = {};
+    if (typeof data.camYaw !== 'number') data.camYaw = 0;
+    if (typeof data.bag.orb !== 'number') data.bag.orb = 5;
+    if (typeof data.bag.potion !== 'number') data.bag.potion = 3;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSave(): void {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    /* ignore */
+  }
+}

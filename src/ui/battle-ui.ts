@@ -1,0 +1,158 @@
+import { MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES } from '../data/species';
+import type { Bag, PukiInst } from '../game/state';
+
+type Side = 'player' | 'enemy';
+type Action = 'fight' | 'bag' | 'puki' | 'run';
+
+export class BattleUI {
+  readonly root: HTMLElement;
+  private infoEnemy: HTMLElement;
+  private infoPlayer: HTMLElement;
+  private msg: HTMLElement;
+  private menu: HTMLElement;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'battle-ui hidden';
+    this.root.innerHTML = `
+      <div class="battle-info enemy" data-enemy></div>
+      <div class="battle-info player" data-player></div>
+      <div class="battle-bottom">
+        <div class="battle-msg hidden" data-msg></div>
+        <div class="battle-menu hidden" data-menu></div>
+      </div>
+    `;
+    parent.append(this.root);
+    this.infoEnemy = this.root.querySelector<HTMLElement>('[data-enemy]')!;
+    this.infoPlayer = this.root.querySelector<HTMLElement>('[data-player]')!;
+    this.msg = this.root.querySelector<HTMLElement>('[data-msg]')!;
+    this.menu = this.root.querySelector<HTMLElement>('[data-menu]')!;
+  }
+
+  show(): void {
+    this.root.classList.remove('hidden');
+  }
+
+  hide(): void {
+    this.root.classList.add('hidden');
+    this.clearMenu();
+    this.msg.classList.add('hidden');
+  }
+
+  setInfo(side: Side, p: PukiInst): void {
+    const sp = SPECIES[p.species];
+    const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
+    const el = side === 'enemy' ? this.infoEnemy : this.infoPlayer;
+    el.innerHTML = `
+      <div class="name-row">
+        <span>${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
+        <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
+      </div>
+      <div class="hpbar ${cls}" style="height:10px;margin-top:8px"><i style="width:${pct}%"></i></div>
+      <div class="hp-num">${p.hp}/${p.maxHp} HP${side === 'player' ? ` · ${p.xp}/${p.level * p.level * 6} XP` : ''}</div>
+    `;
+  }
+
+  private clearMenu(): void {
+    this.menu.innerHTML = '';
+    this.menu.classList.add('hidden');
+    this.menu.classList.remove('single');
+  }
+
+  private renderMenu(html: string): void {
+    this.msg.classList.add('hidden');
+    this.menu.classList.remove('hidden');
+    this.menu.innerHTML = html;
+  }
+
+  message(text: string): Promise<void> {
+    return new Promise((resolve) => {
+      this.clearMenu();
+      this.msg.classList.remove('hidden');
+      this.msg.innerHTML = `<span>${text}</span><span class="more">▼</span>`;
+      const done = (e?: Event) => {
+        e?.preventDefault();
+        e?.stopPropagation();
+        this.msg.removeEventListener('click', done);
+        window.removeEventListener('keydown', onKey);
+        resolve();
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E') done(e);
+      };
+      this.msg.addEventListener('click', done);
+      window.addEventListener('keydown', onKey);
+    });
+  }
+
+  chooseAction(): Promise<Action> {
+    return new Promise((resolve) => {
+      this.renderMenu(`
+        <button class="battle-btn" data-a="fight">FIGHT<small>Choose a move</small></button>
+        <button class="battle-btn" data-a="bag">BAG<small>Orbs &amp; Potions</small></button>
+        <button class="battle-btn" data-a="puki">PUKI<small>Switch partner</small></button>
+        <button class="battle-btn" data-a="run">RUN<small>Try to escape</small></button>
+      `);
+      this.menu.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) => {
+        b.onclick = () => {
+          const a = b.dataset.a as Action;
+          this.clearMenu();
+          resolve(a);
+        };
+      });
+    });
+  }
+
+  chooseMove(p: PukiInst): Promise<number | null> {
+    return new Promise((resolve) => {
+      const buttons = p.moves.map((id, i) => {
+        const m = MOVES[id];
+        return `<button class="battle-btn move" data-i="${i}">${m.name}<small>${TYPE_NAMES[m.type]} · PWR ${m.power} · ACC ${m.accuracy}</small></button>`;
+      }).join('');
+      this.renderMenu(`${buttons}<button class="battle-btn back" data-i="-1" style="grid-column:1/-1">Back</button>`);
+      this.menu.querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.i);
+          this.clearMenu();
+          resolve(i < 0 ? null : i);
+        };
+      });
+    });
+  }
+
+  chooseBag(bag: Bag): Promise<'orb' | 'potion' | null> {
+    return new Promise((resolve) => {
+      this.renderMenu(`
+        <button class="battle-btn move" data-c="orb" ${bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>Catch a weakened wild Pukimon</small></button>
+        <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>Potion ×${bag.potion}<small>Heal 30 HP</small></button>
+        <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
+      `);
+      this.menu.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => {
+        b.onclick = () => {
+          const c = b.dataset.c!;
+          this.clearMenu();
+          resolve(c === 'back' ? null : (c as 'orb' | 'potion'));
+        };
+      });
+    });
+  }
+
+  chooseParty(party: PukiInst[], activeIdx: number): Promise<number | null> {
+    return new Promise((resolve) => {
+      const rows = party.map((p, i) => {
+        const sp = SPECIES[p.species];
+        const disabled = i === activeIdx || p.hp <= 0;
+        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${sp.name} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ' · active' : p.hp <= 0 ? ' · fainted' : ''}</small></button>`;
+      }).join('');
+      this.renderMenu(`${rows}<button class="battle-btn back" data-p="-1" style="grid-column:1/-1">Back</button>`);
+      this.menu.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.p);
+          this.clearMenu();
+          resolve(i < 0 ? null : i);
+        };
+      });
+    });
+  }
+}

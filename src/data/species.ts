@@ -1,0 +1,139 @@
+export type PukiType = 'normal' | 'fire' | 'water' | 'grass' | 'electric' | 'rock';
+
+export interface MoveDef {
+  id: string;
+  name: string;
+  type: PukiType;
+  power: number;
+  accuracy: number;
+  desc: string;
+}
+
+export interface SpeciesDef {
+  id: string;
+  name: string;
+  type: PukiType;
+  base: { hp: number; atk: number; def: number; spd: number };
+  catchRate: number;
+  colors: { body: number; accent: number; belly: number };
+  shape: 'quad' | 'biped' | 'blob';
+  moves: string[];
+  dex: string;
+}
+
+export const TYPE_NAMES: Record<PukiType, string> = {
+  normal: 'Normal',
+  fire: 'Fire',
+  water: 'Water',
+  grass: 'Grass',
+  electric: 'Spark',
+  rock: 'Rock',
+};
+
+export const TYPE_COLORS: Record<PukiType, string> = {
+  normal: '#b9b2a4',
+  fire: '#ff7a45',
+  water: '#4aa3ff',
+  grass: '#5cc46a',
+  electric: '#ffd23f',
+  rock: '#b08968',
+};
+
+export const MOVES: Record<string, MoveDef> = {
+  bump: { id: 'bump', name: 'Bump', type: 'normal', power: 40, accuracy: 100, desc: 'A plain body check.' },
+  swipe: { id: 'swipe', name: 'Claw Swipe', type: 'normal', power: 48, accuracy: 100, desc: 'A quick scratch.' },
+  cinder: { id: 'cinder', name: 'Cinder Pop', type: 'fire', power: 46, accuracy: 100, desc: 'A small burst of flame.' },
+  blazepounce: { id: 'blazepounce', name: 'Blaze Pounce', type: 'fire', power: 66, accuracy: 95, desc: 'A leaping fiery tackle.' },
+  splashdash: { id: 'splashdash', name: 'Splash Dash', type: 'water', power: 46, accuracy: 100, desc: 'A charging splash of water.' },
+  tidalcrash: { id: 'tidalcrash', name: 'Tidal Crash', type: 'water', power: 66, accuracy: 95, desc: 'A heavy crashing wave.' },
+  vinelash: { id: 'vinelash', name: 'Vine Lash', type: 'grass', power: 46, accuracy: 100, desc: 'Whips with a sharp vine.' },
+  bloom: { id: 'bloom', name: 'Bloom Burst', type: 'grass', power: 66, accuracy: 95, desc: 'Bursts of biting pollen.' },
+  sparknip: { id: 'sparknip', name: 'Spark Nip', type: 'electric', power: 46, accuracy: 100, desc: 'A static jolt.' },
+  thunderroll: { id: 'thunderroll', name: 'Thunder Roll', type: 'electric', power: 66, accuracy: 95, desc: 'Rolls in a crackling ball.' },
+  pebble: { id: 'pebble', name: 'Pebble Toss', type: 'rock', power: 46, accuracy: 100, desc: 'Hurls a small stone.' },
+  boulder: { id: 'boulder', name: 'Boulder Drop', type: 'rock', power: 70, accuracy: 90, desc: 'Drops a heavy boulder.' },
+};
+
+export const SPECIES: Record<string, SpeciesDef> = {
+  emberkit: {
+    id: 'emberkit',
+    name: 'Emberkit',
+    type: 'fire',
+    base: { hp: 45, atk: 54, def: 42, spd: 64 },
+    catchRate: 45,
+    colors: { body: 0xff7a3d, accent: 0xffd166, belly: 0xffe9c2 },
+    shape: 'quad',
+    moves: ['bump', 'swipe', 'cinder', 'blazepounce'],
+    dex: 'A playful pup whose tail tip smoulders. Sneezes tiny sparks when excited.',
+  },
+  tidepup: {
+    id: 'tidepup',
+    name: 'Tidepup',
+    type: 'water',
+    base: { hp: 52, atk: 48, def: 52, spd: 48 },
+    catchRate: 45,
+    colors: { body: 0x4aa3ff, accent: 0xbde8ff, belly: 0xe8f6ff },
+    shape: 'quad',
+    moves: ['bump', 'swipe', 'splashdash', 'tidalcrash'],
+    dex: 'Its floppy ears store water. It paddles through ponds without making a ripple.',
+  },
+  leafling: {
+    id: 'leafling',
+    name: 'Leafling',
+    type: 'grass',
+    base: { hp: 50, atk: 49, def: 54, spd: 44 },
+    catchRate: 45,
+    colors: { body: 0x5cc46a, accent: 0x2e8b4f, belly: 0xe4f7c9 },
+    shape: 'biped',
+    moves: ['bump', 'swipe', 'vinelash', 'bloom'],
+    dex: 'The sprout on its head tells the weather. It naps in tall grass all afternoon.',
+  },
+  sparkit: {
+    id: 'sparkit',
+    name: 'Sparkit',
+    type: 'electric',
+    base: { hp: 40, atk: 55, def: 40, spd: 76 },
+    catchRate: 90,
+    colors: { body: 0xffd23f, accent: 0xfff3b0, belly: 0xfffbe6 },
+    shape: 'blob',
+    moves: ['bump', 'swipe', 'sparknip', 'thunderroll'],
+    dex: 'Static clings to its fluffy cheeks. It races along fence lines for fun.',
+  },
+  pebblo: {
+    id: 'pebblo',
+    name: 'Pebblo',
+    type: 'rock',
+    base: { hp: 62, atk: 56, def: 72, spd: 24 },
+    catchRate: 100,
+    colors: { body: 0xb08968, accent: 0x7f5d43, belly: 0xd9c2a8 },
+    shape: 'blob',
+    moves: ['bump', 'pebble', 'boulder'],
+    dex: 'Sleeps half-buried in paths. Its back is covered in smooth skipping stones.',
+  },
+  wispurr: {
+    id: 'wispurr',
+    name: 'Wispurr',
+    type: 'normal',
+    base: { hp: 54, atk: 50, def: 48, spd: 58 },
+    catchRate: 110,
+    colors: { body: 0xf1e9dc, accent: 0xd9a066, belly: 0xffffff },
+    shape: 'quad',
+    moves: ['bump', 'swipe', 'pebble'],
+    dex: 'A stray cloud-cat that follows travelers. Purrs like a tiny engine.',
+  },
+};
+
+export const STARTERS = ['emberkit', 'tidepup', 'leafling'];
+
+const CHART: Partial<Record<PukiType, Partial<Record<PukiType, number>>>> = {
+  fire: { grass: 2, water: 0.5, rock: 0.5, fire: 0.5 },
+  water: { fire: 2, rock: 2, grass: 0.5, water: 0.5 },
+  grass: { water: 2, rock: 2, fire: 0.5, grass: 0.5 },
+  electric: { water: 2, grass: 0.5, electric: 0.5 },
+  rock: { fire: 2, rock: 0.5, water: 0.5, grass: 0.5 },
+  normal: { rock: 0.5 },
+};
+
+export function effectiveness(moveType: PukiType, defType: PukiType): number {
+  return CHART[moveType]?.[defType] ?? 1;
+}
