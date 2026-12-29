@@ -7,7 +7,7 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift' | 'shop';
+  kind?: 'heal' | 'gift' | 'shop' | 'minigame';
   giftFlag?: string;
   facing?: number;
   team?: { species: string; level: number }[];
@@ -54,6 +54,7 @@ export interface MapDef {
   signs: SignDef[];
   encounters: EncounterEntry[];
   hidden?: HiddenItemDef[];
+  garden?: { x: number; z: number }[];
   music: string;
 }
 
@@ -99,6 +100,7 @@ export const MAPS: Record<string, MapDef> = {
       { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.'] },
       { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
       { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
+      { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 150 coins — and maybe a silly dance!'] },
     ],
     signs: [
       { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },
@@ -265,6 +267,7 @@ export const MAPS: Record<string, MapDef> = {
     ],
     signs: [],
     encounters: [],
+    garden: [{ x: 1, z: 4 }, { x: 2, z: 4 }, { x: 3, z: 4 }],
   },
   center: {
     id: 'center',

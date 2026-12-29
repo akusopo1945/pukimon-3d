@@ -11,12 +11,14 @@ export class BattleUI {
   private msg: HTMLElement;
   private menu: HTMLElement;
   private flashEl: HTMLElement;
+  private weatherEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
     this.root.className = 'battle-ui hidden';
     this.root.innerHTML = `
       <div class="battle-flash" data-flash></div>
+      <div class="battle-weather hidden" data-weather></div>
       <div class="battle-info enemy" data-enemy></div>
       <div class="battle-info player" data-player></div>
       <div class="battle-bottom">
@@ -30,6 +32,17 @@ export class BattleUI {
     this.msg = this.root.querySelector<HTMLElement>('[data-msg]')!;
     this.menu = this.root.querySelector<HTMLElement>('[data-menu]')!;
     this.flashEl = this.root.querySelector<HTMLElement>('[data-flash]')!;
+    this.weatherEl = this.root.querySelector<HTMLElement>('[data-weather]')!;
+  }
+
+  setWeather(text: string | null): void {
+    if (!text) {
+      this.weatherEl.classList.add('hidden');
+      this.weatherEl.textContent = '';
+      return;
+    }
+    this.weatherEl.textContent = text;
+    this.weatherEl.classList.remove('hidden');
   }
 
   flash(): void {
@@ -40,10 +53,10 @@ export class BattleUI {
     this.flashEl.style.opacity = '0';
   }
 
-  damageNumber(side: Side, amount: number, eff: number): void {
+  damageNumber(side: Side, amount: number, eff: number, crit = false): void {
     const el = document.createElement('div');
-    el.className = `dmg-num ${side === 'enemy' ? 'enemy' : 'player'}${eff > 1 ? ' super' : eff < 1 ? ' weak' : ''}`;
-    el.textContent = eff > 1 ? `${amount}!` : `${amount}`;
+    el.className = `dmg-num ${side === 'enemy' ? 'enemy' : 'player'}${eff > 1 ? ' super' : eff < 1 ? ' weak' : ''}${crit ? ' crit' : ''}`;
+    el.textContent = crit ? `CRIT ${amount}!` : eff > 1 ? `${amount}!` : `${amount}`;
     el.style.left = side === 'enemy' ? `${30 + Math.random() * 14}%` : `${60 + Math.random() * 14}%`;
     el.style.top = side === 'enemy' ? `${24 + Math.random() * 10}%` : `${52 + Math.random() * 8}%`;
     this.root.append(el);
@@ -58,6 +71,7 @@ export class BattleUI {
     this.root.classList.add('hidden');
     this.clearMenu();
     this.msg.classList.add('hidden');
+    this.setWeather(null);
   }
 
   setInfo(side: Side, p: PukiInst): void {
@@ -142,19 +156,20 @@ export class BattleUI {
     });
   }
 
-  chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'greatorb' | 'potion' | null> {
+  chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'greatorb' | 'potion' | 'berry' | null> {
     return new Promise((resolve) => {
       this.renderMenu(`
         <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
         <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>Great Orb ×${bag.greatorb}<small>Stronger catch rate</small></button>
         <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>Potion ×${bag.potion}<small>Heal 30 HP</small></button>
+        <button class="battle-btn move" data-c="berry" ${bag.berry > 0 ? '' : 'disabled'}>Berry ×${bag.berry}<small>Heal 20 HP</small></button>
         <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
       `);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => {
         b.onclick = () => {
           const c = b.dataset.c!;
           this.clearMenu();
-          resolve(c === 'back' ? null : (c as 'orb' | 'greatorb' | 'potion'));
+          resolve(c === 'back' ? null : (c as 'orb' | 'greatorb' | 'potion' | 'berry'));
         };
       });
     });

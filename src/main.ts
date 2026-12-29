@@ -4,24 +4,28 @@ import { MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpD
 import { REGIONS } from './data/regions';
 import { MOVES, SPECIES, TYPE_COLORS } from './data/species';
 import { World, canStand } from './engine/world';
-import { buildTrainer } from './engine/models';
+import { buildTrainer, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
 import { Weather } from './engine/weather';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
 import { GameAudio } from './audio';
-import { calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward } from './game/battle';
+import { battleWeatherForMap, calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward, type BattleWeather } from './game/battle';
+import { isHatUnlocked, syncAchievements } from './game/achievements';
 import {
+  SAVE_SLOTS,
   createPuki,
   evolveCheck,
+  exportSave,
   firstAliveIndex,
   gainXp,
-  hasSave,
   healParty,
+  importSave,
   loadGame,
   newGame,
   saveGame,
+  slotInfo,
   type GameState,
   type PukiInst,
 } from './game/state';
@@ -30,7 +34,10 @@ type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle' | 'tran
 type Target =
   | { type: 'npc'; npc: NpcDef }
   | { type: 'sign'; sign: SignDef }
-  | { type: 'hidden'; item: HiddenItemDef };
+  | { type: 'hidden'; item: HiddenItemDef }
+  | { type: 'garden'; plot: { x: number; z: number } };
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 function typeHex(type: string): number {
   return parseInt((TYPE_COLORS as Record<string, string>)[type]?.slice(1) ?? 'ffffff', 16);
@@ -66,6 +73,10 @@ class Game {
   private stepAccum = 0;
   private encounterCooldown = 0;
   private titleAngle = 0;
+  private activeSlot = 1;
+  private hat: THREE.Group;
+  private hatBlade: THREE.Group;
+  private emoteCooldown = 9;
 
   constructor() {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -101,6 +112,21 @@ class Game {
     this.player.visible = false;
     this.legs = this.player.userData.legs as THREE.Group[];
     this.arms = this.player.userData.arms as THREE.Group[];
+    this.hat = new THREE.Group();
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.62), mat(0x2f6fdc));
+    brim.position.y = 1.88;
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.38), mat(0xff4d8d));
+    crown.position.y = 2.02;
+    this.hatBlade = new THREE.Group();
+    const blade = new THREE.BoxGeometry(0.78, 0.05, 0.14);
+    const b1 = new THREE.Mesh(blade, mat(0xffcf4a));
+    const b2 = new THREE.Mesh(blade, mat(0x5fe08a));
+    b2.rotation.y = Math.PI / 2;
+    this.hatBlade.add(b1, b2);
+    this.hatBlade.position.y = 2.2;
+    this.hat.add(brim, crown, this.hatBlade);
+    this.hat.visible = false;
+    this.player.add(this.hat);
     this.worldScene.add(this.player);
 
     this.overlays = new Overlays(uiRoot);
@@ -115,6 +141,23 @@ class Game {
     this.loadWorld('town');
     this.showTitle();
     this.animate();
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      void navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  private updateHat(): void {
+    const s = this.state;
+    this.hat.visible = !!s && isHatUnlocked(s) && !!s.flags['hat_equipped'];
+  }
+
+  private checkMedals(s: GameState): void {
+    const newly = syncAchievements(s);
+    for (const title of newly) {
+      this.overlays.showToast(`Medal earned: ${title}!`);
+      this.audio.sfx.confirm();
+    }
+    this.updateHat();
   }
 
   private bindEvents(): void {
@@ -179,7 +222,11 @@ class Game {
       this.worldScene.remove(this.world.group);
       this.world.dispose();
     }
-    const w = new World(mapId, (x, z) => !!this.state?.flags[`item_${mapId}_${x}_${z}`]);
+    const w = new World(
+      mapId,
+      (x, z) => !!this.state?.flags[`item_${mapId}_${x}_${z}`],
+      (x, z) => this.gardenStage(x, z),
+    );
     w.buildSync();
     this.world = w;
     this.worldScene.add(w.group);
@@ -222,10 +269,11 @@ class Game {
     this.mode = 'title';
     this.overlays.hideHud();
     this.player.visible = false;
+    this.hat.visible = false;
     this.overlays.showTitle(
-      hasSave(),
-      () => this.onNewGame(),
-      () => this.onContinue(),
+      SAVE_SLOTS.map((slot) => slotInfo(slot)),
+      (slot) => { this.activeSlot = slot; this.onNewGame(); },
+      (slot) => { this.activeSlot = slot; this.onContinue(); },
     );
   }
 
@@ -238,13 +286,13 @@ class Game {
       this.camPitch = 0.58;
       this.camDist = 9;
       this.enterWorld('town', this.state.px, this.state.pz);
-      saveGame(this.state);
-      this.overlays.showToast('Palmwind Town');
+      saveGame(this.state, this.activeSlot);
+      this.overlays.showToast(`Palmwind Town · Slot ${this.activeSlot}`);
     });
   }
 
   private onContinue(): void {
-    const s = loadGame();
+    const s = loadGame(this.activeSlot);
     if (!s || !MAPS[s.map]) {
       this.overlays.showToast('No save found.');
       return;
@@ -258,6 +306,7 @@ class Game {
     this.dayTime = s.timeOfDay ?? 0.3;
     this.camYaw = s.camYaw ?? 0;
     this.enterWorld(s.map, s.px, s.pz);
+    this.updateHat();
   }
 
   private enterWorld(mapId: string, px: number, pz: number): void {
@@ -281,6 +330,8 @@ class Game {
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.snapCamera();
+    this.updateHat();
+    this.checkMedals(this.state);
   }
 
   private cameraGoal(): { pos: THREE.Vector3; target: THREE.Vector3 } {
@@ -306,39 +357,112 @@ class Game {
     this.mode = 'menu';
     this.keys.clear();
     this.overlays.setPrompt(null);
-    this.overlays.openMenu(this.state, {
-      onUsePotion: (idx) => {
-        const s = this.state;
-        if (!s) return;
-        const p = s.party[idx];
-        if (!p || s.bag.potion <= 0 || p.hp <= 0 || p.hp >= p.maxHp) return;
-        s.bag.potion -= 1;
-        p.hp = Math.min(p.maxHp, p.hp + 30);
-        this.overlays.showToast(`${SPECIES[p.species].name} recovered HP!`);
-        this.overlays.updateHud(s);
-      },
-      onSave: () => {
-        if (this.state && saveGame(this.state)) this.overlays.showToast('Game saved.');
-      },
-      onClose: () => this.closeMenu(),
-      onJournal: () => {
-        if (this.state) this.overlays.showJournal(this.state, () => this.closeMenu());
-      },
-      onBox: () => {
-        if (this.state) {
-          this.overlays.showBox(
-            this.state,
+    this.overlays.openMenu(
+      this.state,
+      {
+        onUsePotion: (idx) => {
+          const s = this.state;
+          if (!s) return;
+          const p = s.party[idx];
+          if (!p || s.bag.potion <= 0 || p.hp <= 0 || p.hp >= p.maxHp) return;
+          s.bag.potion -= 1;
+          p.hp = Math.min(p.maxHp, p.hp + 30);
+          this.audio.sfx.heal();
+          this.overlays.showToast(`${SPECIES[p.species].name} recovered HP!`);
+          this.overlays.updateHud(s);
+        },
+        onSaveSlot: (slot) => {
+          if (!this.state) return;
+          this.activeSlot = slot;
+          if (saveGame(this.state, slot)) this.overlays.showToast(`Saved to Slot ${slot}.`);
+        },
+        onExport: () => {
+          if (!this.state) return;
+          const json = exportSave(this.state);
+          const fallback = () => window.prompt('Copy your save JSON:', json);
+          if (navigator.clipboard?.writeText) {
+            void navigator.clipboard.writeText(json).then(
+              () => this.overlays.showToast('Save copied to clipboard!'),
+              fallback,
+            );
+          } else fallback();
+        },
+        onImport: () => {
+          const raw = window.prompt('Paste save JSON:');
+          if (!raw) return;
+          const s = importSave(raw);
+          if (!s || !MAPS[s.map]) {
+            this.overlays.showToast('Invalid save data.');
+            return;
+          }
+          this.state = s;
+          saveGame(s, this.activeSlot);
+          this.dayTime = s.timeOfDay ?? 0.3;
+          this.camYaw = s.camYaw ?? 0;
+          this.closeMenu();
+          this.enterWorld(s.map, s.px, s.pz);
+          this.overlays.showToast(`Save imported into Slot ${this.activeSlot}!`);
+        },
+        onClose: () => this.closeMenu(),
+        onJournal: () => {
+          if (this.state) this.overlays.showJournal(this.state, () => this.closeMenu());
+        },
+        onBox: () => {
+          if (this.state) {
+            this.overlays.showBox(
+              this.state,
+              () => {
+                if (this.state) this.overlays.updateHud(this.state);
+              },
+              () => this.closeMenu(),
+            );
+          }
+        },
+        onMap: () => {
+          if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu());
+        },
+        onAchievements: () => {
+          const s = this.state;
+          if (!s) return;
+          this.overlays.showAchievements(
+            s,
             () => {
-              if (this.state) this.overlays.updateHud(this.state);
+              if (!isHatUnlocked(s)) return;
+              s.flags['hat_equipped'] = !s.flags['hat_equipped'];
+              this.audio.sfx.boing();
+              this.updateHat();
+              saveGame(s, this.activeSlot);
             },
             () => this.closeMenu(),
           );
-        }
+        },
+        onAudio: (cfg) => {
+          this.audio.applySettings(cfg);
+        },
       },
-      onMap: () => {
-        if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu());
-      },
-    });
+      this.audio.getSettings(),
+      this.activeSlot,
+    );
+  }
+
+  private gardenStage(x: number, z: number): number {
+    const g = this.state?.garden?.[`${x},${z}`];
+    if (!g) return 0;
+    if (g.stage >= 2 && Date.now() >= g.readyAt) return 3;
+    return g.stage;
+  }
+
+  private showEmote(text: string, ms = 1800): void {
+    if (this.mode !== 'world') return;
+    this.overlays.showEmote(text, ms);
+    this.updateEmotePosition();
+  }
+
+  private updateEmotePosition(): void {
+    const s = this.state;
+    if (!s) return;
+    const v = new THREE.Vector3(s.px, 2.35, s.pz).project(this.camera);
+    this.overlays.positionEmote((v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight, v.z < 1);
   }
 
   private openJournal(): void {
@@ -388,7 +512,108 @@ class Game {
       const d = Math.hypot(h.x + 0.5 - s.px, h.z + 0.5 - s.pz);
       if (d < bestD) { bestD = d; best = { type: 'hidden', item: h }; }
     }
+    for (const g of map.garden ?? []) {
+      const d = Math.hypot(g.x + 0.5 - s.px, g.z + 0.5 - s.pz);
+      if (d < bestD) { bestD = d; best = { type: 'garden', plot: g }; }
+    }
     return best;
+  }
+
+  private gardenPrompt(x: number, z: number): string {
+    const g = this.state?.garden?.[`${x},${z}`];
+    if (!g || g.stage === 0) return '[E] Plant berry';
+    if (!g.watered) return '[E] Water plot';
+    if (Date.now() >= g.readyAt) return '[E] Harvest berries';
+    return '[E] Growing...';
+  }
+
+  private async interactGarden(plot: { x: number; z: number }): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    const key = `${plot.x},${plot.z}`;
+    s.garden = s.garden ?? {};
+    const g = s.garden[key];
+    if (!g || g.stage === 0) {
+      if (s.bag.berry <= 0) {
+        this.audio.sfx.error();
+        this.overlays.showToast('Need a Berry to plant.');
+        return;
+      }
+      s.bag.berry -= 1;
+      s.garden[key] = { stage: 1, readyAt: 0, watered: false };
+      this.world?.updateGarden(plot.x, plot.z, 1);
+      this.audio.sfx.pop();
+      this.showEmote('♪');
+      this.overlays.showToast('Planted a berry seed!');
+      saveGame(s, this.activeSlot);
+      return;
+    }
+    if (!g.watered) {
+      g.watered = true;
+      g.stage = 2;
+      g.readyAt = Date.now() + 15000;
+      this.world?.updateGarden(plot.x, plot.z, 2);
+      this.audio.sfx.cast();
+      this.showEmote('♪');
+      this.overlays.showToast('Watered! Ready in ~15s.');
+      saveGame(s, this.activeSlot);
+      return;
+    }
+    if (Date.now() < g.readyAt) {
+      const secs = Math.ceil((g.readyAt - Date.now()) / 1000);
+      this.audio.sfx.click();
+      this.overlays.showToast(`Still growing... ${secs}s`);
+      return;
+    }
+    s.bag.berry += 2;
+    if (s.stats) s.stats.harvests += 1;
+    delete s.garden[key];
+    this.world?.updateGarden(plot.x, plot.z, 0);
+    this.audio.sfx.confirm();
+    this.audio.sfx.giggle();
+    this.showEmote('♥');
+    this.overlays.showToast('Harvested 2 Berries!');
+    this.checkMedals(s);
+    this.overlays.updateHud(s);
+    saveGame(s, this.activeSlot);
+  }
+
+  private async playDailyMinigame(): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    const now = new Date();
+    const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    this.mode = 'dialog';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    if (s.flags[`daily_${dateKey}`]) {
+      this.audio.sfx.error();
+      await this.overlays.showDialog('Game Host Pip', ['You already played today! Come back tomorrow.']);
+      this.mode = 'world';
+      return;
+    }
+    const dance = ((now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate()) % 2) === 0;
+    await this.overlays.showDialog('Game Host Pip', dance
+      ? ['Daily Dance Challenge!', 'Press SPACE or click when the marker crosses the green zone!']
+      : ['Daily Berry Guess!', 'Three berries, one is hiding. Trust your gut!']);
+    const win = dance ? await this.overlays.danceBeat() : await this.overlays.berryGuess();
+    s.flags[`daily_${dateKey}`] = true;
+    if (win) {
+      s.coins += 150;
+      s.bag.berry += 2;
+      if (s.stats) s.stats.minigames += 1;
+      this.audio.sfx.confirm();
+      this.audio.sfx.giggle();
+      this.overlays.showToast('Daily win! +150 coins, +2 Berries');
+    } else {
+      this.audio.sfx.sadTrombone();
+      this.overlays.showToast('So close! Come back tomorrow.');
+    }
+    this.checkMedals(s);
+    this.overlays.updateHud(s);
+    this.mode = 'world';
+    this.showEmote(win ? '♪' : '...');
+    saveGame(s, this.activeSlot);
   }
 
   private nearWater(): boolean {
@@ -432,6 +657,9 @@ class Game {
       return;
     }
     this.audio.sfx.fishOk();
+    if (s.stats) s.stats.fishing += 1;
+    this.showEmote('♪');
+    this.checkMedals(s);
     const pool = region === 'tidal' ? ['coralisk', 'dewfin', 'tidepup'] : region === 'mosswood' ? ['dewfin', 'tidepup'] : ['dewfin', 'tidepup', 'wispurr'];
     const species = pool[Math.floor(Math.random() * pool.length)];
     const enemy = createPuki(species, 6 + Math.floor(Math.random() * 4));
@@ -471,9 +699,16 @@ class Game {
         label = `${h.amount} Potion${h.amount > 1 ? 's' : ''}`;
       }
       this.world?.removeHidden(h.x, h.z);
+      if (s.stats) s.stats.hidden += 1;
       this.audio.sfx.confirm();
+      this.showEmote('!');
       this.overlays.showToast(`Found ${label}!`);
+      this.checkMedals(s);
       this.overlays.updateHud(s);
+      return;
+    }
+    if (t.type === 'garden') {
+      await this.interactGarden(t.plot);
       return;
     }
     this.mode = 'dialog';
@@ -490,6 +725,10 @@ class Game {
     let lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
     if (npc.team && s.flags[defeatedFlag]) lines = npc.dialogAfter ?? ['That was a great battle!'];
     await this.overlays.showDialog(npc.name, lines);
+    if (npc.kind === 'minigame') {
+      await this.playDailyMinigame();
+      return;
+    }
     if (npc.team && !s.flags[defeatedFlag]) {
       this.mode = 'world';
       await this.startBattle(npc);
@@ -520,7 +759,7 @@ class Game {
       healParty(s);
       this.audio.sfx.heal();
       this.overlays.showToast('Your Pukimon are fully healed!');
-      saveGame(s);
+      saveGame(s, this.activeSlot);
     } else if (npc.kind === 'gift' && npc.giftFlag && !s.flags[npc.giftFlag]) {
       s.flags[npc.giftFlag] = true;
       s.bag.orb += 5;
@@ -585,6 +824,14 @@ class Game {
     s.timeOfDay = this.dayTime;
     this.applyEnvironment();
 
+    for (const plot of map.garden ?? []) {
+      const g = s.garden?.[`${plot.x},${plot.z}`];
+      if (g && g.stage === 2 && Date.now() >= g.readyAt) {
+        g.stage = 3;
+        this.world.updateGarden(plot.x, plot.z, 3);
+      }
+    }
+
     const tx = Math.floor(s.px);
     const tz = Math.floor(s.pz);
     s.camYaw = this.camYaw;
@@ -611,7 +858,13 @@ class Game {
 
     const t = this.findTarget();
     if (t) {
-      const text = t.type === 'npc' ? `[E] Talk to ${t.npc.name}` : t.type === 'sign' ? '[E] Read sign' : '[E] Inspect sparkle';
+      const text = t.type === 'npc'
+        ? `[E] Talk to ${t.npc.name}`
+        : t.type === 'sign'
+          ? '[E] Read sign'
+          : t.type === 'hidden'
+            ? '[E] Inspect sparkle'
+            : this.gardenPrompt(t.plot.x, t.plot.z);
       this.overlays.setPrompt(text);
     } else if (this.nearWater()) {
       this.overlays.setPrompt('[F] Fish');
@@ -619,7 +872,14 @@ class Game {
       this.overlays.setPrompt(null);
     }
 
+    this.emoteCooldown = Math.max(0, this.emoteCooldown - dt);
+    if (moved === 0 && this.emoteCooldown <= 0) {
+      const pool = ['!', '?', '♪', '♥', 'zZ', '...'];
+      this.showEmote(pool[Math.floor(Math.random() * pool.length)], 1600);
+      this.emoteCooldown = 10 + Math.random() * 10;
+    }
     this.updateCamera(dt);
+    this.updateEmotePosition();
   }
 
   private blockedByNpc(map: ReturnType<typeof getMap>, x: number, z: number): boolean {
@@ -665,7 +925,11 @@ class Game {
       this.world = null;
     }
     const start = performance.now();
-    const w = new World(warp.to, (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`]);
+    const w = new World(
+      warp.to,
+      (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`],
+      (x, z) => this.gardenStage(x, z),
+    );
     await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
     const elapsed = performance.now() - start;
     if (elapsed < 1200) await new Promise<void>((r) => window.setTimeout(r, 1200 - elapsed));
@@ -695,7 +959,7 @@ class Game {
     this.overlays.createHud(() => this.openMenu());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
-    saveGame(s);
+    saveGame(s, this.activeSlot);
   }
 
   private updateCamera(dt: number): void {
@@ -736,13 +1000,25 @@ class Game {
       if (s.dex[enemy.species] !== 'caught') s.dex[enemy.species] = 'seen';
     }
     const p = s.party[activeIdx];
+    const bw = battleWeatherForMap(mapId);
     this.battleUI.show();
+    this.battleUI.setWeather(bw.weather === 'clear' ? null : bw.weather.toUpperCase());
     this.battleUI.setInfo('enemy', enemy);
     this.battleUI.setInfo('player', p);
     this.battleScene.setCombatants(p.species, enemy.species);
+    if (npc?.id.startsWith('warden_')) {
+      this.battleScene.cinematic('warden', 0.9);
+      await sleep(700);
+    }
 
-    const res = await this.runBattle(enemy, activeIdx, { trainerName: npc?.name, team });
+    const res = await this.runBattle(enemy, activeIdx, {
+      trainerName: npc?.name,
+      team,
+      weather: bw.weather,
+      weatherLabel: bw.label,
+    });
     this.battleUI.hide();
+    this.checkMedals(s);
 
     if (res.blackout) {
       this.audio.sfx.sadTrombone();
@@ -771,15 +1047,17 @@ class Game {
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
+      this.showEmote('♪');
     }
-    saveGame(s);
+    saveGame(s, this.activeSlot);
   }
 
   private async runBattle(
     enemy: PukiInst,
     startIdx: number,
-    opts: { trainerName?: string; team?: PukiInst[] | null } = {},
+    opts: { trainerName?: string; team?: PukiInst[] | null; weather?: BattleWeather; weatherLabel?: string } = {},
   ): Promise<{ blackout: boolean }> {
+    const weather: BattleWeather = opts.weather ?? 'clear';
     const s = this.state!;
     const bui = this.battleUI;
     const bs = this.battleScene;
@@ -803,6 +1081,7 @@ class Game {
     } else {
       await bui.message(`A wild ${enemyName()} (Lv.${enemy.level}) appeared!`);
     }
+    if (opts.weatherLabel) await bui.message(opts.weatherLabel);
 
     let done = false;
     while (!done) {
@@ -842,6 +1121,7 @@ class Game {
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
             this.audio.sfx.catchOk();
             this.audio.sfx.giggle();
+            if (s.stats) s.stats.catches += 1;
             markDex(enemy.species, 'caught');
             if (s.party.length < 6) {
               await bui.message(`Gotcha! ${enemyName()} was caught!`);
@@ -869,6 +1149,18 @@ class Game {
           bui.setInfo('player', p);
           this.audio.sfx.heal();
           await bui.message(`${pName()} recovered ${heal} HP!`);
+        } else if (choice === 'berry') {
+          if (s.bag.berry <= 0) continue;
+          if (p.hp >= p.maxHp) {
+            await bui.message('It had no effect...');
+            continue;
+          }
+          s.bag.berry -= 1;
+          const heal = Math.min(20, p.maxHp - p.hp);
+          p.hp += heal;
+          bui.setInfo('player', p);
+          this.audio.sfx.heal();
+          await bui.message(`${pName()} ate a Berry and recovered ${heal} HP!`);
         }
       } else if (action === 'puki') {
         const pi = await bui.chooseParty(s.party, curIdx);
@@ -888,29 +1180,38 @@ class Game {
       const playerFirst = switched ? false : p.spd >= enemy.spd;
       const enemyLabel = () => (isTrainer ? enemyName() : `Wild ${enemyName()}`);
 
+      const sillyMiss = () => {
+        const pool = ['boing', 'slideWhistle', 'error'] as const;
+        this.audio.sfx[pool[Math.floor(Math.random() * pool.length)]]();
+      };
+
       const playerAct = async (): Promise<{ enemyFainted: boolean; ended: boolean }> => {
         if (!moveId) return { enemyFainted: false, ended: false };
         const move = MOVES[moveId];
         await bui.message(`${pName()} used ${move.name}!`);
-        const res = calcDamage(p, enemy, moveId);
+        const res = calcDamage(p, enemy, moveId, Math.random, weather);
         if (res.missed) {
+          sillyMiss();
           await bui.message('...but it missed!');
           return { enemyFainted: false, ended: false };
         }
         await bs.lunge('player');
         enemy.hp = Math.max(0, enemy.hp - res.dmg);
-        bui.damageNumber('enemy', res.dmg, res.eff);
+        bui.damageNumber('enemy', res.dmg, res.eff, res.crit);
         bui.flash();
         bs.burst('enemy', typeHex(move.type));
-        bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
+        bs.cameraShake(res.crit || res.eff > 1 ? 0.45 : 0.22);
         this.audio.sfx.hit(res.eff);
         if (res.eff > 1) this.audio.sfx.bonk();
+        if (res.crit) this.audio.sfx.giggle();
         await bs.hurt('enemy');
         bui.setInfo('enemy', enemy);
+        if (res.crit) await bui.message('A critical hit!');
         if (res.eff > 1) await bui.message("It's super effective!");
         else if (res.eff < 1) await bui.message("It's not very effective...");
         if (enemy.hp > 0) return { enemyFainted: false, ended: false };
 
+        if (s.stats) s.stats.battles += 1;
         const fallen = enemyName();
         await bs.faint('enemy');
         await bui.message(isTrainer ? `${fallen} fainted!` : `Wild ${fallen} fainted!`);
@@ -926,11 +1227,14 @@ class Game {
         const evoFrom = evolveCheck(p);
         if (evoFrom) {
           const oldName = SPECIES[evoFrom].name;
+          s.flags['evolved_once'] = true;
+          bs.cinematic('evolution', 1.0);
+          this.audio.sfx.evolution();
+          await bui.message(`${oldName} is evolving!`);
+          await sleep(650);
           markDex(p.species, 'caught');
           bs.setPlayerSpecies(p.species);
           bui.setInfo('player', p);
-          this.audio.sfx.evolution();
-          await bui.message(`${oldName} is evolving!`);
           await bs.sendOut('player');
           await bui.message(`It evolved into ${pName()}!`);
         }
@@ -953,23 +1257,31 @@ class Game {
 
       const enemyAct = async (): Promise<boolean> => {
         if (enemy.hp <= 0) return false;
+        if (Math.random() < 0.06) {
+          this.audio.sfx.giggle();
+          await bui.message(`${enemyLabel()} got distracted doing a silly dance!`);
+          return false;
+        }
         const move = MOVES[enemyMoveId];
         await bui.message(`${enemyLabel()} used ${move.name}!`);
-        const res = calcDamage(enemy, p, enemyMoveId);
+        const res = calcDamage(enemy, p, enemyMoveId, Math.random, weather);
         if (res.missed) {
+          sillyMiss();
           await bui.message('...but it missed!');
           return false;
         }
         await bs.lunge('enemy');
         p.hp = Math.max(0, p.hp - res.dmg);
-        bui.damageNumber('player', res.dmg, res.eff);
+        bui.damageNumber('player', res.dmg, res.eff, res.crit);
         bui.flash();
         bs.burst('player', typeHex(move.type));
-        bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
+        bs.cameraShake(res.crit || res.eff > 1 ? 0.45 : 0.22);
         this.audio.sfx.hit(res.eff);
         if (res.eff > 1) this.audio.sfx.bonk();
+        if (res.crit) this.audio.sfx.giggle();
         await bs.hurt('player');
         bui.setInfo('player', p);
+        if (res.crit) await bui.message('A critical hit!');
         if (res.eff > 1) await bui.message("It's super effective!");
         else if (res.eff < 1) await bui.message("It's not very effective...");
         if (p.hp <= 0) {
@@ -1034,6 +1346,7 @@ class Game {
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
+    if (this.hat.visible) this.hatBlade.rotation.y += dt * 9;
     if (this.mode === 'title' || this.mode === 'starter') {
       this.titleAngle += dt * 0.06;
       this.camera.position.set(12 + Math.sin(this.titleAngle) * 15, 9, 10 + Math.cos(this.titleAngle) * 15);

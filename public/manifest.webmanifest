@@ -1,0 +1,13 @@
+{
+  "name": "PUKIMON 3D",
+  "short_name": "PUKIMON 3D",
+  "description": "Original browser 3D monster-collecting game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1520",
+  "theme_color": "#16202b",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

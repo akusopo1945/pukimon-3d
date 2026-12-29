@@ -27,7 +27,7 @@ Before committing:
 
 1. `npm run build` — strict TypeScript + Vite production build.
 2. Map validation script (esbuild bundle + node): every map row width matches, all warp tiles are walkable and reachable, arrival tiles are walkable and not warps, NPCs/signs are reachable and not on blocked tiles, hidden items are walkable and reachable.
-3. Runtime test (esbuild bundle + node): save/load round-trip, `World.buildAsync` progress reaches 1 for all 3 generated regions, hidden meshes exist and `removeHidden` works, battle logic smoke test (damage/capture/XP/level-up).
+3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit smoke test, audio settings persistence, `World.buildAsync` for all regions, garden plots update, hidden meshes exist.
 3. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
 4. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue.
 5. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200.

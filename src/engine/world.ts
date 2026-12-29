@@ -34,13 +34,16 @@ export class World {
   private npcGroups: { group: THREE.Group; phase: number }[] = [];
   private hiddenMeshes = new Map<string, { mesh: THREE.Mesh; phase: number }>();
   private hiddenCollected: (x: number, z: number) => boolean;
+  private gardenStage: (x: number, z: number) => number;
+  private gardenMeshes = new Map<string, THREE.Group>();
   private dummy = new THREE.Object3D();
   private elapsed = 0;
 
-  constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean) {
+  constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
     this.map = getMap(mapId);
     this.palette = (REGIONS[this.map.region] ?? REGIONS.palmwind).palette;
     this.hiddenCollected = hiddenCollected ?? (() => false);
+    this.gardenStage = gardenStage ?? (() => 0);
   }
 
   private add(
@@ -206,6 +209,46 @@ export class World {
       this.group.add(mesh);
       this.hiddenMeshes.set(`${h.x},${h.z}`, { mesh, phase: (h.x + h.z) * 0.6 });
     }
+    for (const plot of this.map.garden ?? []) {
+      const g = this.makeGardenMesh(this.gardenStage(plot.x, plot.z));
+      g.position.set(plot.x + 0.5, 0, plot.z + 0.5);
+      this.group.add(g);
+      this.gardenMeshes.set(`${plot.x},${plot.z}`, g);
+    }
+  }
+
+  private makeGardenMesh(stage: number): THREE.Group {
+    const g = new THREE.Group();
+    const add = (color: number, x: number, y: number, z: number, w: number, h: number, d: number) => {
+      const m = new THREE.Mesh(BOX, mat(color));
+      m.position.set(x, y, z);
+      m.scale.set(w, h, d);
+      m.castShadow = true;
+      g.add(m);
+    };
+    add(0x6b4a2f, 0, 0.06, 0, 0.74, 0.12, 0.74);
+    if (stage >= 1) add(0x9b6a3f, 0, 0.18, 0, 0.16, 0.12, 0.16);
+    if (stage >= 2) {
+      add(0x2f8f4e, 0, 0.32, 0, 0.08, 0.3, 0.08);
+      add(0x3e9b4a, 0.12, 0.42, 0.04, 0.22, 0.08, 0.16);
+      add(0x3e9b4a, -0.1, 0.4, -0.05, 0.18, 0.08, 0.14);
+    }
+    if (stage >= 3) {
+      add(0xff5e6c, 0.16, 0.5, 0.12, 0.15, 0.15, 0.15);
+      add(0xffcf4a, -0.16, 0.5, 0.08, 0.15, 0.15, 0.15);
+      add(0x6f9bff, 0.02, 0.52, -0.16, 0.15, 0.15, 0.15);
+    }
+    return g;
+  }
+
+  updateGarden(x: number, z: number, stage: number): void {
+    const key = `${x},${z}`;
+    const old = this.gardenMeshes.get(key);
+    if (old) this.group.remove(old);
+    const g = this.makeGardenMesh(stage);
+    g.position.set(x + 0.5, 0, z + 0.5);
+    this.group.add(g);
+    this.gardenMeshes.set(key, g);
   }
 
   removeHidden(x: number, z: number): void {

@@ -2,22 +2,35 @@ import { MOVES, SPECIES, effectiveness } from '../data/species';
 import { getMap, tileAt } from '../data/maps';
 import { createPuki, type PukiInst } from './state';
 
+export type BattleWeather = 'clear' | 'rain' | 'storm' | 'sun';
+
 export interface DamageResult {
   dmg: number;
   eff: number;
   missed: boolean;
+  crit: boolean;
 }
 
-export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: string, rng: () => number = Math.random): DamageResult {
+export function battleWeatherForMap(mapId: string): { weather: BattleWeather; label: string } {
+  const region = getMap(mapId).region;
+  if (region === 'tidal') return { weather: 'rain', label: 'Rain — Water moves are stronger!' };
+  if (region === 'mosswood') return { weather: 'storm', label: 'Storm — Spark moves are stronger!' };
+  if (region === 'ember') return { weather: 'sun', label: 'Sun — Fire moves are stronger!' };
+  return { weather: 'clear', label: '' };
+}
+
+export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: string, rng: () => number = Math.random, weather: BattleWeather = 'clear'): DamageResult {
   const move = MOVES[moveId];
   const defSpecies = SPECIES[defender.species];
-  if (!move) return { dmg: 0, eff: 1, missed: true };
-  if (rng() * 100 >= move.accuracy) return { dmg: 0, eff: 1, missed: true };
+  if (!move) return { dmg: 0, eff: 1, missed: true, crit: false };
+  if (rng() * 100 >= move.accuracy) return { dmg: 0, eff: 1, missed: true, crit: false };
   const eff = effectiveness(move.type, defSpecies.type);
+  const crit = rng() < 1 / 16;
+  const boost = (weather === 'rain' && move.type === 'water') || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire') ? 1.25 : 1;
   const base = Math.floor(((2 * attacker.level) / 5 + 2) * move.power * attacker.atk / defender.def / 50) + 2;
   const rand = 0.85 + rng() * 0.15;
-  const dmg = Math.max(1, Math.floor(base * eff * rand));
-  return { dmg, eff, missed: false };
+  const dmg = Math.max(1, Math.floor(base * eff * rand * boost * (crit ? 1.5 : 1)));
+  return { dmg, eff, missed: false, crit };
 }
 
 export function chooseEnemyMove(enemy: PukiInst, rng: () => number = Math.random): string {

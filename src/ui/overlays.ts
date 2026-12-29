@@ -1,6 +1,8 @@
 import { SPECIES, STARTERS, TYPE_COLORS, TYPE_NAMES } from '../data/species';
 import { getMap } from '../data/maps';
+import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import type { GameState } from '../game/state';
+import type { AudioSettings } from '../audio';
 
 function hex(n: number): string {
   return '#' + n.toString(16).padStart(6, '0');
@@ -8,11 +10,15 @@ function hex(n: number): string {
 
 export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
-  onSave: () => void;
+  onSaveSlot: (slot: number) => void;
+  onExport: () => void;
+  onImport: () => void;
   onClose: () => void;
   onJournal: () => void;
   onBox: () => void;
   onMap: () => void;
+  onAchievements: () => void;
+  onAudio: (settings: AudioSettings) => void;
 }
 
 export class Overlays {
@@ -20,6 +26,8 @@ export class Overlays {
   private hud: HTMLElement | null = null;
   private promptEl: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
+  private emoteEl: HTMLElement | null = null;
+  private emoteTimer = 0;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = '';
@@ -28,26 +36,32 @@ export class Overlays {
     root.append(this.toastWrap);
   }
 
-  showTitle(hasSave: boolean, onNew: () => void, onContinue: () => void): void {
+  showTitle(slots: { slot: number; exists: boolean; label: string }[], onNew: (slot: number) => void, onContinue: (slot: number) => void): void {
     const el = document.createElement('div');
     el.className = 'overlay';
+    const rows = slots.map((sl) => `
+      <div class="menu-row slot-row">
+        <div class="info"><b>Slot ${sl.slot}</b><div class="sub">${sl.exists ? sl.label : 'Empty slot'}</div></div>
+        ${sl.exists ? `<button class="btn alt" data-continue="${sl.slot}">CONTINUE</button>` : ''}
+        <button class="btn" data-new="${sl.slot}">${sl.exists ? 'NEW GAME' : 'START'}</button>
+      </div>`).join('');
     el.innerHTML = `
       <div class="title-logo">
         <h1>PUKIMON <span>3D</span></h1>
         <p>OLD-SCHOOL MONSTER COLLECTING IN A BLOCKY 3D WORLD</p>
       </div>
-      <div class="title-actions">
-        ${hasSave ? '<button class="btn alt" data-continue>CONTINUE</button>' : ''}
-        <button class="btn" data-new>NEW GAME</button>
+      <div class="panel" style="max-width:620px">
+        <div class="menu-head"><h2>Save Slots</h2><span class="sub" style="color:#9fb2c8">3 slots · export/import in menu</span></div>
+        <div class="menu-list">${rows}</div>
       </div>
       <div class="title-foot">Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.</div>
     `;
-    el.querySelector<HTMLButtonElement>('[data-new]')!.onclick = () => {
-      el.remove();
-      onNew();
-    };
-    const cont = el.querySelector<HTMLButtonElement>('[data-continue]');
-    if (cont) cont.onclick = () => { el.remove(); onContinue(); };
+    el.querySelectorAll<HTMLButtonElement>('[data-new]').forEach((b) => {
+      b.onclick = () => { el.remove(); onNew(Number(b.dataset.new)); };
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-continue]').forEach((b) => {
+      b.onclick = () => { el.remove(); onContinue(Number(b.dataset.continue)); };
+    });
     this.root.append(el);
   }
 
@@ -106,6 +120,34 @@ export class Overlays {
     this.hud?.remove();
     this.hud = null;
     this.promptEl = null;
+    this.clearEmote();
+  }
+
+  showEmote(text: string, ms = 1800): void {
+    this.clearEmote();
+    const el = document.createElement('div');
+    el.className = 'emote-bubble';
+    el.textContent = text;
+    this.root.append(el);
+    this.emoteEl = el;
+    this.emoteTimer = window.setTimeout(() => {
+      el.remove();
+      if (this.emoteEl === el) this.emoteEl = null;
+    }, ms);
+  }
+
+  positionEmote(x: number, y: number, visible: boolean): void {
+    if (!this.emoteEl) return;
+    this.emoteEl.style.left = `${x}px`;
+    this.emoteEl.style.top = `${y}px`;
+    this.emoteEl.style.opacity = visible ? '1' : '0';
+  }
+
+  clearEmote(): void {
+    if (this.emoteTimer) window.clearTimeout(this.emoteTimer);
+    this.emoteTimer = 0;
+    this.emoteEl?.remove();
+    this.emoteEl = null;
   }
 
   updateHud(state: GameState): void {
@@ -178,7 +220,7 @@ export class Overlays {
     });
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -204,13 +246,24 @@ export class Overlays {
       const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
       const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
       panel.innerHTML = `
-        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Coins: <b>${state.coins}</b> · Orbs: <b>${state.bag.orb}</b> · Great Orbs: <b>${state.bag.greatorb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
+        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Coins: <b>${state.coins}</b> · Orbs: <b>${state.bag.orb}</b> · Great Orbs: <b>${state.bag.greatorb}</b> · Potions: <b>${state.bag.potion}</b> · Berries: <b>${state.bag.berry}</b></span></div>
         <div class="menu-list">${rows}</div>
+        <div class="settings-grid">
+          <label class="setting-row"><input type="checkbox" data-music-on ${audio.musicOn ? 'checked' : ''}> Music</label>
+          <input type="range" min="0" max="100" value="${Math.round(audio.musicVol * 100)}" data-music-vol>
+          <label class="setting-row"><input type="checkbox" data-sfx-on ${audio.sfxOn ? 'checked' : ''}> SFX</label>
+          <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
+        </div>
         <div class="menu-actions">
           <button class="btn alt" data-map>Map</button>
           <button class="btn alt" data-journal>Journal</button>
+          <button class="btn alt" data-ach>Medals (${achievementCount(state)}/${ACHIEVEMENTS.length})</button>
           <button class="btn alt" data-box>Box (${state.box.length})</button>
-          <button class="btn alt" data-save>Save Game</button>
+        </div>
+        <div class="menu-actions">
+          ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">Save Slot ${sl}</button>`).join('')}
+          <button class="btn alt" data-export>Export</button>
+          <button class="btn alt" data-import>Import</button>
           <button class="btn" data-close>Resume</button>
         </div>`;
       panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
@@ -219,10 +272,30 @@ export class Overlays {
           render();
         };
       });
+      const audioNow = (): AudioSettings => ({
+        musicOn: panel.querySelector<HTMLInputElement>('[data-music-on]')!.checked,
+        sfxOn: panel.querySelector<HTMLInputElement>('[data-sfx-on]')!.checked,
+        musicVol: Number(panel.querySelector<HTMLInputElement>('[data-music-vol]')!.value) / 100,
+        sfxVol: Number(panel.querySelector<HTMLInputElement>('[data-sfx-vol]')!.value) / 100,
+      });
+      panel.querySelectorAll<HTMLInputElement>('[data-music-on],[data-sfx-on],[data-music-vol],[data-sfx-vol]').forEach((inp) => {
+        inp.oninput = () => cb.onAudio(audioNow());
+        inp.onchange = () => cb.onAudio(audioNow());
+      });
       panel.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => cb.onMap();
       panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
+      panel.querySelector<HTMLButtonElement>('[data-ach]')!.onclick = () => cb.onAchievements();
       panel.querySelector<HTMLButtonElement>('[data-box]')!.onclick = () => cb.onBox();
-      panel.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => cb.onSave();
+      panel.querySelectorAll<HTMLButtonElement>('[data-save]').forEach((b) => {
+        b.onclick = () => {
+          const sl = Number(b.dataset.save);
+          cb.onSaveSlot(sl);
+          activeSlot = sl;
+          render();
+        };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-export]')!.onclick = () => cb.onExport();
+      panel.querySelector<HTMLButtonElement>('[data-import]')!.onclick = () => cb.onImport();
       panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => cb.onClose();
     };
     render();
@@ -290,6 +363,9 @@ export class Overlays {
       { title: 'Visit Tidal Shore', done: !!state.flags['visited_tidal'], hint: 'South from Ember Ridge, or south from Stillwater Pond.' },
       { title: 'Defeat Warden Coral of Tidal Shore', done: !!state.flags['defeated_warden_tidal'], hint: 'Near the pier on the beach.' },
       { title: 'Catch 3 Pukimon', done: caught >= 3, hint: `Caught so far: ${caught}` },
+      { title: 'Win a daily minigame', done: (state.stats?.minigames ?? 0) >= 1, hint: 'Talk to Game Host Pip in Palmwind Town.' },
+      { title: 'Harvest berries at home', done: (state.stats?.harvests ?? 0) >= 1, hint: 'Plant, water, then harvest a garden plot in Your Home.' },
+      { title: 'Collect 3 hidden sparkles', done: (state.stats?.hidden ?? 0) >= 3, hint: `Found so far: ${state.stats?.hidden ?? 0}` },
     ];
     const rows = quests.map((q) => `<div class="menu-row">
       <div class="info"><b>${q.done ? '✓' : '○'} ${q.title}</b><div class="sub">${q.hint}</div></div>
@@ -300,6 +376,36 @@ export class Overlays {
       <div class="menu-actions"><button class="btn" data-close>Close</button></div>
     `);
     panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showAchievements(state: GameState, onToggleHat: () => void, onClose: () => void): void {
+    const unlocked = isHatUnlocked(state);
+    const equipped = !!state.flags['hat_equipped'];
+    const render = () => {
+      const rows = ACHIEVEMENTS.map((a) => {
+        const done = a.done(state);
+        return `<div class="menu-row">
+          <div class="info"><b>${done ? '★' : '☆'} ${a.title}</b><div class="sub">${a.desc}</div></div>
+          <span class="sub" style="color:${done ? '#5fe08a' : '#6f8094'}">${done ? 'Unlocked' : 'Locked'}</span>
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>Medals</h2><span class="sub" style="color:#9fb2c8">${achievementCount(state)}/${ACHIEVEMENTS.length} earned</span></div>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-row">
+          <div class="info"><b>Cosmetic Propeller Hat</b><div class="sub">${unlocked ? (equipped ? 'Equipped on your trainer.' : 'Unlocked! Put it on for maximum silliness.') : 'Unlock 3 medals to earn the hat.'}</div></div>
+          <button class="btn ${equipped ? 'danger' : ''}" data-hat ${unlocked ? '' : 'disabled'}>${equipped ? 'Take Off' : 'Wear Hat'}</button>
+        </div>
+        <div class="menu-actions"><button class="btn" data-close>Close</button></div>
+      `);
+      panel.querySelector<HTMLButtonElement>('[data-hat]')!.onclick = () => {
+        if (!unlocked) return;
+        onToggleHat();
+        render();
+      };
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
 
   showBox(state: GameState, onChange: () => void, onClose: () => void): void {
@@ -355,23 +461,22 @@ export class Overlays {
     render();
   }
 
-  fishing(): Promise<boolean> {
+  private timingBar(title: string, zoneW: number, speed: number, hint: string): Promise<boolean> {
     return new Promise((resolve) => {
       const el = document.createElement('div');
       el.className = 'fish-overlay';
       el.innerHTML = `
         <div class="fish-panel">
-          <div class="fish-title">FISHING</div>
+          <div class="fish-title">${title}</div>
           <div class="fish-bar">
             <div class="fish-zone" data-zone></div>
             <div class="fish-marker" data-marker></div>
           </div>
-          <div class="fish-hint">Press SPACE / Click when the marker is in the green zone</div>
+          <div class="fish-hint">${hint}</div>
         </div>`;
       this.root.append(el);
       const zone = el.querySelector<HTMLElement>('[data-zone]')!;
       const marker = el.querySelector<HTMLElement>('[data-marker]')!;
-      const zoneW = 0.17;
       const zoneStart = 0.18 + Math.random() * (0.82 - zoneW - 0.18);
       zone.style.left = `${zoneStart * 100}%`;
       zone.style.width = `${zoneW * 100}%`;
@@ -402,13 +507,53 @@ export class Overlays {
         if (done) return;
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
-        pos += dir * 1.15 * dt;
+        pos += dir * speed * dt;
         if (pos >= 1) { pos = 1; dir = -1; }
         if (pos <= 0) { pos = 0; dir = 1; }
         marker.style.left = `${pos * 100}%`;
         raf = requestAnimationFrame(loop);
       };
       raf = requestAnimationFrame(loop);
+    });
+  }
+
+  fishing(): Promise<boolean> {
+    return this.timingBar('FISHING', 0.17, 1.15, 'Press SPACE / Click when the marker is in the green zone');
+  }
+
+  danceBeat(): Promise<boolean> {
+    return this.timingBar('PUKIMON DANCE', 0.13, 1.35, 'Press SPACE / Click on the beat!');
+  }
+
+  berryGuess(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const berries = [
+        { id: 'red', name: 'Red Berry', color: '#ff5e6c' },
+        { id: 'gold', name: 'Gold Berry', color: '#ffcf4a' },
+        { id: 'blue', name: 'Blue Berry', color: '#6f9bff' },
+      ];
+      const pick = berries[Math.floor(Math.random() * berries.length)].id;
+      const el = document.createElement('div');
+      el.className = 'fish-overlay';
+      el.innerHTML = `
+        <div class="fish-panel">
+          <div class="fish-title">BERRY GUESS</div>
+          <div class="fish-hint" style="margin:0 0 12px">Which berry is hiding under the cup?</div>
+          <div class="berry-row">
+            ${berries.map((b) => `<button class="btn alt berry-btn" data-b="${b.id}" style="background:${b.color}">${b.name}</button>`).join('')}
+          </div>
+          <div class="fish-hint" data-result>Pick one!</div>
+        </div>`;
+      this.root.append(el);
+      const result = el.querySelector<HTMLElement>('[data-result]')!;
+      el.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => {
+        b.onclick = () => {
+          const win = b.dataset.b === pick;
+          result.textContent = win ? 'Correct! Sweet victory!' : `Nope — it was ${berries.find((x) => x.id === pick)!.name}.`;
+          el.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((x) => { x.disabled = true; });
+          window.setTimeout(() => { el.remove(); resolve(win); }, 650);
+        };
+      });
     });
   }
 

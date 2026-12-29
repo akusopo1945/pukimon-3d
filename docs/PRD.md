@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.4.0 · Status: active prototype
+Version 0.5.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -105,6 +105,17 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Hidden items:** per-map `hidden` definitions rendered as emissive rotating sparkle meshes; interact with `E` to collect, flagged as `item_<map>_<x>_<z>` and removed from world.
 - **World map:** `Tab` opens canvas overlay showing tile colors by region, warp gates, NPCs, player marker, and legend.
 
+## 5.12 Ideas pack (v0.5.0)
+
+- **Audio settings:** independent music/SFX enable flags and 0–1 volume sliders, persisted; separate WebAudio gain buses.
+- **Combat modifiers:** 1/16 critical hits (×1.5); region battle weather (rain Water, storm Spark, sun Fire ×1.25); 6% enemy distraction turn; silly miss SFX.
+- **Emotes:** screen-projected bubble above player, idle random and event-driven.
+- **Daily minigame:** one per calendar day per save (`daily_YYYY-MM-DD` flag); dance timing or berry guess; rewards coins/berries.
+- **Garden:** home plots with `GameState.garden[key] = {stage, readyAt, watered}`; 15s grow; harvest yields 2 berries; berries heal 20 HP in battle.
+- **Medals:** 8 achievements in `src/game/achievements.ts`; `ach_*` flags; 3 medals unlock Propeller Hat cosmetic.
+- **Save slots:** `pukimon3d_save_slot_1..3`, title slot picker, pause slot save, JSON export/import, legacy key migration.
+- **PWA:** `public/manifest.webmanifest`, `public/sw.js` (precache core, runtime stale-while-revalidate, navigation fallback), SVG icon.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -123,5 +134,5 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **v0.5.0:** touch controls, trainer sightline auto-challenges, more quests/NPCs, save slots, dungeon/cave sub-maps, rematch scaling, PWA offline install.
+- **v0.6.0:** touch controls, trainer sightline auto-challenges, dungeon/cave sub-maps, rematch scaling, more quests/NPCs.
 - **Later:** trading/battle link, leaderboards, accessibility options (remappable keys, reduced motion).

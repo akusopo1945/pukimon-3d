@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.4.0
+- **Version:** 0.5.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -28,6 +28,7 @@ npm run preview  # serve dist/
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
+| Menu | Music/SFX toggles + volume sliders, 3 save slots, Export/Import, Medals |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
@@ -41,7 +42,10 @@ npm run preview  # serve dist/
 6. Heal at the Puki Center (Nurse Lila) or Home (Mom); buy items from Shopkeeper Mira in town; track goals in the Journal (`J`).
 7. Fish at water edges (`F`) for the timing minigame; a win triggers a water-Pukimon encounter. Collect hidden sparkle items (`E`) scattered across regions for orbs, potions, and coins.
 8. Region-themed weather particles drift around the player (petals, leaves, embers, sparkles). Audio is 100% procedural WebAudio: chiptune music per region plus SFX for UI, battles, healing, fishing, and transitions.
-9. Progress saves automatically after battles, heals, and region transitions; manual save from the pause menu (`localStorage` key `pukimon3d_save_v1`).
+9. Care for the 3 garden plots in Your Home: plant a Berry (`E`), water it, wait ~15s, then harvest 2 Berries. Berries heal 20 HP in battle.
+10. Play the daily minigame with Game Host Pip in Palmwind Town (alternates between Pukimon Dance timing and Berry Guess) for 150 coins + 2 Berries once per real day.
+11. Earn Medals for exploration, catches, fishing, hidden sparkles, gardening, minigames, and evolution. Unlock 3 Medals to earn a spinning Propeller Hat cosmetic.
+12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, JSON export/import, separate music/SFX mute + volume, and the game is installable as an offline PWA.
 
 ## Content
 
@@ -51,7 +55,13 @@ npm run preview  # serve dist/
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP). Hidden sparkles on every map give bonus orbs, potions, and coins.
-- **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), damage numbers, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations.
+- **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), separate music/SFX volume sliders + toggles, damage numbers, critical hits, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations, evolution and Warden battle camera cinematics.
+- **Weather in battle:** Rain (Tidal Shore) boosts Water ×1.25, Storm (Mosswood) boosts Spark ×1.25, Sun (Ember Ridge) boosts Fire ×1.25; shown as a battle badge and intro message. 6% chance an enemy gets distracted doing a silly dance.
+- **Overworld emotes:** floating emote bubbles above the trainer (idle and event reactions).
+- **Garden & berries:** 3 plots in Your Home with plant → water → harvest cycle (15s growth); berries heal 20 HP in battle.
+- **Daily minigame:** Game Host Pip in Palmwind Town; once per day, alternates Pukimon Dance (timing bar) and Berry Guess.
+- **Medals & hat:** 8 achievements with toast unlocks; 3 medals unlock a cosmetic Propeller Hat toggle.
+- **Save slots & PWA:** 3 localStorage slots (`pukimon3d_save_slot_N`, legacy slot 1 migration), JSON export/import, manifest + service worker offline cache.
 - **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests and warden progress.
 
 ## Project structure
@@ -60,7 +70,7 @@ npm run preview  # serve dist/
 index.html
 src/
   main.ts                 game loop, modes, world controller, battle orchestration
-  audio.ts                procedural WebAudio music scheduler + SFX
+  audio.ts                procedural WebAudio music scheduler + SFX, separate music/SFX gains
   style.css               UI styling
   data/
     species.ts            species, moves, type chart
@@ -69,7 +79,8 @@ src/
     worldgen.ts           seeded 64x64 region generators (Mosswood, Ember, Tidal)
   game/
     state.ts              Puki instances, XP/evolution, save/load, dex, box, coins
-    battle.ts             damage, capture, wild generation, XP rewards
+    battle.ts             damage, crits, weather boosts, capture, wild generation, XP rewards
+    achievements.ts       medal definitions + unlock sync
   engine/
     models.ts             procedural low-poly Pukimon + trainer meshes
     world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
@@ -79,6 +90,7 @@ src/
     overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box, fishing, world map
     battle-ui.ts          battle HUD, menus, damage numbers, flash
     cinematics.ts         fade-to-black transitions, loading bar, region title cards
+public/                   PWA manifest, service worker, icon
 docs/                     PRD, changelog, workflow, reverse-engineering notes
 ```
 

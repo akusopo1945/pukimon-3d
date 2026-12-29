@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.5.0 — All-in ideas pack
+
+- **Audio settings:** separate music/SFX mute toggles and volume sliders in pause menu, persisted in localStorage; `GameAudio` now routes music and SFX through independent gain buses.
+- **Battle depth & silly juice:** critical hits (1/16, ×1.5) with CRIT damage numbers/messages; weather boosts (Rain ×1.25 Water in Tidal, Storm ×1.25 Spark in Mosswood, Sun ×1.25 Fire in Ember) with battle badge + intro message; 6% enemy silly-dance distraction; random silly SFX on misses.
+- **Overworld emotes:** floating emote bubble above player with idle random emotes and event reactions.
+- **Daily minigame:** Game Host Pip NPC in Palmwind Town; one attempt per real day, alternates Pukimon Dance timing bar and Berry Guess; win = 150 coins + 2 Berries; tracked in Journal and Medals.
+- **Berry garden:** 3 plots in Your Home with plant → water → 15s growth → harvest (2 Berries); Berry item heals 20 HP in battle; World renders plot stages and updates live.
+- **Medals & cosmetic hat:** 8 achievements (`src/game/achievements.ts`), unlock toasts, Medals panel in pause menu; 3 medals unlock toggleable Propeller Hat with spinning blades on the player model.
+- **Save slots & export/import:** 3 save slots with slot picker on title screen and pause menu, legacy slot-1 migration, JSON export (clipboard/prompt) and import.
+- **PWA offline:** web manifest, SVG icon, service worker with core precache and stale-while-revalidate runtime cache; registered on HTTPS.
+- **Camera cinematics:** evolution orbit camera and Warden battle intro sweep in `BattleScene`.
+- Updated README, PRD, workflow, journal quests, and package version 0.5.0.
+- Verified: `npm run build` passes; BFS map validation passes (including garden plots and new NPC); runtime tests pass for slots/import/achievements/weather/crit/audio settings/World garden + region builds.
+
 ## v0.4.0 — Audio, juice, weather, fishing & hidden items
 
 - Added procedural WebAudio audio (`src/audio.ts`): 7 chiptune themes (title, palmwind, mosswood, ember, tidal, center, battle) with square melody + triangle bass scheduler, and SFX for click, confirm, error, hit (type effectiveness), orb throw, catch success/fail, heal, level-up, evolution, encounter, transition, buy, cast, fishing success/fail. Toggle with `N`; persisted in `localStorage["pukimon3d_sound"]`.

@@ -25,6 +25,7 @@ export class BattleScene {
   private t = 0;
   private shakeT = 0;
   private shakeAmt = 0;
+  private cine: { kind: 'evolution' | 'warden'; t: number; dur: number } | null = null;
   private bursts: { group: THREE.Group; parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[]; t: number; dur: number }[] = [];
   private burstGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
 
@@ -140,6 +141,10 @@ export class BattleScene {
     return this.run('sendout', side, 0.45);
   }
 
+  cinematic(kind: 'evolution' | 'warden', dur = 1): void {
+    this.cine = { kind, t: 0, dur };
+  }
+
   cameraShake(amount = 0.25): void {
     this.shakeT = 0.28;
     this.shakeAmt = amount;
@@ -166,7 +171,22 @@ export class BattleScene {
 
   update(dt: number): void {
     this.t += dt;
-    if (this.shakeT > 0) {
+    if (this.cine) {
+      const c = this.cine;
+      c.t += dt;
+      const raw = Math.min(1, c.t / c.dur);
+      const p = 1 - Math.pow(1 - raw, 2);
+      if (c.kind === 'evolution') {
+        const angle = p * Math.PI * 2 - Math.PI / 2;
+        const radius = 4.4 - p * 1.4;
+        this.camera.position.set(PLAYER_BASE.x + Math.cos(angle) * radius, 1.3 + p * 1.5, PLAYER_BASE.z + Math.sin(angle) * radius);
+        this.camera.lookAt(PLAYER_BASE.x, PLAYER_BASE.y + 0.8, PLAYER_BASE.z);
+      } else {
+        this.camera.position.set(0, 1.2 + p * 3.9, 11.5 - p * 2.7);
+        this.camera.lookAt(0, 0.5 + p * 0.55, 0);
+      }
+      if (raw >= 1) this.cine = null;
+    } else if (this.shakeT > 0) {
       this.shakeT = Math.max(0, this.shakeT - dt);
       const s = this.shakeAmt * (this.shakeT / 0.28);
       this.camera.position.set((Math.random() - 0.5) * s, 5.1 + (Math.random() - 0.5) * s, 8.8);

@@ -133,3 +133,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1520; col
 .dmg-num.super { color: #ff5e4d; font-size: 36px; }
 .dmg-num.weak { color: #9fb2c8; font-size: 24px; }
 @keyframes dmgFloat { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 18% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-42px) scale(1); } }
+
+/* Pause menu additions */
+.panel { max-height: 92vh; overflow-y: auto; }
+.slot-row { gap: 8px; }
+.settings-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; margin: 8px 0 4px; padding: 10px 12px; background: #1a2734; border: 2px solid #33475c; border-radius: 10px; font-size: 13px; }
+.setting-row { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.settings-grid input[type=range] { width: 100%; accent-color: #ffcf4a; }
+.berry-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.berry-btn { color: #16202b; }
+.battle-weather { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 16; background: rgba(22,32,43,.9); border: 2px solid #4ad8ff; color: #bff0ff; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 13px; letter-spacing: 1px; pointer-events: none; }
+.dmg-num.crit { font-size: 38px; color: #fff; text-shadow: 0 3px 0 #b04a3d, 0 0 14px #ff5e4d; }
+.emote-bubble { position: fixed; z-index: 25; pointer-events: none; transform: translate(-50%, -100%); background: #fff; color: #16202b; border: 3px solid #16202b; border-radius: 14px; padding: 4px 10px; font-weight: 900; font-size: 16px; box-shadow: 0 3px 0 rgba(0,0,0,.3); transition: opacity .15s; }
+.emote-bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -6px; border-width: 7px 6px 0; border-style: solid; border-color: #16202b transparent transparent; }

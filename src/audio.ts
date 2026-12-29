@@ -18,22 +18,71 @@ const THEMES: Record<ThemeName, ThemeDef> = {
   battle: { stepMs: 150, melody: [57, 60, 64, 69, 64, 60, 59, 60, 57, 60, 64, 69, 71, 69, 67, 64], bass: [45, 45, 0, 45, 40, 0, 43, 0, 45, 45, 0, 45, 41, 0, 43, 0] },
 };
 
+export interface AudioSettings {
+  musicOn: boolean;
+  sfxOn: boolean;
+  musicVol: number;
+  sfxVol: number;
+}
+
 export class GameAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private enabled: boolean;
+  private musicGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private musicOn: boolean;
+  private sfxOn: boolean;
+  private musicVol: number;
+  private sfxVol: number;
   private currentTheme: ThemeName = 'title';
   private timer: number | null = null;
   private noiseBuf: AudioBuffer | null = null;
 
   constructor() {
-    let saved = '1';
-    try { saved = localStorage.getItem('pukimon3d_sound') ?? '1'; } catch { /* ignore */ }
-    this.enabled = saved !== '0';
+    const num = (key: string, def: number, min: number, max: number) => {
+      try {
+        const v = Number(localStorage.getItem(key));
+        return Number.isFinite(v) && localStorage.getItem(key) !== null ? Math.min(max, Math.max(min, v)) : def;
+      } catch { return def; }
+    };
+    const bool = (key: string, def: boolean) => {
+      try { const v = localStorage.getItem(key); return v === null ? def : v === '1'; } catch { return def; }
+    };
+    const legacy = bool('pukimon3d_sound', true);
+    this.musicOn = bool('pukimon3d_music_on', legacy);
+    this.sfxOn = bool('pukimon3d_sfx_on', legacy);
+    this.musicVol = num('pukimon3d_music_vol', 0.55, 0, 1);
+    this.sfxVol = num('pukimon3d_sfx_vol', 0.8, 0, 1);
   }
 
   get isEnabled(): boolean {
-    return this.enabled;
+    return this.musicOn || this.sfxOn;
+  }
+
+  getSettings(): AudioSettings {
+    return { musicOn: this.musicOn, sfxOn: this.sfxOn, musicVol: this.musicVol, sfxVol: this.sfxVol };
+  }
+
+  applySettings(next: Partial<AudioSettings>): AudioSettings {
+    if (typeof next.musicOn === 'boolean') this.musicOn = next.musicOn;
+    if (typeof next.sfxOn === 'boolean') this.sfxOn = next.sfxOn;
+    if (typeof next.musicVol === 'number') this.musicVol = Math.min(1, Math.max(0, next.musicVol));
+    if (typeof next.sfxVol === 'number') this.sfxVol = Math.min(1, Math.max(0, next.sfxVol));
+    try {
+      localStorage.setItem('pukimon3d_music_on', this.musicOn ? '1' : '0');
+      localStorage.setItem('pukimon3d_sfx_on', this.sfxOn ? '1' : '0');
+      localStorage.setItem('pukimon3d_music_vol', String(this.musicVol));
+      localStorage.setItem('pukimon3d_sfx_vol', String(this.sfxVol));
+    } catch { /* ignore */ }
+    this.syncGains();
+    return this.getSettings();
+  }
+
+  private syncGains(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (this.musicGain) this.musicGain.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, t, 0.02);
+    if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.sfxOn ? this.sfxVol : 0, t, 0.02);
   }
 
   unlock(): void {
@@ -42,8 +91,13 @@ export class GameAudio {
         const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.enabled ? 0.55 : 0;
+        this.master.gain.value = 1;
+        this.musicGain = this.ctx.createGain();
+        this.sfxGain = this.ctx.createGain();
+        this.musicGain.connect(this.master);
+        this.sfxGain.connect(this.master);
         this.master.connect(this.ctx.destination);
+        this.syncGains();
       } catch {
         this.ctx = null;
         return;
@@ -54,15 +108,22 @@ export class GameAudio {
   }
 
   toggleMute(): boolean {
-    this.enabled = !this.enabled;
-    try { localStorage.setItem('pukimon3d_sound', this.enabled ? '1' : '0'); } catch { /* ignore */ }
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0, this.ctx.currentTime, 0.02);
-    return this.enabled;
+    const next = !(this.musicOn || this.sfxOn);
+    this.applySettings({ musicOn: next, sfxOn: next });
+    try { localStorage.setItem('pukimon3d_sound', next ? '1' : '0'); } catch { /* ignore */ }
+    return next;
   }
 
-  private tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0): void {
+  private bus(channel: 'music' | 'sfx'): GainNode | null {
+    if (!this.ctx) return null;
+    if (channel === 'music') return this.musicOn ? this.musicGain : null;
+    return this.sfxOn ? this.sfxGain : null;
+  }
+
+  private tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0, channel: 'music' | 'sfx' = 'sfx'): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || !this.enabled) return;
+    const out = this.bus(channel);
+    if (!ctx || !out) return;
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -72,14 +133,15 @@ export class GameAudio {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g).connect(this.master);
+    osc.connect(g).connect(out);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   }
 
-  private noise(dur: number, vol: number, freq: number, delay = 0): void {
+  private noise(dur: number, vol: number, freq: number, delay = 0, channel: 'music' | 'sfx' = 'sfx'): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master || !this.enabled) return;
+    const out = this.bus(channel);
+    if (!ctx || !out) return;
     if (!this.noiseBuf) {
       const len = Math.floor(ctx.sampleRate * 0.5);
       this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -95,7 +157,7 @@ export class GameAudio {
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter).connect(g).connect(this.master);
+    src.connect(filter).connect(g).connect(out);
     src.start(t0);
     src.stop(t0 + dur + 0.02);
   }
@@ -122,15 +184,15 @@ export class GameAudio {
     if (!th) return;
     let step = 0;
     const tick = () => {
-      if (!this.ctx || !this.enabled) return;
+      if (!this.ctx || !this.musicOn) return;
       const m = th.melody[step % th.melody.length];
-      if (m > 0) this.tone(midi(m), th.stepMs / 1000 * 0.85, 'square', 0.035);
+      if (m > 0) this.tone(midi(m), th.stepMs / 1000 * 0.85, 'square', 0.035, undefined, 0, 'music');
       const b = th.bass[step % th.bass.length];
-      if (b > 0) this.tone(midi(b), th.stepMs / 1000 * 1.6, 'triangle', 0.07);
+      if (b > 0) this.tone(midi(b), th.stepMs / 1000 * 1.6, 'triangle', 0.07, undefined, 0, 'music');
       step += 1;
     };
     this.timer = window.setInterval(tick, th.stepMs);
-    if (this.ctx && this.enabled) tick();
+    if (this.ctx && this.musicOn) tick();
   }
 
   sfx = {
