@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.3.0 · Status: active prototype
+Version 0.4.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -96,6 +96,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Box & journal:** overflow catches go to Box; pause menu swaps party↔box; journal tracks starter, region visits, 3 wardens, 3 catches.
 - **Wardens:** 3-Pukimon boss teams in Mosswood (Fern), Ember Ridge (Ignis), Tidal Shore (Coral) with coin/orb/potion rewards.
 
+## 5.11 Audio, juice, weather, fishing & hidden items (v0.4.0)
+
+- **Audio:** `GameAudio` WebAudio module with per-theme melody/bass patterns (title, palmwind, mosswood, ember, tidal, center, battle), master mute toggle (`N`), and SFX object covering UI, battle, capture, healing, level-up, evolution, transitions, and fishing. Unlocked on first user input.
+- **Battle juice:** damage numbers (`.dmg-num`), screen flash, type-colored burst particles, camera shake, lunge/hurt/faint animations.
+- **Weather:** `Weather` Points system with 220 particles; theme per region (petals/leaves/embers/sparkles/none indoors), wrapped around the player in a 20×14 area.
+- **Fishing:** `F` near water opens a timing overlay (marker oscillates, random 17% zone); success triggers an encounter from the region's water-capable pool via `forcedEnemy`; Ember Ridge lava rejects fishing.
+- **Hidden items:** per-map `hidden` definitions rendered as emissive rotating sparkle meshes; interact with `E` to collect, flagged as `item_<map>_<x>_<z>` and removed from world.
+- **World map:** `Tab` opens canvas overlay showing tile colors by region, warp gates, NPCs, player marker, and legend.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -114,6 +123,5 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **v0.4.0:** touch controls, audio (procedural SFX/music toggle), trainer sightline auto-challenges, more quests/NPCs, weather effects, save slots.
-- **v0.5.0:** dungeon/cave sub-maps, fishing minigame, rematch scaling, PWA offline install.
+- **v0.5.0:** touch controls, trainer sightline auto-challenges, more quests/NPCs, save slots, dungeon/cave sub-maps, rematch scaling, PWA offline install.
 - **Later:** trading/battle link, leaderboards, accessibility options (remappable keys, reduced motion).

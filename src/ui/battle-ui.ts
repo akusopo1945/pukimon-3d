@@ -10,11 +10,13 @@ export class BattleUI {
   private infoPlayer: HTMLElement;
   private msg: HTMLElement;
   private menu: HTMLElement;
+  private flashEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
     this.root.className = 'battle-ui hidden';
     this.root.innerHTML = `
+      <div class="battle-flash" data-flash></div>
       <div class="battle-info enemy" data-enemy></div>
       <div class="battle-info player" data-player></div>
       <div class="battle-bottom">
@@ -27,6 +29,25 @@ export class BattleUI {
     this.infoPlayer = this.root.querySelector<HTMLElement>('[data-player]')!;
     this.msg = this.root.querySelector<HTMLElement>('[data-msg]')!;
     this.menu = this.root.querySelector<HTMLElement>('[data-menu]')!;
+    this.flashEl = this.root.querySelector<HTMLElement>('[data-flash]')!;
+  }
+
+  flash(): void {
+    this.flashEl.style.transition = 'none';
+    this.flashEl.style.opacity = '0.55';
+    void this.flashEl.offsetWidth;
+    this.flashEl.style.transition = 'opacity .28s ease-out';
+    this.flashEl.style.opacity = '0';
+  }
+
+  damageNumber(side: Side, amount: number, eff: number): void {
+    const el = document.createElement('div');
+    el.className = `dmg-num ${side === 'enemy' ? 'enemy' : 'player'}${eff > 1 ? ' super' : eff < 1 ? ' weak' : ''}`;
+    el.textContent = eff > 1 ? `${amount}!` : `${amount}`;
+    el.style.left = side === 'enemy' ? `${30 + Math.random() * 14}%` : `${60 + Math.random() * 14}%`;
+    el.style.top = side === 'enemy' ? `${24 + Math.random() * 10}%` : `${52 + Math.random() * 8}%`;
+    this.root.append(el);
+    window.setTimeout(() => el.remove(), 850);
   }
 
   show(): void {

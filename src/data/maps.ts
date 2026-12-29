@@ -37,6 +37,13 @@ export interface EncounterEntry {
   max: number;
 }
 
+export interface HiddenItemDef {
+  x: number;
+  z: number;
+  item: 'orb' | 'greatorb' | 'potion' | 'coins';
+  amount: number;
+}
+
 export interface MapDef {
   id: string;
   name: string;
@@ -46,6 +53,7 @@ export interface MapDef {
   npcs: NpcDef[];
   signs: SignDef[];
   encounters: EncounterEntry[];
+  hidden?: HiddenItemDef[];
   music: string;
 }
 
@@ -99,6 +107,10 @@ export const MAPS: Record<string, MapDef> = {
     encounters: [
       { species: 'wispurr', weight: 60, min: 2, max: 4 },
       { species: 'leafling', weight: 40, min: 2, max: 4 },
+    ],
+    hidden: [
+      { x: 18, z: 12, item: 'orb', amount: 2 },
+      { x: 8, z: 15, item: 'coins', amount: 80 },
     ],
   },
   route: {
@@ -166,6 +178,7 @@ export const MAPS: Record<string, MapDef> = {
       { species: 'wispurr', weight: 22, min: 3, max: 5 },
       { species: 'pebblo', weight: 18, min: 4, max: 6 },
     ],
+    hidden: [{ x: 8, z: 10, item: 'potion', amount: 1 }],
   },
   pond: {
     id: 'pond',
@@ -222,6 +235,7 @@ export const MAPS: Record<string, MapDef> = {
       { species: 'leafling', weight: 20, min: 4, max: 6 },
       { species: 'tidepup', weight: 15, min: 5, max: 7 },
     ],
+    hidden: [{ x: 3, z: 1, item: 'orb', amount: 1 }],
   },
   home: {
     id: 'home',

@@ -32,12 +32,15 @@ export class World {
   private buckets = new Map<string, Bucket>();
   private water: WaterMesh[] = [];
   private npcGroups: { group: THREE.Group; phase: number }[] = [];
+  private hiddenMeshes = new Map<string, { mesh: THREE.Mesh; phase: number }>();
+  private hiddenCollected: (x: number, z: number) => boolean;
   private dummy = new THREE.Object3D();
   private elapsed = 0;
 
-  constructor(mapId: string) {
+  constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean) {
     this.map = getMap(mapId);
     this.palette = (REGIONS[this.map.region] ?? REGIONS.palmwind).palette;
+    this.hiddenCollected = hiddenCollected ?? (() => false);
   }
 
   private add(
@@ -193,6 +196,24 @@ export class World {
       this.group.add(g);
       this.npcGroups.push({ group: g, phase: (npc.x * 0.7 + npc.z * 1.3) % 6 });
     }
+    for (const h of this.map.hidden ?? []) {
+      if (this.hiddenCollected(h.x, h.z)) continue;
+      const mesh = new THREE.Mesh(BOX, mat(0xffcf4a, { emissive: 0xffa000, rough: 0.3 }));
+      mesh.scale.set(0.28, 0.28, 0.28);
+      mesh.position.set(h.x + 0.5, 0.45, h.z + 0.5);
+      mesh.rotation.set(0.5, 0.7, 0.2);
+      mesh.castShadow = true;
+      this.group.add(mesh);
+      this.hiddenMeshes.set(`${h.x},${h.z}`, { mesh, phase: (h.x + h.z) * 0.6 });
+    }
+  }
+
+  removeHidden(x: number, z: number): void {
+    const key = `${x},${z}`;
+    const h = this.hiddenMeshes.get(key);
+    if (!h) return;
+    this.group.remove(h.mesh);
+    this.hiddenMeshes.delete(key);
   }
 
   buildSync(): void {
@@ -229,6 +250,10 @@ export class World {
     }
     for (const n of this.npcGroups) {
       n.group.position.y = Math.sin(this.elapsed * 1.8 + n.phase) * 0.025;
+    }
+    for (const h of this.hiddenMeshes.values()) {
+      h.mesh.rotation.y = this.elapsed * 1.4 + h.phase;
+      h.mesh.position.y = 0.45 + Math.sin(this.elapsed * 3 + h.phase) * 0.1;
     }
   }
 

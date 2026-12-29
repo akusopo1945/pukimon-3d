@@ -23,6 +23,10 @@ export class BattleScene {
   private enemyGroup: THREE.Group | null = null;
   private anim: Anim | null = null;
   private t = 0;
+  private shakeT = 0;
+  private shakeAmt = 0;
+  private bursts: { group: THREE.Group; parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[]; t: number; dur: number }[] = [];
+  private burstGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
 
   constructor() {
     const s = this.scene;
@@ -136,8 +140,59 @@ export class BattleScene {
     return this.run('sendout', side, 0.45);
   }
 
+  cameraShake(amount = 0.25): void {
+    this.shakeT = 0.28;
+    this.shakeAmt = amount;
+  }
+
+  burst(side: Side, color: number): void {
+    const base = this.base(side);
+    const g = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7, flatShading: true });
+    const parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[] = [];
+    for (let i = 0; i < 10; i++) {
+      const mesh = new THREE.Mesh(this.burstGeo, m);
+      mesh.position.copy(base).setY(base.y + 0.9);
+      const a = Math.random() * Math.PI * 2;
+      const up = 1.2 + Math.random() * 2.2;
+      const sp = 1.5 + Math.random() * 2.2;
+      const vel = new THREE.Vector3(Math.cos(a) * sp, up, Math.sin(a) * sp);
+      g.add(mesh);
+      parts.push({ mesh, vel });
+    }
+    this.scene.add(g);
+    this.bursts.push({ group: g, parts, t: 0, dur: 0.45 });
+  }
+
   update(dt: number): void {
     this.t += dt;
+    if (this.shakeT > 0) {
+      this.shakeT = Math.max(0, this.shakeT - dt);
+      const s = this.shakeAmt * (this.shakeT / 0.28);
+      this.camera.position.set((Math.random() - 0.5) * s, 5.1 + (Math.random() - 0.5) * s, 8.8);
+      this.camera.lookAt(0, 1.05, 0);
+    } else {
+      this.camera.position.set(0, 5.1, 8.8);
+      this.camera.lookAt(0, 1.05, 0);
+    }
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const b = this.bursts[i];
+      b.t += dt;
+      const k = Math.min(1, b.t / b.dur);
+      for (const p of b.parts) {
+        p.vel.y -= 6 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.scale.setScalar(Math.max(0.01, 1 - k));
+        p.mesh.rotation.x += dt * 8;
+        p.mesh.rotation.y += dt * 6;
+      }
+      if (b.t >= b.dur) {
+        this.scene.remove(b.group);
+        const mat = (b.parts[0]?.mesh.material ?? null) as THREE.Material | null;
+        if (mat) mat.dispose();
+        this.bursts.splice(i, 1);
+      }
+    }
     for (const side of ['player', 'enemy'] as const) {
       const g = this.group(side);
       if (!g) continue;

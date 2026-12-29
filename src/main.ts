@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import './style.css';
-import { MAPS, getMap, type NpcDef, type SignDef, type WarpDef } from './data/maps';
+import { MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
 import { REGIONS } from './data/regions';
-import { MOVES, SPECIES } from './data/species';
+import { MOVES, SPECIES, TYPE_COLORS } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildTrainer } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
+import { Weather } from './engine/weather';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
+import { GameAudio } from './audio';
 import { calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward } from './game/battle';
 import {
   createPuki,
@@ -24,8 +26,15 @@ import {
   type PukiInst,
 } from './game/state';
 
-type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle' | 'transition';
-type Target = { type: 'npc'; npc: NpcDef } | { type: 'sign'; sign: SignDef };
+type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle' | 'transition' | 'fishing';
+type Target =
+  | { type: 'npc'; npc: NpcDef }
+  | { type: 'sign'; sign: SignDef }
+  | { type: 'hidden'; item: HiddenItemDef };
+
+function typeHex(type: string): number {
+  return parseInt((TYPE_COLORS as Record<string, string>)[type]?.slice(1) ?? 'ffffff', 16);
+}
 
 class Game {
   private renderer: THREE.WebGLRenderer;
@@ -39,6 +48,8 @@ class Game {
   private overlays: Overlays;
   private battleUI: BattleUI;
   private cinematics: Cinematics;
+  private audio: GameAudio;
+  private weather: Weather;
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private dayTime = 0.3;
@@ -95,8 +106,12 @@ class Game {
     this.overlays = new Overlays(uiRoot);
     this.battleUI = new BattleUI(uiRoot);
     this.cinematics = new Cinematics(uiRoot);
+    this.audio = new GameAudio();
+    this.weather = new Weather();
+    this.worldScene.add(this.weather.group);
 
     this.bindEvents();
+    this.audio.startMusic('title');
     this.loadWorld('town');
     this.showTitle();
     this.animate();
@@ -104,6 +119,8 @@ class Game {
 
   private bindEvents(): void {
     window.addEventListener('keydown', (e) => {
+      this.audio.unlock();
+      if (e.code === 'Tab' && (this.mode === 'world' || this.mode === 'menu')) e.preventDefault();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && this.mode === 'world') {
         e.preventDefault();
       }
@@ -111,12 +128,16 @@ class Game {
       if (e.repeat) return;
       if (this.mode === 'world') {
         if (e.code === 'KeyE') this.tryInteract();
+        else if (e.code === 'KeyF') void this.startFishing();
         else if (e.code === 'KeyJ') this.openJournal();
+        else if (e.code === 'Tab') this.openMap();
+        else if (e.code === 'KeyN') this.toggleSound();
         else if (e.code === 'KeyM' || e.code === 'Escape') this.openMenu();
       } else if (this.mode === 'menu' && (e.code === 'KeyM' || e.code === 'Escape')) {
         this.closeMenu();
       }
     });
+    window.addEventListener('pointerdown', () => this.audio.unlock());
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
 
@@ -158,11 +179,17 @@ class Game {
       this.worldScene.remove(this.world.group);
       this.world.dispose();
     }
-    const w = new World(mapId);
+    const w = new World(mapId, (x, z) => !!this.state?.flags[`item_${mapId}_${x}_${z}`]);
     w.buildSync();
     this.world = w;
     this.worldScene.add(w.group);
     this.applyEnvironment();
+  }
+
+  private worldMusicTheme(): 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'center' | 'battle' {
+    const mapId = this.state?.map ?? 'town';
+    if (mapId === 'center' || mapId === 'home') return 'center';
+    return (getMap(mapId).region as 'palmwind' | 'mosswood' | 'ember' | 'tidal') ?? 'palmwind';
   }
 
   private applyEnvironment(): void {
@@ -240,6 +267,9 @@ class Game {
     this.state.pz = pz;
     this.state.flags['visited_' + getMap(mapId).region] = true;
     this.loadWorld(mapId);
+    const region = getMap(mapId).region;
+    this.weather.setTheme(mapId === 'center' || mapId === 'home' ? 'none' : region);
+    this.audio.startMusic(this.worldMusicTheme());
     this.player.visible = true;
     this.player.position.set(px, 0, pz);
     this.mode = 'world';
@@ -305,6 +335,9 @@ class Game {
           );
         }
       },
+      onMap: () => {
+        if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu());
+      },
     });
   }
 
@@ -314,6 +347,19 @@ class Game {
     this.keys.clear();
     this.overlays.setPrompt(null);
     this.overlays.showJournal(this.state, () => this.closeMenu());
+  }
+
+  private openMap(): void {
+    if (this.mode !== 'world' || !this.state) return;
+    this.mode = 'menu';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    this.overlays.showWorldMap(this.state, () => this.closeMenu());
+  }
+
+  private toggleSound(): void {
+    const on = this.audio.toggleMute();
+    this.overlays.showToast(`Sound ${on ? 'ON' : 'OFF'}`);
   }
 
   private closeMenu(): void {
@@ -337,7 +383,61 @@ class Game {
       const d = Math.hypot(sign.x + 0.5 - s.px, sign.z + 0.5 - s.pz);
       if (d < bestD) { bestD = d; best = { type: 'sign', sign }; }
     }
+    for (const h of map.hidden ?? []) {
+      if (s.flags[`item_${map.id}_${h.x}_${h.z}`]) continue;
+      const d = Math.hypot(h.x + 0.5 - s.px, h.z + 0.5 - s.pz);
+      if (d < bestD) { bestD = d; best = { type: 'hidden', item: h }; }
+    }
     return best;
+  }
+
+  private nearWater(): boolean {
+    const s = this.state;
+    const w = this.world;
+    if (!s || !w) return false;
+    const rows = w.map.rows;
+    const cx = Math.floor(s.px);
+    const cz = Math.floor(s.pz);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (rows[cz + dz]?.[cx + dx] === '~') return true;
+      }
+    }
+    return false;
+  }
+
+  private async startFishing(): Promise<void> {
+    const s = this.state;
+    if (!s || !this.world || this.mode !== 'world') return;
+    if (!this.nearWater()) {
+      this.overlays.showToast('No water nearby.');
+      return;
+    }
+    const region = getMap(s.map).region;
+    if (region === 'ember') {
+      this.audio.sfx.error();
+      this.overlays.showToast('The lava is too hot to fish.');
+      return;
+    }
+    this.mode = 'fishing';
+    this.keys.clear();
+    this.dragging = false;
+    this.overlays.setPrompt(null);
+    this.audio.sfx.cast();
+    const ok = await this.overlays.fishing();
+    if (!ok) {
+      this.mode = 'world';
+      this.audio.sfx.fishFail();
+      this.overlays.showToast('It got away...');
+      return;
+    }
+    this.audio.sfx.fishOk();
+    const pool = region === 'tidal' ? ['coralisk', 'dewfin', 'tidepup'] : region === 'mosswood' ? ['dewfin', 'tidepup'] : ['dewfin', 'tidepup', 'wispurr'];
+    const species = pool[Math.floor(Math.random() * pool.length)];
+    const enemy = createPuki(species, 6 + Math.floor(Math.random() * 4));
+    this.mode = 'world';
+    this.overlays.showToast(`Something bit! ${SPECIES[species].name} appeared!`);
+    await this.startBattle(undefined, enemy);
   }
 
   private tryInteract(): void {
@@ -350,6 +450,31 @@ class Game {
   private async interact(t: Target): Promise<void> {
     const s = this.state;
     if (!s) return;
+    if (t.type === 'hidden') {
+      const h = t.item;
+      const flag = `item_${s.map}_${h.x}_${h.z}`;
+      if (s.flags[flag]) return;
+      s.flags[flag] = true;
+      let label: string;
+      if (h.item === 'coins') {
+        s.coins += h.amount;
+        label = `${h.amount} coins`;
+      } else if (h.item === 'orb') {
+        s.bag.orb += h.amount;
+        label = `${h.amount} Puki Orb${h.amount > 1 ? 's' : ''}`;
+      } else if (h.item === 'greatorb') {
+        s.bag.greatorb += h.amount;
+        label = `${h.amount} Great Orb${h.amount > 1 ? 's' : ''}`;
+      } else {
+        s.bag.potion += h.amount;
+        label = `${h.amount} Potion${h.amount > 1 ? 's' : ''}`;
+      }
+      this.world?.removeHidden(h.x, h.z);
+      this.audio.sfx.confirm();
+      this.overlays.showToast(`Found ${label}!`);
+      this.overlays.updateHud(s);
+      return;
+    }
     this.mode = 'dialog';
     this.keys.clear();
     this.overlays.setPrompt(null);
@@ -382,6 +507,7 @@ class Game {
           else if (item === 'greatorb') s.bag.greatorb += 1;
           else s.bag.potion += 1;
           const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : 'Potion';
+          this.audio.sfx.buy();
           this.overlays.showToast(`Bought 1 ${label}!`);
           this.overlays.updateHud(s);
         },
@@ -391,11 +517,13 @@ class Game {
     }
     if (npc.kind === 'heal') {
       healParty(s);
+      this.audio.sfx.heal();
       this.overlays.showToast('Your Pukimon are fully healed!');
       saveGame(s);
     } else if (npc.kind === 'gift' && npc.giftFlag && !s.flags[npc.giftFlag]) {
       s.flags[npc.giftFlag] = true;
       s.bag.orb += 5;
+      this.audio.sfx.confirm();
       this.overlays.showToast('Received 5 Puki Orbs!');
     }
     this.overlays.updateHud(s);
@@ -481,8 +609,14 @@ class Game {
     }
 
     const t = this.findTarget();
-    if (t) this.overlays.setPrompt(t.type === 'npc' ? `[E] Talk to ${t.npc.name}` : '[E] Read sign');
-    else this.overlays.setPrompt(null);
+    if (t) {
+      const text = t.type === 'npc' ? `[E] Talk to ${t.npc.name}` : t.type === 'sign' ? '[E] Read sign' : '[E] Inspect sparkle';
+      this.overlays.setPrompt(text);
+    } else if (this.nearWater()) {
+      this.overlays.setPrompt('[F] Fish');
+    } else {
+      this.overlays.setPrompt(null);
+    }
 
     this.updateCamera(dt);
   }
@@ -520,6 +654,7 @@ class Game {
 
     const dest = getMap(warp.to);
     const region = REGIONS[dest.region] ?? REGIONS.palmwind;
+    this.audio.sfx.transition();
     await this.cinematics.fadeToBlack();
     this.cinematics.showLoading(region.name, dest.name);
 
@@ -529,7 +664,7 @@ class Game {
       this.world = null;
     }
     const start = performance.now();
-    const w = new World(warp.to);
+    const w = new World(warp.to, (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`]);
     await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
     const elapsed = performance.now() - start;
     if (elapsed < 1200) await new Promise<void>((r) => window.setTimeout(r, 1200 - elapsed));
@@ -546,6 +681,8 @@ class Game {
     this.player.visible = true;
     this.applyEnvironment();
     this.snapCamera();
+    this.weather.setTheme(dest.region);
+    this.audio.startMusic(dest.region as 'palmwind' | 'mosswood' | 'ember' | 'tidal');
     this.cinematics.hideLoading();
     await this.cinematics.titleCard(region.name, region.tagline, 1500);
     await this.cinematics.fadeFromBlack();
@@ -567,12 +704,12 @@ class Game {
     this.camera.lookAt(target);
   }
 
-  private async startBattle(npc?: NpcDef): Promise<void> {
+  private async startBattle(npc?: NpcDef, forcedEnemy?: PukiInst): Promise<void> {
     const s = this.state;
     if (!s || !this.world) return;
     if (!npc && this.mode !== 'world') return;
     const mapId = this.world.map.id;
-    if (!npc && !mapHasEncounters(mapId)) return;
+    if (!npc && !forcedEnemy && !mapHasEncounters(mapId)) return;
     const activeIdx = firstAliveIndex(s.party);
     if (activeIdx < 0) return;
     this.mode = 'battle';
@@ -580,12 +717,18 @@ class Game {
     this.dragging = false;
     this.overlays.setPrompt(null);
     this.overlays.hideHud();
+    this.audio.sfx.encounter();
+    this.audio.startMusic('battle');
 
     let enemy: PukiInst;
     let team: PukiInst[] | null = null;
     if (npc?.team) {
       team = npc.team.map((m) => createPuki(m.species, m.level));
       enemy = team[0];
+    } else if (forcedEnemy) {
+      enemy = forcedEnemy;
+      s.dex = s.dex ?? {};
+      if (s.dex[enemy.species] !== 'caught') s.dex[enemy.species] = 'seen';
     } else {
       enemy = makeWild(mapId);
       s.dex = s.dex ?? {};
@@ -625,6 +768,7 @@ class Game {
       this.overlays.createHud(() => this.openMenu());
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
+      this.audio.startMusic(this.worldMusicTheme());
     }
     saveGame(s);
   }
@@ -689,8 +833,10 @@ class Game {
             s.bag.greatorb -= 1;
           }
           const itemName = choice === 'orb' ? 'Puki Orb' : 'Great Orb';
+          this.audio.sfx.orbThrow();
           await bui.message(`You tossed a ${itemName} at ${enemyName()}...`);
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
+            this.audio.sfx.catchOk();
             markDex(enemy.species, 'caught');
             if (s.party.length < 6) {
               await bui.message(`Gotcha! ${enemyName()} was caught!`);
@@ -704,6 +850,7 @@ class Game {
             done = true;
             break;
           }
+          this.audio.sfx.catchFail();
           await bui.message(`${enemyName()} broke free!`);
         } else if (choice === 'potion') {
           if (s.bag.potion <= 0) continue;
@@ -715,6 +862,7 @@ class Game {
           const heal = Math.min(30, p.maxHp - p.hp);
           p.hp += heal;
           bui.setInfo('player', p);
+          this.audio.sfx.heal();
           await bui.message(`${pName()} recovered ${heal} HP!`);
         }
       } else if (action === 'puki') {
@@ -745,6 +893,11 @@ class Game {
         }
         await bs.lunge('player');
         enemy.hp = Math.max(0, enemy.hp - res.dmg);
+        bui.damageNumber('enemy', res.dmg, res.eff);
+        bui.flash();
+        bs.burst('enemy', typeHex(move.type));
+        bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
+        this.audio.sfx.hit(res.eff);
         await bs.hurt('enemy');
         bui.setInfo('enemy', enemy);
         if (res.eff > 1) await bui.message("It's super effective!");
@@ -758,6 +911,7 @@ class Game {
         const ups = gainXp(p, xp);
         bui.setInfo('player', p);
         await bui.message(`${pName()} gained ${xp} XP!`);
+        if (ups.length) this.audio.sfx.levelup();
         for (const lv of ups) await bui.message(`${pName()} grew to Lv.${lv}!`);
         const coins = enemy.level * 10;
         s.coins += coins;
@@ -768,6 +922,7 @@ class Game {
           markDex(p.species, 'caught');
           bs.setPlayerSpecies(p.species);
           bui.setInfo('player', p);
+          this.audio.sfx.evolution();
           await bui.message(`${oldName} is evolving!`);
           await bs.sendOut('player');
           await bui.message(`It evolved into ${pName()}!`);
@@ -797,6 +952,11 @@ class Game {
         }
         await bs.lunge('enemy');
         p.hp = Math.max(0, p.hp - res.dmg);
+        bui.damageNumber('player', res.dmg, res.eff);
+        bui.flash();
+        bs.burst('player', typeHex(move.type));
+        bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
+        this.audio.sfx.hit(res.eff);
         await bs.hurt('player');
         bui.setInfo('player', p);
         if (res.eff > 1) await bui.message("It's super effective!");

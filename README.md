@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.3.0
+- **Version:** 0.4.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -23,8 +23,11 @@ npm run preview  # serve dist/
 | `Shift` | Run |
 | Mouse drag | Orbit camera |
 | Mouse wheel | Zoom |
-| `E` | Talk / read sign / advance dialog |
+| `E` | Talk / read sign / collect hidden sparkle / advance dialog |
+| `F` | Fish when standing next to water (timing minigame) |
 | `J` | Quest journal |
+| `Tab` | World map (current map overview) |
+| `N` | Mute / unmute music & SFX |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
@@ -36,7 +39,9 @@ npm run preview  # serve dist/
 4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; overflow caught Pukimon go to the **Puki Box** (party limit 6).
 5. Battle wild Pukimon, two route trainers, and three region Wardens (Fern, Ignis, Coral) in turn-based combat with type effectiveness, potions, switching, XP, level-ups, evolution at Lv.7, and coin drops.
 6. Heal at the Puki Center (Nurse Lila) or Home (Mom); buy items from Shopkeeper Mira in town; track goals in the Journal (`J`).
-7. Progress saves automatically after battles, heals, and region transitions; manual save from the pause menu (`localStorage` key `pukimon3d_save_v1`).
+7. Fish at water edges (`F`) for the timing minigame; a win triggers a water-Pukimon encounter. Collect hidden sparkle items (`E`) scattered across regions for orbs, potions, and coins.
+8. Region-themed weather particles drift around the player (petals, leaves, embers, sparkles). Audio is 100% procedural WebAudio: chiptune music per region plus SFX for UI, battles, healing, fishing, and transitions.
+9. Progress saves automatically after battles, heals, and region transitions; manual save from the pause menu (`localStorage` key `pukimon3d_save_v1`).
 
 ## Content
 
@@ -45,7 +50,8 @@ npm run preview  # serve dist/
 - **Moves (15):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`.
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
-- **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP).
+- **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP). Hidden sparkles on every map give bonus orbs, potions, and coins.
+- **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set, damage numbers, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations.
 - **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests and warden progress.
 
 ## Project structure
@@ -54,6 +60,7 @@ npm run preview  # serve dist/
 index.html
 src/
   main.ts                 game loop, modes, world controller, battle orchestration
+  audio.ts                procedural WebAudio music scheduler + SFX
   style.css               UI styling
   data/
     species.ts            species, moves, type chart
@@ -66,10 +73,11 @@ src/
   engine/
     models.ts             procedural low-poly Pukimon + trainer meshes
     world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
-    battle-scene.ts       battle arena scene + animations
+    battle-scene.ts       battle arena scene + animations, shake, particle bursts
+    weather.ts            region-themed particle weather system
   ui/
-    overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box
-    battle-ui.ts          battle HUD and menus
+    overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box, fishing, world map
+    battle-ui.ts          battle HUD, menus, damage numbers, flash
     cinematics.ts         fade-to-black transitions, loading bar, region title cards
 docs/                     PRD, changelog, workflow, reverse-engineering notes
 ```

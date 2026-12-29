@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0 — Audio, juice, weather, fishing & hidden items
+
+- Added procedural WebAudio audio (`src/audio.ts`): 7 chiptune themes (title, palmwind, mosswood, ember, tidal, center, battle) with square melody + triangle bass scheduler, and SFX for click, confirm, error, hit (type effectiveness), orb throw, catch success/fail, heal, level-up, evolution, encounter, transition, buy, cast, fishing success/fail. Toggle with `N`; persisted in `localStorage["pukimon3d_sound"]`.
+- Added battle juice: floating damage numbers, hit flash, type-colored particle bursts, camera shake, and SFX wired into damage, capture, potion, level-up, and evolution flows.
+- Added region-themed weather particles (`src/engine/weather.ts`): petals (Palmwind), leaves (Mosswood), embers (Ember Ridge), sparkles (Tidal Shore), none indoors; particles wrap around the player.
+- Added fishing minigame (`F` near water): moving marker vs random green zone; success casts a water-Pukimon encounter, failure ends the attempt; lava in Ember Ridge cannot be fished.
+- Added hidden sparkle items (`E`) on every map: town, route, pond, Mosswood, Ember Ridge, Tidal Shore (orbs, potions, Great Orb, coins); collected state stored in flags and removed from the world mesh.
+- Added world map overlay (`Tab`): canvas tile map of current map with region colors, warps, NPCs, player marker, and legend.
+- Added 2 new hidden item spots and repositioned two to walkable ground (Mosswood orb to `(34,50)`, Tidal potion to `(54,36)`).
+- Updated HUD hint, docs, PRD, workflow, and package version to 0.4.0.
+- Verified: `npm run build` passes, map/BFS validation passes (hidden items reachable, warps valid), runtime test passes (save/load, World async build + hidden meshes for all 3 regions, battle logic).
+
 ## v0.3.0 — World expansion, regions & cinematics
 
 - Added region system: `palmwind`, `mosswood`, `ember`, `tidal` with per-region palettes, sky/fog, taglines, and visited flags.

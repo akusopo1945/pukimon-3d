@@ -12,6 +12,7 @@ export interface MenuCallbacks {
   onClose: () => void;
   onJournal: () => void;
   onBox: () => void;
+  onMap: () => void;
 }
 
 export class Overlays {
@@ -93,7 +94,7 @@ export class Overlays {
         <button class="icon-btn" data-menu>Menu (M)</button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
-      <div class="hint-bar">WASD / Arrows move · Shift run · Drag orbit · Scroll zoom · E interact · J journal · M menu</div>
+      <div class="hint-bar">WASD move · Shift run · Drag orbit · E interact · F fish · J journal · Tab map · N sound · M menu</div>
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
     this.root.append(hud);
@@ -206,6 +207,7 @@ export class Overlays {
         <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Coins: <b>${state.coins}</b> · Orbs: <b>${state.bag.orb}</b> · Great Orbs: <b>${state.bag.greatorb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-actions">
+          <button class="btn alt" data-map>Map</button>
           <button class="btn alt" data-journal>Journal</button>
           <button class="btn alt" data-box>Box (${state.box.length})</button>
           <button class="btn alt" data-save>Save Game</button>
@@ -217,6 +219,7 @@ export class Overlays {
           render();
         };
       });
+      panel.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => cb.onMap();
       panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
       panel.querySelector<HTMLButtonElement>('[data-box]')!.onclick = () => cb.onBox();
       panel.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => cb.onSave();
@@ -350,5 +353,121 @@ export class Overlays {
       panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
     };
     render();
+  }
+
+  fishing(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'fish-overlay';
+      el.innerHTML = `
+        <div class="fish-panel">
+          <div class="fish-title">FISHING</div>
+          <div class="fish-bar">
+            <div class="fish-zone" data-zone></div>
+            <div class="fish-marker" data-marker></div>
+          </div>
+          <div class="fish-hint">Press SPACE / Click when the marker is in the green zone</div>
+        </div>`;
+      this.root.append(el);
+      const zone = el.querySelector<HTMLElement>('[data-zone]')!;
+      const marker = el.querySelector<HTMLElement>('[data-marker]')!;
+      const zoneW = 0.17;
+      const zoneStart = 0.18 + Math.random() * (0.82 - zoneW - 0.18);
+      zone.style.left = `${zoneStart * 100}%`;
+      zone.style.width = `${zoneW * 100}%`;
+      let pos = 0;
+      let dir = 1;
+      let raf = 0;
+      let last = performance.now();
+      let done = false;
+      const finish = (success: boolean) => {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        window.removeEventListener('keydown', onKey, true);
+        el.remove();
+        resolve(success);
+      };
+      const stop = (e?: Event) => {
+        e?.preventDefault();
+        e?.stopPropagation();
+        finish(pos >= zoneStart && pos <= zoneStart + zoneW);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') stop(e);
+      };
+      window.addEventListener('keydown', onKey, true);
+      el.addEventListener('pointerdown', stop);
+      const loop = (now: number) => {
+        if (done) return;
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        pos += dir * 1.15 * dt;
+        if (pos >= 1) { pos = 1; dir = -1; }
+        if (pos <= 0) { pos = 0; dir = 1; }
+        marker.style.left = `${pos * 100}%`;
+        raf = requestAnimationFrame(loop);
+      };
+      raf = requestAnimationFrame(loop);
+    });
+  }
+
+  showWorldMap(state: GameState, onClose: () => void): void {
+    const map = getMap(state.map);
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>World Map — ${map.name}</h2><span class="sub" style="color:#9fb2c8">Region: ${map.region.toUpperCase()}</span></div>
+      <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
+      <div class="map-legend"><span><i style="background:#ff4d4d"></i>You</span><span><i style="background:#4ad8ff"></i>Gate</span><span><i style="background:#ffcf4a"></i>NPC</span><span><i style="background:#5fe08a"></i>Grass</span><span><i style="background:#3f8fd6"></i>Water</span></div>
+      <div class="menu-actions"><button class="btn" data-close>Close</button></div>
+    `);
+    const canvas = panel.querySelector<HTMLCanvasElement>('[data-mapcanvas]')!;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const rows = map.rows;
+      const H = rows.length;
+      const W = rows[0].length;
+      const scale = Math.min(480 / W, 480 / H);
+      const ox = (480 - W * scale) / 2;
+      const oy = (480 - H * scale) / 2;
+      ctx.fillStyle = '#0d1520';
+      ctx.fillRect(0, 0, 480, 480);
+      const region = map.region;
+      const colors: Record<string, string> = region === 'tidal'
+        ? { '.': '#e8d5a3', ',': '#6fae4f', '=': '#d6b87a', '~': '#2fa8d8', 'T': '#2f9f6a', '#': '#a8a29a', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff6f91' }
+        : region === 'ember'
+          ? { '.': '#7d6353', ',': '#5aa04f', '=': '#5c4b44', '~': '#8a5a3f', 'T': '#6b5a3a', '#': '#6f6a68', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
+          : region === 'mosswood'
+            ? { '.': '#4f9f5a', ',': '#2f8f4a', '=': '#b99b6b', '~': '#3a86c8', 'T': '#1f5f35', '#': '#7b8a80', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
+            : { '.': '#6cbf5a', ',': '#3e9b4a', '=': '#dcc48f', '~': '#3f8fd6', 'T': '#2f8f4e', '#': '#8b8f96', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' };
+      for (let z = 0; z < H; z++) {
+        for (let x = 0; x < W; x++) {
+          const ch = rows[z][x];
+          let col = colors[ch];
+          if (!col) col = ch === 'H' || ch === 'o' ? '#e7d8b6' : ch === 'D' ? '#7a5230' : '#dcc48f';
+          ctx.fillStyle = col;
+          ctx.fillRect(ox + x * scale, oy + z * scale, Math.ceil(scale), Math.ceil(scale));
+        }
+      }
+      for (const wp of map.warps) {
+        ctx.fillStyle = '#4ad8ff';
+        ctx.beginPath();
+        ctx.arc(ox + (wp.x + 0.5) * scale, oy + (wp.z + 0.5) * scale, Math.max(2.5, scale * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const npc of map.npcs) {
+        ctx.fillStyle = '#ffcf4a';
+        ctx.beginPath();
+        ctx.arc(ox + (npc.x + 0.5) * scale, oy + (npc.z + 0.5) * scale, Math.max(2, scale * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ff4d4d';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ox + state.px * scale, oy + state.pz * scale, Math.max(3.5, scale * 0.8), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
   }
 }

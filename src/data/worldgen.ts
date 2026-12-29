@@ -159,9 +159,15 @@ export function generateMosswood(): MapDef {
     { x: 33, z: 61, text: 'MOSS-WOOD — East: Ember Ridge. South: Palmwind Town.' },
     { x: 61, z: 29, text: 'Thick canopy ahead. Keep to the path.' },
   ];
+  const hidden = [
+    { x: 34, z: 50, item: 'orb' as const, amount: 2 },
+    { x: 21, z: 26, item: 'potion' as const, amount: 1 },
+    { x: 43, z: 15, item: 'coins' as const, amount: 150 },
+  ];
   const reserved: Reserved[] = [
     ...npcs.map((n) => ({ x: n.x, z: n.z, r: 3 })),
     ...signs.map((s) => ({ x: s.x, z: s.z, r: 1 })),
+    ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 32, z: 63, r: 3 },
     { x: 63, z: 30, r: 3 },
   ];
@@ -170,6 +176,7 @@ export function generateMosswood(): MapDef {
   g.carve([[32, 63], [32, 36], [20, 36], [20, 16], [44, 16], [62, 16], [62, 30], [63, 30]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
+  for (const h of hidden) g.reserve(h.x, h.z, 1);
   scatter(g, rnd, reserved, 'T', 0.24);
   grassPatches(g, rnd, reserved, 30);
   scatter(g, rnd, reserved, 'F', 0.02);
@@ -190,6 +197,7 @@ export function generateMosswood(): MapDef {
       { species: 'wispurr', weight: 15, min: 5, max: 8 },
       { species: 'pebblo', weight: 10, min: 6, max: 9 },
     ],
+    hidden,
   };
 }
 
@@ -229,9 +237,15 @@ export function generateEmber(): MapDef {
     { x: 3, z: 31, text: 'EMBER RIDGE — West: Mosswood. South: Tidal Shore.' },
     { x: 33, z: 61, text: 'Watch for lava. The path is safe.' },
   ];
+  const hidden = [
+    { x: 31, z: 45, item: 'orb' as const, amount: 2 },
+    { x: 45, z: 25, item: 'greatorb' as const, amount: 1 },
+    { x: 15, z: 31, item: 'coins' as const, amount: 200 },
+  ];
   const reserved: Reserved[] = [
     ...npcs.map((n) => ({ x: n.x, z: n.z, r: 3 })),
     ...signs.map((s) => ({ x: s.x, z: s.z, r: 1 })),
+    ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 1, z: 32, r: 3 },
     { x: 32, z: 63, r: 3 },
   ];
@@ -245,6 +259,7 @@ export function generateEmber(): MapDef {
   g.carve([[32, 32], [46, 32], [46, 20]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
+  for (const h of hidden) g.reserve(h.x, h.z, 1);
   scatter(g, rnd, reserved, '#', 0.2);
   grassPatches(g, rnd, reserved, 22);
   return {
@@ -263,6 +278,7 @@ export function generateEmber(): MapDef {
       { species: 'leafling', weight: 10, min: 6, max: 9 },
       { species: 'wispurr', weight: 10, min: 6, max: 9 },
     ],
+    hidden,
   };
 }
 
@@ -302,9 +318,15 @@ export function generateTidal(): MapDef {
     { x: 33, z: 2, text: 'TIDAL SHORE — North: Stillwater Pond. West: Ember Ridge.' },
     { x: 3, z: 31, text: 'TIDAL SHORE — Mind the tide line.' },
   ];
+  const hidden = [
+    { x: 33, z: 20, item: 'orb' as const, amount: 2 },
+    { x: 54, z: 36, item: 'potion' as const, amount: 2 },
+    { x: 20, z: 31, item: 'coins' as const, amount: 150 },
+  ];
   const reserved: Reserved[] = [
     ...npcs.map((n) => ({ x: n.x, z: n.z, r: 3 })),
     ...signs.map((s) => ({ x: s.x, z: s.z, r: 1 })),
+    ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 32, z: 0, r: 3 },
     { x: 1, z: 32, r: 3 },
   ];
@@ -318,6 +340,7 @@ export function generateTidal(): MapDef {
   g.carve([[32, 30], [44, 30], [54, 30], [54, 40]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
+  for (const h of hidden) g.reserve(h.x, h.z, 1);
   scatter(g, rnd, reserved, 'T', 0.09);
   scatter(g, rnd, reserved, '#', 0.03);
   grassPatches(g, rnd, reserved, 22);
@@ -337,5 +360,6 @@ export function generateTidal(): MapDef {
       { species: 'sparkit', weight: 10, min: 7, max: 10 },
       { species: 'wispurr', weight: 10, min: 6, max: 9 },
     ],
+    hidden,
   };
 }

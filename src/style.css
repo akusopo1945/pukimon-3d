@@ -109,3 +109,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1520; col
 .cine-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffcf4a, #ff9a4a); transition: width .12s linear; }
 .cine-pct { margin-top: 10px; color: #ffcf4a; font-weight: 700; font-size: 14px; }
 .cine-tip { margin-top: 8px; color: #6f8094; font-size: 12px; }
+
+/* Fishing minigame */
+.fish-overlay { position: absolute; inset: 0; z-index: 35; pointer-events: auto; display: flex; align-items: center; justify-content: center; background: rgba(8,13,20,.62); }
+.fish-panel { background: #16202b; border: 4px solid #4ad8ff; border-radius: 16px; padding: 20px 24px; width: min(520px, 90vw); box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+.fish-title { color: #4ad8ff; font-weight: 700; letter-spacing: 4px; font-size: 14px; margin-bottom: 14px; text-align: center; }
+.fish-bar { position: relative; height: 34px; border-radius: 999px; background: #1f2d3b; border: 3px solid #33475c; overflow: hidden; }
+.fish-zone { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, #5fe08a, #2fa85a); border-radius: 6px; }
+.fish-marker { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #ffcf4a; border-radius: 3px; box-shadow: 0 0 10px #ffcf4a; }
+.fish-hint { margin-top: 12px; color: #b8c7d8; font-size: 13px; text-align: center; }
+
+/* World map */
+.map-wrap { margin: 14px 0 8px; display: flex; justify-content: center; }
+.map-wrap canvas { width: min(480px, 78vw); height: auto; border: 3px solid #33475c; border-radius: 10px; background: #0d1520; image-rendering: pixelated; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; font-size: 12px; color: #c8d6e6; }
+.map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+
+/* Battle juice: damage numbers */
+.dmg-num { position: absolute; z-index: 30; pointer-events: none; font: 900 30px 'Trebuchet MS', sans-serif; color: #f4f1e8; text-shadow: 0 3px 0 #16202b, 0 0 12px rgba(0,0,0,.7); animation: dmgFloat .85s ease-out forwards; }
+.dmg-num.enemy { color: #ffcf4a; }
+.dmg-num.player { color: #ff8a7a; }
+.dmg-num.super { color: #ff5e4d; font-size: 36px; }
+.dmg-num.weak { color: #9fb2c8; font-size: 24px; }
+@keyframes dmgFloat { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 18% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-42px) scale(1); } }
