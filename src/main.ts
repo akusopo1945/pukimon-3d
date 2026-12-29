@@ -455,6 +455,7 @@ class Game {
       const flag = `item_${s.map}_${h.x}_${h.z}`;
       if (s.flags[flag]) return;
       s.flags[flag] = true;
+      this.audio.sfx.pop();
       let label: string;
       if (h.item === 'coins') {
         s.coins += h.amount;
@@ -744,6 +745,7 @@ class Game {
     this.battleUI.hide();
 
     if (res.blackout) {
+      this.audio.sfx.sadTrombone();
       this.enterWorld('center', 5.5, 6.5);
       this.overlays.showToast('Your Pukimon were healed.');
     } else {
@@ -811,10 +813,12 @@ class Game {
 
       if (action === 'run') {
         if (Math.random() < 0.85) {
+          this.audio.sfx.slideWhistle();
           await bui.message('You got away safely!');
           done = true;
           break;
         }
+        this.audio.sfx.bonk();
         await bui.message("Couldn't get away!");
       } else if (action === 'fight') {
         const mi = await bui.chooseMove(p);
@@ -837,6 +841,7 @@ class Game {
           await bui.message(`You tossed a ${itemName} at ${enemyName()}...`);
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
             this.audio.sfx.catchOk();
+            this.audio.sfx.giggle();
             markDex(enemy.species, 'caught');
             if (s.party.length < 6) {
               await bui.message(`Gotcha! ${enemyName()} was caught!`);
@@ -873,6 +878,7 @@ class Game {
         p = s.party[curIdx];
         bs.setPlayerSpecies(p.species);
         bui.setInfo('player', p);
+        this.audio.sfx.boing();
         await bs.sendOut('player');
         await bui.message(`Go, ${pName()}!`);
         switched = true;
@@ -898,6 +904,7 @@ class Game {
         bs.burst('enemy', typeHex(move.type));
         bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
         this.audio.sfx.hit(res.eff);
+        if (res.eff > 1) this.audio.sfx.bonk();
         await bs.hurt('enemy');
         bui.setInfo('enemy', enemy);
         if (res.eff > 1) await bui.message("It's super effective!");
@@ -937,7 +944,10 @@ class Game {
           await bui.message(`${trainerName} sent out ${enemyName()}!`);
           return { enemyFainted: true, ended: false };
         }
-        if (isTrainer) await bui.message(`You defeated ${trainerName}!`);
+        if (isTrainer) {
+          this.audio.sfx.giggle();
+          await bui.message(`You defeated ${trainerName}!`);
+        }
         return { enemyFainted: true, ended: true };
       };
 
@@ -957,6 +967,7 @@ class Game {
         bs.burst('player', typeHex(move.type));
         bs.cameraShake(res.eff > 1 ? 0.4 : 0.22);
         this.audio.sfx.hit(res.eff);
+        if (res.eff > 1) this.audio.sfx.bonk();
         await bs.hurt('player');
         bui.setInfo('player', p);
         if (res.eff > 1) await bui.message("It's super effective!");

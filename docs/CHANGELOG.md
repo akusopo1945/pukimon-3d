@@ -4,6 +4,7 @@
 
 - Added procedural WebAudio audio (`src/audio.ts`): 7 chiptune themes (title, palmwind, mosswood, ember, tidal, center, battle) with square melody + triangle bass scheduler, and SFX for click, confirm, error, hit (type effectiveness), orb throw, catch success/fail, heal, level-up, evolution, encounter, transition, buy, cast, fishing success/fail. Toggle with `N`; persisted in `localStorage["pukimon3d_sound"]`.
 - Added battle juice: floating damage numbers, hit flash, type-colored particle bursts, camera shake, and SFX wired into damage, capture, potion, level-up, and evolution flows.
+- Added original silly/cartoon SFX: boing (switch-in), bonk (super-effective hit / failed escape), slide whistle (escape), pop (hidden item), giggle (catch / trainer win), sad trombone (blackout).
 - Added region-themed weather particles (`src/engine/weather.ts`): petals (Palmwind), leaves (Mosswood), embers (Ember Ridge), sparkles (Tidal Shore), none indoors; particles wrap around the player.
 - Added fishing minigame (`F` near water): moving marker vs random green zone; success casts a water-Pukimon encounter, failure ends the attempt; lava in Ember Ridge cannot be fished.
 - Added hidden sparkle items (`E`) on every map: town, route, pond, Mosswood, Ember Ridge, Tidal Shore (orbs, potions, Great Orb, coins); collected state stored in flags and removed from the world mesh.

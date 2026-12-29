@@ -154,5 +154,11 @@ export class GameAudio {
     cast: () => { this.tone(240, 0.25, 'sine', 0.05, 520); this.noise(0.18, 0.05, 1800); },
     fishOk: () => { this.tone(660, 0.1, 'square', 0.06); this.tone(990, 0.18, 'square', 0.06, undefined, 0.1); },
     fishFail: () => { this.tone(300, 0.2, 'triangle', 0.05, 160); },
+    boing: () => { this.tone(180, 0.22, 'sine', 0.07, 520); this.tone(520, 0.18, 'sine', 0.05, 240, 0.16); },
+    bonk: () => { this.tone(140, 0.12, 'triangle', 0.09, 70); this.noise(0.08, 0.12, 700); },
+    slideWhistle: () => { this.tone(900, 0.35, 'sine', 0.05, 260); },
+    pop: () => { this.tone(700, 0.06, 'sine', 0.08, 1200); },
+    giggle: () => { [0, 1, 2, 3].forEach((i) => this.tone(620 + (i % 2) * 140, 0.07, 'triangle', 0.05, 520 + (i % 2) * 140, i * 0.08)); },
+    sadTrombone: () => { [0, 1, 2].forEach((i) => this.tone(330 - i * 45, 0.22, 'sawtooth', 0.06, 300 - i * 45, i * 0.2)); this.tone(180, 0.45, 'sawtooth', 0.07, 150, 0.62); },
   };
 }

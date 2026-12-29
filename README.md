@@ -51,7 +51,7 @@ npm run preview  # serve dist/
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP). Hidden sparkles on every map give bonus orbs, potions, and coins.
-- **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set, damage numbers, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations.
+- **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), damage numbers, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations.
 - **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests and warden progress.
 
 ## Project structure
