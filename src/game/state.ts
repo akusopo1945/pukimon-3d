@@ -49,6 +49,7 @@ export interface GameState {
   dex?: Record<string, 'seen' | 'caught'>;
   stats?: GameStats;
   garden?: Record<string, GardenPlot>;
+  outfit?: number;
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -153,6 +154,7 @@ export function newGame(starterId: string): GameState {
     dex: { [starterId]: 'caught' },
     stats: { battles: 0, catches: 0, fishing: 0, hidden: 0, minigames: 0, harvests: 0 },
     garden: {},
+    outfit: 0,
   };
 }
 
@@ -183,6 +185,7 @@ function normalizeState(raw: unknown): GameState | null {
     harvests: typeof st?.harvests === 'number' ? st.harvests : 0,
   };
   if (!data.garden || typeof data.garden !== 'object') data.garden = {};
+  if (typeof data.outfit !== 'number') data.outfit = 0;
   return data;
 }
 

@@ -7,6 +7,7 @@ import { World, canStand } from './engine/world';
 import { buildTrainer, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
 import { Weather } from './engine/weather';
+import { Sky } from './engine/sky';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
@@ -43,6 +44,8 @@ function typeHex(type: string): number {
   return parseInt((TYPE_COLORS as Record<string, string>)[type]?.slice(1) ?? 'ffffff', 16);
 }
 
+const OUTFITS = [0x2f6fdc, 0xe0566f, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
+
 class Game {
   private renderer: THREE.WebGLRenderer;
   private worldScene = new THREE.Scene();
@@ -77,6 +80,10 @@ class Game {
   private hat: THREE.Group;
   private hatBlade: THREE.Group;
   private emoteCooldown = 9;
+  private sky: Sky;
+  private touchMove = { x: 0, y: 0 };
+  private footFx: { mesh: THREE.Mesh; life: number; vel: THREE.Vector3 }[] = [];
+  private footAccum = 0;
 
   constructor() {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -87,6 +94,8 @@ class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
 
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
     this.camera.position.set(12, 9, 25);
@@ -107,8 +116,14 @@ class Game {
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 50;
     this.worldScene.add(sun);
+    const rim = new THREE.DirectionalLight(0x9fd8ff, 0.55);
+    rim.position.set(-9, 7, -11);
+    this.worldScene.add(rim);
 
-    this.player = buildTrainer(0x2f6fdc);
+    this.sky = new Sky();
+    this.worldScene.add(this.sky.group);
+
+    this.player = buildTrainer(OUTFITS[0]);
     this.player.visible = false;
     this.legs = this.player.userData.legs as THREE.Group[];
     this.arms = this.player.userData.arms as THREE.Group[];
@@ -136,6 +151,14 @@ class Game {
     this.weather = new Weather();
     this.worldScene.add(this.weather.group);
 
+    const dustGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    for (let i = 0; i < 16; i++) {
+      const mesh = new THREE.Mesh(dustGeo, new THREE.MeshBasicMaterial({ color: 0xd9c49a, transparent: true, opacity: 0 }));
+      mesh.visible = false;
+      this.worldScene.add(mesh);
+      this.footFx.push({ mesh, life: 0, vel: new THREE.Vector3() });
+    }
+
     this.bindEvents();
     this.audio.startMusic('title');
     this.loadWorld('town');
@@ -149,6 +172,12 @@ class Game {
   private updateHat(): void {
     const s = this.state;
     this.hat.visible = !!s && isHatUnlocked(s) && !!s.flags['hat_equipped'];
+  }
+
+  private applyOutfit(): void {
+    const idx = (this.state?.outfit ?? 0) % OUTFITS.length;
+    const mats = this.player.userData.shirtMats as THREE.MeshStandardMaterial[] | undefined;
+    if (mats) for (const m of mats) m.color.setHex(OUTFITS[idx]);
   }
 
   private checkMedals(s: GameState): void {
@@ -244,6 +273,7 @@ class Game {
     if (!w) return;
     const indoor = w.map.id === 'center' || w.map.id === 'home';
     if (indoor) {
+      this.sky.group.visible = false;
       this.worldScene.background = new THREE.Color(0x1b2430);
       this.worldScene.fog = new THREE.Fog(0x1b2430, 14, 34);
       this.sun.intensity = 1.5;
@@ -256,6 +286,8 @@ class Game {
     const p = w.palette;
     const b = 0.5 + 0.5 * Math.cos((this.dayTime - 0.25) * Math.PI * 2);
     const sky = new THREE.Color(0x121a2b).lerp(new THREE.Color(p.sky), b);
+    this.sky.group.visible = true;
+    this.sky.setDay(b, p.sky);
     this.worldScene.background = sky;
     this.worldScene.fog = new THREE.Fog(sky.getHex(), p.fogNear * (0.75 + 0.25 * b), p.fogFar * (0.65 + 0.35 * b));
     this.sun.intensity = 0.25 + 2.0 * b;
@@ -307,6 +339,7 @@ class Game {
     this.camYaw = s.camYaw ?? 0;
     this.enterWorld(s.map, s.px, s.pz);
     this.updateHat();
+    this.applyOutfit();
   }
 
   private enterWorld(mapId: string, px: number, pz: number): void {
@@ -326,11 +359,12 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.dragging = false;
-    this.overlays.createHud(() => this.openMenu());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; });
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.snapCamera();
     this.updateHat();
+    this.applyOutfit();
     this.checkMedals(this.state);
   }
 
@@ -435,6 +469,14 @@ class Game {
             },
             () => this.closeMenu(),
           );
+        },
+        onOutfit: () => {
+          const s = this.state;
+          if (!s) return;
+          s.outfit = ((s.outfit ?? 0) + 1) % OUTFITS.length;
+          this.applyOutfit();
+          this.audio.sfx.click();
+          saveGame(s, this.activeSlot);
         },
         onAudio: (cfg) => {
           this.audio.applySettings(cfg);
@@ -781,6 +823,8 @@ class Game {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
+    fwd += this.touchMove.y;
+    strafe += this.touchMove.x;
 
     let mx = 0;
     let mz = 0;
@@ -819,6 +863,13 @@ class Game {
     }
 
     this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * 0.04 : 0, s.pz);
+    if (moved > 0) {
+      this.footAccum += moved;
+      if (this.footAccum > 0.34) {
+        this.footAccum = 0;
+        this.spawnDust(s.px, s.pz, map.region === 'tidal' ? 0xf0dfb8 : map.region === 'ember' ? 0x7a6a5c : 0xc9b98a);
+      }
+    }
 
     this.dayTime = (this.dayTime + dt / 240) % 1;
     s.timeOfDay = this.dayTime;
@@ -956,7 +1007,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
-    this.overlays.createHud(() => this.openMenu());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; });
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     saveGame(s, this.activeSlot);
@@ -1006,7 +1057,9 @@ class Game {
     this.battleUI.setInfo('enemy', enemy);
     this.battleUI.setInfo('player', p);
     this.battleScene.setCombatants(p.species, enemy.species);
-    if (npc?.id.startsWith('warden_')) {
+    const wardenBattle = !!npc?.id.startsWith('warden_');
+    this.battleUI.banner(wardenBattle ? 'WARDEN BATTLE' : npc?.team ? 'TRAINER BATTLE' : 'WILD PUKIMON', npc?.name ?? SPECIES[enemy.species].name);
+    if (wardenBattle) {
       this.battleScene.cinematic('warden', 0.9);
       await sleep(700);
     }
@@ -1043,7 +1096,7 @@ class Game {
       }
       this.mode = 'world';
       this.encounterCooldown = 1.8;
-      this.overlays.createHud(() => this.openMenu());
+      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; });
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
@@ -1189,6 +1242,7 @@ class Game {
         if (!moveId) return { enemyFainted: false, ended: false };
         const move = MOVES[moveId];
         await bui.message(`${pName()} used ${move.name}!`);
+        bs.moveFx('enemy', move.type, typeHex(move.type));
         const res = calcDamage(p, enemy, moveId, Math.random, weather);
         if (res.missed) {
           sillyMiss();
@@ -1229,9 +1283,14 @@ class Game {
           const oldName = SPECIES[evoFrom].name;
           s.flags['evolved_once'] = true;
           bs.cinematic('evolution', 1.0);
+          bs.sparkle('player');
+          bui.flash();
           this.audio.sfx.evolution();
           await bui.message(`${oldName} is evolving!`);
-          await sleep(650);
+          await sleep(450);
+          bs.sparkle('player');
+          bui.flash();
+          await sleep(300);
           markDex(p.species, 'caught');
           bs.setPlayerSpecies(p.species);
           bui.setInfo('player', p);
@@ -1264,6 +1323,7 @@ class Game {
         }
         const move = MOVES[enemyMoveId];
         await bui.message(`${enemyLabel()} used ${move.name}!`);
+        bs.moveFx('player', move.type, typeHex(move.type));
         const res = calcDamage(enemy, p, enemyMoveId, Math.random, weather);
         if (res.missed) {
           sillyMiss();
@@ -1343,9 +1403,36 @@ class Game {
     return { blackout };
   }
 
+  private spawnDust(x: number, z: number, color: number): void {
+    const slot = this.footFx.find((f) => f.life <= 0);
+    if (!slot) return;
+    slot.life = 0.45;
+    slot.mesh.visible = true;
+    slot.mesh.position.set(x + (Math.random() - 0.5) * 0.25, 0.08, z + (Math.random() - 0.5) * 0.25);
+    slot.mesh.scale.setScalar(0.7 + Math.random() * 0.6);
+    (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(color);
+    (slot.mesh.material as THREE.MeshBasicMaterial).opacity = 0.6;
+    slot.vel.set((Math.random() - 0.5) * 0.5, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5);
+  }
+
+  private updateFootFx(dt: number): void {
+    for (const f of this.footFx) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      if (f.life <= 0) { f.mesh.visible = false; continue; }
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.vel.y -= 1.5 * dt;
+      const k = Math.max(0.05, f.life / 0.45);
+      f.mesh.scale.setScalar(k);
+      (f.mesh.material as THREE.MeshBasicMaterial).opacity = 0.6 * k;
+    }
+  }
+
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
+    this.sky.update(dt);
+    this.updateFootFx(dt);
     if (this.hat.visible) this.hatBlade.rotation.y += dt * 9;
     if (this.mode === 'title' || this.mode === 'starter') {
       this.titleAngle += dt * 0.06;

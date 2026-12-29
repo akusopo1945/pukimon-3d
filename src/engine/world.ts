@@ -6,7 +6,9 @@ import { buildTrainer, mat } from './models';
 const CHUNK = 32;
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CONE = new THREE.ConeGeometry(0.5, 1, 5);
+const CONE = new THREE.ConeGeometry(0.5, 1, 6);
+const SPHERE = new THREE.SphereGeometry(0.5, 8, 6);
+const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
 
 interface Bucket {
   geo: THREE.BufferGeometry;
@@ -38,6 +40,7 @@ export class World {
   private gardenMeshes = new Map<string, THREE.Group>();
   private dummy = new THREE.Object3D();
   private elapsed = 0;
+  private swayUniforms: { value: number }[] = [];
 
   constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
     this.map = getMap(mapId);
@@ -66,7 +69,25 @@ export class World {
     const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}|${kind}:${color}:${opts ? JSON.stringify(opts) : ''}:${cast ? 1 : 0}:${receive ? 1 : 0}`;
     let b = this.buckets.get(key);
     if (!b) {
-      b = { geo, material: mat(color, opts), matrices: [], cast, receive };
+      let material: THREE.Material = mat(color, opts);
+      if (kind === 'cone') {
+        const u = { value: 0 };
+        this.swayUniforms.push(u);
+        const m = material as THREE.MeshStandardMaterial;
+        m.onBeforeCompile = (shader) => {
+          shader.uniforms.uTime = u;
+          shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             vec4 swayWp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+             float swayK = smoothstep(-0.5, 0.5, position.y);
+             transformed.x += sin(uTime * 2.0 + swayWp.x * 0.9 + swayWp.z * 0.7) * 0.1 * swayK;
+             transformed.z += cos(uTime * 1.6 + swayWp.x * 0.6) * 0.05 * swayK;`,
+          );
+        };
+        m.needsUpdate = true;
+      }
+      b = { geo, material, matrices: [], cast, receive };
       this.buckets.set(key, b);
     }
     this.dummy.position.set(x, y, z);
@@ -165,7 +186,13 @@ export class World {
         break;
       }
       case '~': {
-        this.add('box', BOX, p.water, { transparent: true, opacity: 0.82, rough: 0.2 }, false, true, cx, 0.04, cz, 1, 0.1, 1);
+        this.add('box', BOX, p.water, { transparent: true, opacity: 0.8, rough: 0.15 }, false, true, cx, 0.04, cz, 1, 0.1, 1);
+        const foamOpts = { emissive: 0xdff6ff, transparent: true, opacity: 0.78, rough: 0.3 };
+        const at = (dx: number, dz: number) => this.map.rows[z + dz]?.[x + dx];
+        if (at(0, -1) !== undefined && at(0, -1) !== '~') this.addBox(0xffffff, foamOpts, false, cx, 0.1, cz - 0.45, 0.92, 0.04, 0.1);
+        if (at(0, 1) !== undefined && at(0, 1) !== '~') this.addBox(0xffffff, foamOpts, false, cx, 0.1, cz + 0.45, 0.92, 0.04, 0.1);
+        if (at(-1, 0) !== undefined && at(-1, 0) !== '~') this.addBox(0xffffff, foamOpts, false, cx - 0.45, 0.1, cz, 0.1, 0.04, 0.92);
+        if (at(1, 0) !== undefined && at(1, 0) !== '~') this.addBox(0xffffff, foamOpts, false, cx + 0.45, 0.1, cz, 0.1, 0.04, 0.92);
         break;
       }
       case 'L': {
@@ -192,13 +219,30 @@ export class World {
   }
 
   private buildNpcs(): void {
+    const skins = [0xf2c9a0, 0xd9a06f, 0x8d5a3b, 0xffdfc4];
+    const hairs = [0x3b2a20, 0x1f1a17, 0x8a4b2a, 0xd9c07a, 0x9aa0a8, 0x5b3a8a];
+    const pantsCols = [0x2d3f58, 0x3b2f4a, 0x2f4a3f, 0x4a3b2d];
     for (const npc of this.map.npcs) {
-      const g = buildTrainer(npc.color);
+      let h = 0;
+      for (let i = 0; i < npc.id.length; i++) h = (h * 31 + npc.id.charCodeAt(i)) >>> 0;
+      const warden = npc.id.startsWith('warden_');
+      const g = buildTrainer(npc.color, {
+        skin: skins[h % skins.length],
+        hair: hairs[(h >> 3) % hairs.length],
+        pants: pantsCols[(h >> 5) % pantsCols.length],
+        hat: warden || h % 7 === 0,
+        hatColor: warden ? 0xffcf4a : (h % 2 ? 0xff6f91 : 0x4ad8ff),
+        backpack: h % 3 === 0,
+        cap: !warden,
+      });
+      if (npc.id === 'kid') g.scale.setScalar(0.82);
+      else if (npc.id === 'elder') g.scale.setScalar(0.94);
       g.position.set(npc.x + 0.5, 0, npc.z + 0.5);
       g.rotation.y = npc.facing ?? Math.PI;
       this.group.add(g);
       this.npcGroups.push({ group: g, phase: (npc.x * 0.7 + npc.z * 1.3) % 6 });
     }
+    this.buildLandmark();
     for (const h of this.map.hidden ?? []) {
       if (this.hiddenCollected(h.x, h.z)) continue;
       const mesh = new THREE.Mesh(BOX, mat(0xffcf4a, { emissive: 0xffa000, rough: 0.3 }));
@@ -251,6 +295,63 @@ export class World {
     this.gardenMeshes.set(key, g);
   }
 
+  private buildLandmark(): void {
+    const region = this.map.region;
+    if (this.map.id !== region) return;
+    let spot: { x: number; z: number } | null = null;
+    let bestD = Infinity;
+    for (let z = 3; z < this.map.rows.length - 3; z++) {
+      for (let x = 3; x < this.map.rows[z].length - 3; x++) {
+        let ok = true;
+        for (let dz = -1; dz <= 1 && ok; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (this.map.rows[z + dz][x + dx] !== '.') { ok = false; break; }
+          }
+        }
+        if (!ok) continue;
+        const near = [...this.map.npcs.map((n) => ({ x: n.x, z: n.z })), ...this.map.warps, ...(this.map.hidden ?? []), ...(this.map.garden ?? [])]
+          .some((p) => Math.hypot(p.x - x, p.z - z) < 4);
+        if (near) continue;
+        const d = Math.hypot(x - 32, z - 32);
+        if (d < bestD) { bestD = d; spot = { x, z }; }
+      }
+    }
+    if (!spot) return;
+    const g = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, opts?: Parameters<typeof mat>[1]) => {
+      const m = new THREE.Mesh(geo, mat(color, opts));
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    };
+    if (region === 'mosswood') {
+      add(CYL, 0x5b3e28, 0, 2.2, 0, 1.1, 4.4, 1.1);
+      add(CYL, 0x6b4a2f, 0.5, 1.5, 0.2, 0.5, 3.0, 0.5).rotation.z = -0.35;
+      add(SPHERE, 0x1f6f3f, 0, 5.0, 0, 5.0, 3.6, 5.0);
+      add(SPHERE, 0x2a804a, -1.4, 4.2, 0.6, 3.2, 2.4, 3.2);
+      add(SPHERE, 0x2a804a, 1.5, 4.4, -0.5, 3.4, 2.6, 3.4);
+      add(SPHERE, 0x7fe0ff, 1.0, 0.4, 0.9, 0.6, 0.5, 0.6, { emissive: 0x3fb8e0 });
+      add(SPHERE, 0x7fe0ff, -0.9, 0.35, 0.7, 0.45, 0.4, 0.45, { emissive: 0x3fb8e0 });
+    } else if (region === 'ember') {
+      add(CYL, 0x4a3b36, 0, 1.6, 0, 5.2, 3.2, 5.2);
+      add(CYL, 0x3a2d29, 0, 3.4, 0, 3.4, 2.2, 3.4);
+      add(CYL, 0xff5a1f, 0, 4.5, 0, 2.2, 0.35, 2.2, { emissive: 0xff3a00 });
+      add(SPHERE, 0xff9a3f, 0, 4.8, 0, 1.2, 0.7, 1.2, { emissive: 0xff5a1f });
+      add(BOX, 0x2f2622, 0.6, 2.6, 0.8, 1.6, 2.2, 1.4);
+    } else {
+      add(CYL, 0xf4f1e8, 0, 2.6, 0, 1.5, 5.2, 1.5);
+      add(CYL, 0xe0566f, 0, 1.3, 0, 1.62, 0.9, 1.62);
+      add(CYL, 0xe0566f, 0, 3.4, 0, 1.45, 0.8, 1.45);
+      add(CYL, 0x16202b, 0, 5.35, 0, 1.9, 0.4, 1.9);
+      add(CYL, 0xffcf4a, 0, 5.85, 0, 1.2, 0.7, 1.2, { emissive: 0xffb000 });
+      add(CONE, 0xe0566f, 0, 6.7, 0, 1.8, 1.2, 1.8);
+    }
+    g.position.set(spot.x + 0.5, 0, spot.z + 0.5);
+    this.group.add(g);
+  }
+
   removeHidden(x: number, z: number): void {
     const key = `${x},${z}`;
     const h = this.hiddenMeshes.get(key);
@@ -288,8 +389,9 @@ export class World {
 
   update(dt: number): void {
     this.elapsed += dt;
+    for (const u of this.swayUniforms) u.value = this.elapsed;
     for (const w of this.water) {
-      w.mesh.position.y = Math.sin(this.elapsed * 1.8 + w.phase) * 0.015;
+      w.mesh.position.y = Math.sin(this.elapsed * 1.9 + w.phase) * 0.03;
     }
     for (const n of this.npcGroups) {
       n.group.position.y = Math.sin(this.elapsed * 1.8 + n.phase) * 0.025;

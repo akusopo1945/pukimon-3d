@@ -1,5 +1,7 @@
 import { MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES } from '../data/species';
 import type { Bag, PukiInst } from '../game/state';
+import { portraitUrl } from './portraits';
+import { icon } from './icons';
 
 type Side = 'player' | 'enemy';
 type Action = 'fight' | 'bag' | 'puki' | 'run';
@@ -12,6 +14,7 @@ export class BattleUI {
   private menu: HTMLElement;
   private flashEl: HTMLElement;
   private weatherEl: HTMLElement;
+  private bannerEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -19,6 +22,7 @@ export class BattleUI {
     this.root.innerHTML = `
       <div class="battle-flash" data-flash></div>
       <div class="battle-weather hidden" data-weather></div>
+      <div class="battle-banner hidden" data-banner><div class="banner-main"></div><div class="banner-sub"></div></div>
       <div class="battle-info enemy" data-enemy></div>
       <div class="battle-info player" data-player></div>
       <div class="battle-bottom">
@@ -33,6 +37,19 @@ export class BattleUI {
     this.menu = this.root.querySelector<HTMLElement>('[data-menu]')!;
     this.flashEl = this.root.querySelector<HTMLElement>('[data-flash]')!;
     this.weatherEl = this.root.querySelector<HTMLElement>('[data-weather]')!;
+    this.bannerEl = this.root.querySelector<HTMLElement>('[data-banner]')!;
+  }
+
+  banner(title: string, sub: string): void {
+    const main = this.bannerEl.querySelector<HTMLElement>('.banner-main')!;
+    const small = this.bannerEl.querySelector<HTMLElement>('.banner-sub')!;
+    main.textContent = title;
+    small.textContent = sub;
+    this.bannerEl.classList.remove('hidden');
+    this.bannerEl.classList.remove('show');
+    void this.bannerEl.offsetWidth;
+    this.bannerEl.classList.add('show');
+    window.setTimeout(() => this.bannerEl.classList.add('hidden'), 1500);
   }
 
   setWeather(text: string | null): void {
@@ -79,13 +96,17 @@ export class BattleUI {
     const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
     const el = side === 'enemy' ? this.infoEnemy : this.infoPlayer;
+    const xpNeed = p.level * p.level * 6;
+    const xpPct = side === 'player' ? Math.max(0, Math.min(100, (p.xp / xpNeed) * 100)) : 0;
     el.innerHTML = `
       <div class="name-row">
+        <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
         <span>${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
         <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
       </div>
       <div class="hpbar ${cls}" style="height:10px;margin-top:8px"><i style="width:${pct}%"></i></div>
-      <div class="hp-num">${p.hp}/${p.maxHp} HP${side === 'player' ? ` · ${p.xp}/${p.level * p.level * 6} XP` : ''}</div>
+      <div class="hp-num">${p.hp}/${p.maxHp} HP</div>
+      ${side === 'player' ? `<div class="xpbar"><i style="width:${xpPct}%"></i></div><div class="hp-num">${p.xp}/${xpNeed} XP</div>` : ''}
     `;
   }
 
@@ -159,10 +180,10 @@ export class BattleUI {
   chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'greatorb' | 'potion' | 'berry' | null> {
     return new Promise((resolve) => {
       this.renderMenu(`
-        <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
-        <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>Great Orb ×${bag.greatorb}<small>Stronger catch rate</small></button>
-        <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>Potion ×${bag.potion}<small>Heal 30 HP</small></button>
-        <button class="battle-btn move" data-c="berry" ${bag.berry > 0 ? '' : 'disabled'}>Berry ×${bag.berry}<small>Heal 20 HP</small></button>
+        <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>${icon('orb', 15)} Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
+        <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>${icon('greatorb', 15)} Great Orb ×${bag.greatorb}<small>Stronger catch rate</small></button>
+        <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>${icon('potion', 15)} Potion ×${bag.potion}<small>Heal 30 HP</small></button>
+        <button class="battle-btn move" data-c="berry" ${bag.berry > 0 ? '' : 'disabled'}>${icon('berry', 15)} Berry ×${bag.berry}<small>Heal 20 HP</small></button>
         <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
       `);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => {

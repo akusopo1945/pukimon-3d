@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.5.0
+- **Version:** 0.6.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -28,7 +28,8 @@ npm run preview  # serve dist/
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
-| Menu | Music/SFX toggles + volume sliders, 3 save slots, Export/Import, Medals |
+| Menu | Music/SFX toggles + volume sliders, Outfit, 3 save slots, Export/Import, Medals |
+| Touch | Virtual joystick + E/F/M buttons on coarse-pointer devices |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
@@ -55,6 +56,7 @@ npm run preview  # serve dist/
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP). Hidden sparkles on every map give bonus orbs, potions, and coins.
+- **Visual polish (v0.6.0):** rounded low-poly Pukimon with type-specific ears/tails/crests, blinking eyes, rounded stylized trainers with hair/skin/hat/backpack variety and 5-color outfit switching; SVG species portraits in starter picker, HUD, menu, box, and battle; self-hosted Fredoka font; glassmorphism panels, animated menus, gradient HP/XP bars, SVG item/UI icons, battle intro banners; gradient sky dome with stars and drifting clouds; toon-ish rim light, ACES tone mapping, swaying grass, foamy animated water, per-type move FX (fire/water/grass/spark/rock), evolution sparkles, footstep dust, and region landmarks (giant tree, volcano, lighthouse).
 - **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), separate music/SFX volume sliders + toggles, damage numbers, critical hits, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations, evolution and Warden battle camera cinematics.
 - **Weather in battle:** Rain (Tidal Shore) boosts Water ×1.25, Storm (Mosswood) boosts Spark ×1.25, Sun (Ember Ridge) boosts Fire ×1.25; shown as a battle badge and intro message. 6% chance an enemy gets distracted doing a silly dance.
 - **Overworld emotes:** floating emote bubbles above the trainer (idle and event reactions).
@@ -82,15 +84,18 @@ src/
     battle.ts             damage, crits, weather boosts, capture, wild generation, XP rewards
     achievements.ts       medal definitions + unlock sync
   engine/
-    models.ts             procedural low-poly Pukimon + trainer meshes
+    models.ts             rounded procedural Pukimon + customizable trainer meshes
+    sky.ts                gradient sky dome, stars, drifting clouds
     world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
     battle-scene.ts       battle arena scene + animations, shake, particle bursts
     weather.ts            region-themed particle weather system
   ui/
-    overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box, fishing, world map
-    battle-ui.ts          battle HUD, menus, damage numbers, flash
+    overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box, fishing, world map, touch controls
+    battle-ui.ts          battle HUD, banners, portraits, menus, damage numbers, flash
+    portraits.ts          procedural SVG species portraits
+    icons.ts              inline SVG UI/item icons
     cinematics.ts         fade-to-black transitions, loading bar, region title cards
-public/                   PWA manifest, service worker, icon
+public/                   PWA manifest, service worker, icon, Fredoka font (OFL)
 docs/                     PRD, changelog, workflow, reverse-engineering notes
 ```
 

@@ -3,10 +3,8 @@ import { getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import type { GameState } from '../game/state';
 import type { AudioSettings } from '../audio';
-
-function hex(n: number): string {
-  return '#' + n.toString(16).padStart(6, '0');
-}
+import { portraitUrl } from './portraits';
+import { icon } from './icons';
 
 export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
@@ -18,6 +16,7 @@ export interface MenuCallbacks {
   onBox: () => void;
   onMap: () => void;
   onAchievements: () => void;
+  onOutfit: () => void;
   onAudio: (settings: AudioSettings) => void;
 }
 
@@ -73,7 +72,7 @@ export class Overlays {
       const typeColor = TYPE_COLORS[sp.type];
       return `
         <div class="starter-card" data-id="${id}">
-          <div class="starter-orb" style="background:${hex(sp.colors.body)}"></div>
+          <img class="starter-portrait" src="${portraitUrl(id)}" alt="${sp.name}">
           <h3>${sp.name}</h3>
           <span class="badge" style="background:${typeColor}">${TYPE_NAMES[sp.type]}</span>
           <div class="dex">${sp.dex}</div>
@@ -95,22 +94,66 @@ export class Overlays {
     this.root.append(el);
   }
 
-  createHud(onMenu: () => void): void {
+  createHud(
+    onMenu: () => void,
+    onInteract?: () => void,
+    onFish?: () => void,
+    onMove?: (x: number, y: number) => void,
+  ): void {
     this.hideHud();
     const hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
       <div class="hud-topleft">
-        <div class="map-chip" data-map></div>
+        <div class="map-chip">${icon('map', 15)} <span data-map></span></div>
         <div class="party-mini" data-party></div>
       </div>
       <div class="hud-topright">
-        <button class="icon-btn" data-menu>Menu (M)</button>
+        <button class="icon-btn" data-menu>${icon('journal', 14)} Menu (M)</button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
       <div class="hint-bar">WASD move · Shift run · Drag orbit · E interact · F fish · J journal · Tab map · N sound · M menu</div>
+      <div class="touch-controls">
+        <div class="joy" data-joy><i data-knob></i></div>
+        <div class="touch-btns">
+          <button class="touch-btn" data-touch-e>E</button>
+          <button class="touch-btn small" data-touch-f>F</button>
+          <button class="touch-btn small" data-touch-m>M</button>
+        </div>
+      </div>
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
+    hud.querySelector<HTMLButtonElement>('[data-touch-m]')!.onclick = onMenu;
+    hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => onInteract?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
+    const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
+    const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
+    let joyId: number | null = null;
+    const setJoy = (e: PointerEvent) => {
+      const r = joy.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let dx = (e.clientX - cx) / (r.width / 2);
+      let dy = (e.clientY - cy) / (r.height / 2);
+      const len = Math.hypot(dx, dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      knob.style.transform = `translate(${dx * 22}px, ${dy * 22}px)`;
+      onMove?.(dx, -dy);
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      joyId = e.pointerId;
+      joy.setPointerCapture(e.pointerId);
+      setJoy(e);
+    });
+    joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+    const endJoy = (e: PointerEvent) => {
+      if (e.pointerId !== joyId) return;
+      joyId = null;
+      knob.style.transform = '';
+      onMove?.(0, 0);
+    };
+    joy.addEventListener('pointerup', endJoy);
+    joy.addEventListener('pointercancel', endJoy);
     this.root.append(hud);
     this.hud = hud;
     this.promptEl = hud.querySelector<HTMLElement>('[data-prompt]');
@@ -161,9 +204,12 @@ export class Overlays {
       const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
       return `<div class="party-chip">
-        <div class="row"><span>${sp.name}</span><span>Lv.${p.level}</span></div>
-        <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
-        <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP</span><span>${TYPE_NAMES[sp.type]}</span></div>
+        <img class="portrait-xs" src="${portraitUrl(p.species)}" alt="">
+        <div class="party-body">
+          <div class="row"><span>${sp.name}</span><span>Lv.${p.level}</span></div>
+          <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
+          <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP</span><span>${TYPE_NAMES[sp.type]}</span></div>
+        </div>
       </div>`;
     }).join('');
   }
@@ -234,11 +280,12 @@ export class Overlays {
         const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
         const canPotion = state.bag.potion > 0 && p.hp > 0 && p.hp < p.maxHp;
         return `<div class="menu-row">
+          <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
           <div class="info">
             <b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP</span>
             <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           </div>
-          <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>Potion</button>
+          <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} Potion</button>
         </div>`;
       }).join('');
       const dex = state.dex ?? {};
@@ -246,7 +293,7 @@ export class Overlays {
       const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
       const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
       panel.innerHTML = `
-        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Coins: <b>${state.coins}</b> · Orbs: <b>${state.bag.orb}</b> · Great Orbs: <b>${state.bag.greatorb}</b> · Potions: <b>${state.bag.potion}</b> · Berries: <b>${state.bag.berry}</b></span></div>
+        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b> · ${icon('greatorb', 13)} <b>${state.bag.greatorb}</b> · ${icon('potion', 13)} <b>${state.bag.potion}</b> · ${icon('berry', 13)} <b>${state.bag.berry}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="settings-grid">
           <label class="setting-row"><input type="checkbox" data-music-on ${audio.musicOn ? 'checked' : ''}> Music</label>
@@ -255,10 +302,11 @@ export class Overlays {
           <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
         </div>
         <div class="menu-actions">
-          <button class="btn alt" data-map>Map</button>
-          <button class="btn alt" data-journal>Journal</button>
-          <button class="btn alt" data-ach>Medals (${achievementCount(state)}/${ACHIEVEMENTS.length})</button>
-          <button class="btn alt" data-box>Box (${state.box.length})</button>
+          <button class="btn alt" data-map>${icon('map', 14)} Map</button>
+          <button class="btn alt" data-journal>${icon('journal', 14)} Journal</button>
+          <button class="btn alt" data-ach>${icon('medal', 14)} Medals (${achievementCount(state)}/${ACHIEVEMENTS.length})</button>
+          <button class="btn alt" data-box>${icon('box', 14)} Box (${state.box.length})</button>
+          <button class="btn alt" data-outfit>Outfit ${(state.outfit ?? 0) + 1}/5</button>
         </div>
         <div class="menu-actions">
           ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">Save Slot ${sl}</button>`).join('')}
@@ -286,6 +334,10 @@ export class Overlays {
       panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
       panel.querySelector<HTMLButtonElement>('[data-ach]')!.onclick = () => cb.onAchievements();
       panel.querySelector<HTMLButtonElement>('[data-box]')!.onclick = () => cb.onBox();
+      panel.querySelector<HTMLButtonElement>('[data-outfit]')!.onclick = () => {
+        cb.onOutfit();
+        render();
+      };
       panel.querySelectorAll<HTMLButtonElement>('[data-save]').forEach((b) => {
         b.onclick = () => {
           const sl = Number(b.dataset.save);
@@ -332,12 +384,12 @@ export class Overlays {
         const owned = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : state.bag.potion;
         const disabled = state.coins < it.price;
         return `<div class="menu-row">
-          <div class="info"><b>${it.name}</b> <span class="sub">×${owned} · ${it.desc}</span></div>
+          <div class="info">${icon(it.id, 18)} <b>${it.name}</b> <span class="sub">×${owned} · ${it.desc}</span></div>
           <button class="btn alt" data-buy="${it.id}" ${disabled ? 'disabled' : ''}>${it.price} coins</button>
         </div>`;
       }).join('');
       const panel = this.openModalPanel(`
-        <div class="menu-head"><h2>Palmwind Supplies</h2><span class="sub" style="color:#9fb2c8">Coins: <b>${state.coins}</b></span></div>
+        <div class="menu-head"><h2>Palmwind Supplies</h2><span class="sub" style="color:#9fb2c8">${icon('coin', 13)} Coins: <b>${state.coins}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-actions"><button class="btn" data-close>Leave</button></div>
       `);
@@ -371,7 +423,7 @@ export class Overlays {
       <div class="info"><b>${q.done ? '✓' : '○'} ${q.title}</b><div class="sub">${q.hint}</div></div>
     </div>`).join('');
     const panel = this.openModalPanel(`
-      <div class="menu-head"><h2>Journal</h2><span class="sub" style="color:#9fb2c8">${quests.filter((q) => q.done).length}/${quests.length} complete</span></div>
+      <div class="menu-head"><h2>${icon('journal', 22)} Journal</h2><span class="sub" style="color:#9fb2c8">${quests.filter((q) => q.done).length}/${quests.length} complete</span></div>
       <div class="menu-list">${rows}</div>
       <div class="menu-actions"><button class="btn" data-close>Close</button></div>
     `);
@@ -390,10 +442,10 @@ export class Overlays {
         </div>`;
       }).join('');
       const panel = this.openModalPanel(`
-        <div class="menu-head"><h2>Medals</h2><span class="sub" style="color:#9fb2c8">${achievementCount(state)}/${ACHIEVEMENTS.length} earned</span></div>
+        <div class="menu-head"><h2>${icon('medal', 22)} Medals</h2><span class="sub" style="color:#9fb2c8">${achievementCount(state)}/${ACHIEVEMENTS.length} earned</span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-row">
-          <div class="info"><b>Cosmetic Propeller Hat</b><div class="sub">${unlocked ? (equipped ? 'Equipped on your trainer.' : 'Unlocked! Put it on for maximum silliness.') : 'Unlock 3 medals to earn the hat.'}</div></div>
+          <div class="info">${icon('hat', 18)} <b>Cosmetic Propeller Hat</b><div class="sub">${unlocked ? (equipped ? 'Equipped on your trainer.' : 'Unlocked! Put it on for maximum silliness.') : 'Unlock 3 medals to earn the hat.'}</div></div>
           <button class="btn ${equipped ? 'danger' : ''}" data-hat ${unlocked ? '' : 'disabled'}>${equipped ? 'Take Off' : 'Wear Hat'}</button>
         </div>
         <div class="menu-actions"><button class="btn" data-close>Close</button></div>
@@ -415,6 +467,7 @@ export class Overlays {
             const sp = SPECIES[p.species];
             const full = state.party.length >= 6;
             return `<div class="menu-row">
+              <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
               <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
               <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
             </div>`;
@@ -424,6 +477,7 @@ export class Overlays {
         const sp = SPECIES[p.species];
         const last = state.party.length <= 1;
         return `<div class="menu-row">
+          <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
           <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
           <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
         </div>`;

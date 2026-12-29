@@ -26,8 +26,10 @@ export class BattleScene {
   private shakeT = 0;
   private shakeAmt = 0;
   private cine: { kind: 'evolution' | 'warden'; t: number; dur: number } | null = null;
-  private bursts: { group: THREE.Group; parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[]; t: number; dur: number }[] = [];
+  private bursts: { group: THREE.Group; parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[]; t: number; dur: number; gravity: number; spin: number }[] = [];
   private burstGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+  private burstSphere = new THREE.SphereGeometry(0.12, 6, 4);
+  private blinkTimer = 2.5;
 
   constructor() {
     const s = this.scene;
@@ -41,6 +43,9 @@ export class BattleScene {
     const dir = new THREE.DirectionalLight(0xfff1c9, 2.2);
     dir.position.set(5, 9, 6);
     s.add(dir);
+    const rim = new THREE.DirectionalLight(0x9fd8ff, 0.85);
+    rim.position.set(-7, 5, -8);
+    s.add(rim);
 
     const ground = new THREE.Mesh(new THREE.CircleGeometry(22, 32).rotateX(-Math.PI / 2), mat(0x3f8f5a, { rough: 1 }));
     ground.position.y = -0.05;
@@ -166,7 +171,78 @@ export class BattleScene {
       parts.push({ mesh, vel });
     }
     this.scene.add(g);
-    this.bursts.push({ group: g, parts, t: 0, dur: 0.45 });
+    this.bursts.push({ group: g, parts, t: 0, dur: 0.45, gravity: -6, spin: 8 });
+  }
+
+  moveFx(side: Side, type: string, color: number): void {
+    if (type === 'normal') {
+      this.burst(side, color);
+      return;
+    }
+    const target = this.base(side).clone().setY(this.base(side).y + 0.9);
+    const source = this.base(side === 'player' ? 'enemy' : 'player').clone().setY(this.base(side === 'player' ? 'enemy' : 'player').y + 0.9);
+    const g = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, flatShading: true });
+    const geo = type === 'fire' || type === 'water' ? this.burstSphere : this.burstGeo;
+    const parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[] = [];
+    const n = type === 'rock' ? 9 : 12;
+    let gravity = -6;
+    let spin = 6;
+    for (let i = 0; i < n; i++) {
+      const mesh = new THREE.Mesh(geo, m);
+      const vel = new THREE.Vector3();
+      if (type === 'fire') {
+        mesh.position.copy(target).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2));
+        vel.set((Math.random() - 0.5) * 1.2, 1.6 + Math.random() * 2.2, (Math.random() - 0.5) * 1.2);
+        gravity = -1.2;
+        spin = 5;
+      } else if (type === 'water') {
+        mesh.position.copy(source).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5));
+        vel.copy(target).sub(source).multiplyScalar(2.8).add(new THREE.Vector3(0, 1.4 + Math.random(), 0));
+        gravity = -5;
+        spin = 4;
+      } else if (type === 'grass') {
+        mesh.position.copy(target).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.4, (Math.random() - 0.5) * 1.2));
+        vel.set((Math.random() - 0.5) * 3, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 3);
+        gravity = -3;
+        spin = 10;
+      } else if (type === 'electric') {
+        mesh.position.copy(source).lerp(target, Math.random());
+        mesh.position.y += (Math.random() - 0.5) * 1.4;
+        vel.set((Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2.5);
+        gravity = 0;
+        spin = 14;
+      } else {
+        mesh.position.copy(target).add(new THREE.Vector3((Math.random() - 0.5) * 1.4, 4.5 + Math.random() * 2, (Math.random() - 0.5) * 1.4));
+        vel.set(0, -4 - Math.random() * 2, 0);
+        gravity = -10;
+        spin = 7;
+      }
+      mesh.scale.setScalar(0.9 + Math.random() * 0.8);
+      g.add(mesh);
+      parts.push({ mesh, vel });
+    }
+    this.scene.add(g);
+    this.bursts.push({ group: g, parts, t: 0, dur: 0.55, gravity, spin });
+  }
+
+  sparkle(side: Side): void {
+    const base = this.base(side).clone().setY(this.base(side).y + 0.9);
+    const g = new THREE.Group();
+    const colors = [0xffffff, 0xffcf4a, 0x7fd3ff, 0xff7fd0];
+    const mats = colors.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, flatShading: true }));
+    const parts: { mesh: THREE.Mesh; vel: THREE.Vector3 }[] = [];
+    for (let i = 0; i < 20; i++) {
+      const mesh = new THREE.Mesh(this.burstGeo, mats[i % mats.length]);
+      mesh.position.copy(base);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.2 + Math.random() * 2;
+      const vel = new THREE.Vector3(Math.cos(a) * sp, 0.8 + Math.random() * 2.4, Math.sin(a) * sp);
+      g.add(mesh);
+      parts.push({ mesh, vel });
+    }
+    this.scene.add(g);
+    this.bursts.push({ group: g, parts, t: 0, dur: 1.1, gravity: -1.5, spin: 12 });
   }
 
   update(dt: number): void {
@@ -195,16 +271,24 @@ export class BattleScene {
       this.camera.position.set(0, 5.1, 8.8);
       this.camera.lookAt(0, 1.05, 0);
     }
+    this.blinkTimer -= dt;
+    const blink = this.blinkTimer > 0 ? 0.15 : 1;
+    if (this.blinkTimer <= -0.14) this.blinkTimer = 2.2 + Math.random() * 3.2;
+    for (const g of [this.playerGroup, this.enemyGroup]) {
+      if (!g) continue;
+      const eyes = g.userData.eyes as THREE.Group[] | undefined;
+      if (eyes) for (const e of eyes) e.scale.y = blink;
+    }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
       b.t += dt;
       const k = Math.min(1, b.t / b.dur);
       for (const p of b.parts) {
-        p.vel.y -= 6 * dt;
+        p.vel.y += b.gravity * dt;
         p.mesh.position.addScaledVector(p.vel, dt);
-        p.mesh.scale.setScalar(Math.max(0.01, 1 - k));
-        p.mesh.rotation.x += dt * 8;
-        p.mesh.rotation.y += dt * 6;
+        p.mesh.scale.setScalar(Math.max(0.01, (b.dur > 0.8 ? 1 : 1) * (1 - k)));
+        p.mesh.rotation.x += dt * b.spin;
+        p.mesh.rotation.y += dt * b.spin * 0.8;
       }
       if (b.t >= b.dur) {
         this.scene.remove(b.group);

@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.5.0 · Status: active prototype
+Version 0.6.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -116,6 +116,16 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Save slots:** `pukimon3d_save_slot_1..3`, title slot picker, pause slot save, JSON export/import, legacy key migration.
 - **PWA:** `public/manifest.webmanifest`, `public/sw.js` (precache core, runtime stale-while-revalidate, navigation fallback), SVG icon.
 
+## 5.13 Visual & character polish (v0.6.0)
+
+- **Creature models:** rounded ellipsoid/cone primitives with type-driven ears, tails, crests, paws, snouts; eyes stored in `userData.eyes` for blink animation.
+- **Trainer models:** `buildTrainer(shirtColor, opts)` supports skin/hair/pants/hat/hatColor/backpack/cap; `userData.shirtMats` enables live outfit recoloring (5 outfits).
+- **Portraits/icons:** procedural SVG portraits (`src/ui/portraits.ts`) and inline SVG icon set (`src/ui/icons.ts`).
+- **Sky & lighting:** `Sky` dome shader gradient, 220 stars fading by day factor, 8 drifting clouds; directional rim light; ACES Filmic tone mapping.
+- **World effects:** instanced grass sway via `onBeforeCompile` vertex displacement with shared time uniform; foam strips on water edges; procedural region landmarks placed on scanned clear 3×3 grass; footstep dust pool.
+- **Battle FX:** `moveFx(side, type, color)` type-specific particle patterns; `sparkle(side)` evolution burst; battle banner overlay.
+- **UI:** self-hosted Fredoka variable font, glass panels, entrance animations, touch joystick + buttons (coarse pointer media query).
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -134,5 +144,5 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **v0.6.0:** touch controls, trainer sightline auto-challenges, dungeon/cave sub-maps, rematch scaling, more quests/NPCs.
+- **v0.7.0:** trainer sightline auto-challenges, dungeon/cave sub-maps, rematch scaling, more quests/NPCs.
 - **Later:** trading/battle link, leaderboards, accessibility options (remappable keys, reduced motion).

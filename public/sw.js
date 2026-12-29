@@ -1,5 +1,5 @@
-const CACHE = 'pukimon3d-v2';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'pukimon3d-v3';
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './fonts/fredoka-latin.woff2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.6.0 — Visual & character polish
+
+- **Characters:** rebuilt Pukimon meshes with rounded forms, type-specific ears, tails, crests, snouts, paws, and expressive eyes with blink animation in battle; rounded trainers with varied skin/hair/pants, hats, backpacks, and per-NPC scaling (kid/elder); player outfit switching (5 colors) in pause menu.
+- **Portraits & icons:** procedural SVG species portraits used in starter picker, HUD party chips, pause menu, box, and battle info; inline SVG icons for orbs, potions, berries, coins, map, journal, box, medals, hat.
+- **World visuals:** gradient sky dome with day/night colors, stars at night, drifting clouds; rim light; ACES tone mapping; swaying grass shader; foamy animated water edges; region landmarks (Mosswood giant tree, Ember volcano, Tidal lighthouse); footstep dust particles.
+- **Battle & effects:** per-type move particle FX (fire/water/grass/spark/rock), evolution sparkle bursts + flash, battle intro banners (WILD PUKIMON / TRAINER BATTLE / WARDEN BATTLE), XP bar in battle HUD.
+- **UI polish:** self-hosted Fredoka font (OFL) with fallback; glassmorphism panels, rounded buttons, hover/entrance animations, gradient animated HP/XP bars, styled scrollbars; touch controls (virtual joystick + E/F/M buttons) for coarse pointers.
+- **Docs/PWA:** README, PRD, changelog updated; service worker cache bumped to v3 with font precache; package version 0.6.0.
+- **Verified:** build passes, map BFS validation passes, runtime tests pass (slots/import/achievements/weather/audio/World), model builder test passes for all 13 species + trainer.
+
 ## v0.5.0 — All-in ideas pack
 
 - **Audio settings:** separate music/SFX mute toggles and volume sliders in pause menu, persisted in localStorage; `GameAudio` now routes music and SFX through independent gain buses.

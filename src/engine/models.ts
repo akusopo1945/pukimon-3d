@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPECIES } from '../data/species';
+import { SPECIES, type PukiType } from '../data/species';
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -23,8 +23,8 @@ export function mat(color: number, opts: { emissive?: number; opacity?: number; 
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CONE = new THREE.ConeGeometry(0.5, 1, 6);
-const SPHERE = new THREE.SphereGeometry(0.5, 8, 6);
+const CONE = new THREE.ConeGeometry(0.5, 1, 8);
+const SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
 
 export function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number, opts?: Parameters<typeof mat>[1]): THREE.Mesh {
   const m = new THREE.Mesh(BOX, mat(color, opts));
@@ -34,125 +34,245 @@ export function box(w: number, h: number, d: number, color: number, x: number, y
   return m;
 }
 
-function cone(r: number, h: number, color: number, x: number, y: number, z: number): THREE.Mesh {
-  const m = new THREE.Mesh(CONE, mat(color));
-  m.scale.set(r * 2, h, r * 2);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  return m;
-}
-
-function sphere(r: number, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): THREE.Mesh {
-  const m = new THREE.Mesh(SPHERE, mat(color));
+function ellip(r: number, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, opts?: Parameters<typeof mat>[1]): THREE.Mesh {
+  const m = new THREE.Mesh(SPHERE, mat(color, opts));
   m.scale.set(r * 2 * sx, r * 2 * sy, r * 2 * sz);
   m.position.set(x, y, z);
   m.castShadow = true;
   return m;
 }
 
-function eyes(g: THREE.Group, x: number, y: number, z: number, size = 0.1): void {
-  g.add(box(size, size * 1.25, size * 0.6, 0x16202b, -x, y, z));
-  g.add(box(size, size * 1.25, size * 0.6, 0x16202b, x, y, z));
-  g.add(box(size * 0.35, size * 0.35, size * 0.3, 0xffffff, -x - size * 0.15, y + size * 0.25, z + size * 0.25));
-  g.add(box(size * 0.35, size * 0.35, size * 0.3, 0xffffff, x - size * 0.15, y + size * 0.25, z + size * 0.25));
+function cone(r: number, h: number, color: number, x: number, y: number, z: number, rx = 0, rz = 0, opts?: Parameters<typeof mat>[1]): THREE.Mesh {
+  const m = new THREE.Mesh(CONE, mat(color, opts));
+  m.scale.set(r * 2, h, r * 2);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, 0, rz);
+  m.castShadow = true;
+  return m;
 }
 
-/** Builds an original low-poly Pukimon facing +Z. */
+function makeEyes(g: THREE.Group, x: number, y: number, z: number, size = 0.12): THREE.Group[] {
+  const groups: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(side * x, y, z);
+    const white = ellip(size * 0.72, 0xffffff, 0, 0, 0, 1, 1.15, 0.5);
+    const pupil = ellip(size * 0.45, 0x16202b, side * -0.02, 0, size * 0.25, 1, 1.1, 0.45);
+    const shine = ellip(size * 0.17, 0xffffff, side * -0.06, size * 0.18, size * 0.42, 1, 1, 1);
+    eye.add(white, pupil, shine);
+    g.add(eye);
+    groups.push(eye);
+  }
+  return groups;
+}
+
+function mouth(g: THREE.Group, y: number, z: number, w = 0.16, color = 0x16202b): THREE.Mesh {
+  const m = ellip(w * 0.5, color, 0, y, z, 1, 0.45, 0.35);
+  g.add(m);
+  return m;
+}
+
+function addEars(g: THREE.Group, type: PukiType, accent: number, body: number, x: number, y: number, z: number): void {
+  if (type === 'water') {
+    for (const s of [-1, 1]) {
+      const ear = ellip(0.14, accent, s * x, y - 0.04, z, 0.7, 1.35, 0.55);
+      ear.rotation.z = s * 0.5;
+      g.add(ear);
+    }
+  } else if (type === 'grass') {
+    for (const s of [-1, 1]) {
+      const leaf = ellip(0.13, accent, s * x, y, z, 0.55, 1.5, 0.4);
+      leaf.rotation.z = s * 0.55;
+      g.add(leaf);
+    }
+  } else if (type === 'rock') {
+    for (const s of [-1, 1]) g.add(cone(0.12, 0.28, accent, s * x, y, z, 0, s * -0.2));
+  } else {
+    for (const s of [-1, 1]) {
+      const ear = cone(0.16, type === 'electric' ? 0.46 : 0.36, type === 'normal' ? body : accent, s * x, y, z, 0, s * -0.18);
+      g.add(ear);
+    }
+  }
+}
+
+function addTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: number, z: number): void {
+  if (type === 'fire') {
+    const t = cone(0.16, 0.55, 0xff7a3d, x, y + 0.08, z, -1.0);
+    g.add(t, ellip(0.11, 0xffd166, x, y + 0.3, z - 0.28, 1, 1.25, 1));
+  } else if (type === 'water') {
+    const t = cone(0.22, 0.5, accent, x, y, z, -1.1);
+    g.add(t);
+  } else if (type === 'grass') {
+    const t = ellip(0.16, accent, x, y, z, 0.7, 1.6, 0.5);
+    t.rotation.x = -0.8;
+    g.add(t);
+  } else if (type === 'electric') {
+    g.add(box(0.14, 0.16, 0.36, accent, x, y, z - 0.12));
+    g.add(box(0.14, 0.16, 0.3, accent, x + 0.1, y + 0.12, z - 0.36));
+    g.add(cone(0.1, 0.26, 0xffcf4a, x + 0.16, y + 0.2, z - 0.52, -0.9));
+  } else if (type === 'rock') {
+    g.add(ellip(0.2, accent, x, y, z, 1, 0.9, 1));
+  } else {
+    g.add(ellip(0.16, accent, x, y, z, 1, 1, 1));
+  }
+}
+
+/** Builds an original rounded low-poly Pukimon facing +Z. */
 export function buildCreature(speciesId: string): THREE.Group {
   const sp = SPECIES[speciesId];
   const g = new THREE.Group();
   if (!sp) return g;
   const { body, accent, belly } = sp.colors;
+  const type = sp.type;
+  let eyeGroups: THREE.Group[] = [];
 
   if (sp.shape === 'quad') {
-    g.add(box(0.85, 0.58, 1.0, body, 0, 0.62, 0));
-    g.add(box(0.66, 0.34, 0.86, belly, 0, 0.44, 0.08));
-    g.add(box(0.62, 0.56, 0.56, body, 0, 0.98, 0.5));
-    g.add(box(0.34, 0.26, 0.24, belly, 0, 0.88, 0.82));
-    g.add(box(0.1, 0.08, 0.06, 0x16202b, 0, 0.9, 0.95));
-    const earL = box(0.16, 0.3, 0.14, accent, -0.22, 1.36, 0.42);
-    earL.rotation.z = 0.22;
-    const earR = box(0.16, 0.3, 0.14, accent, 0.22, 1.36, 0.42);
-    earR.rotation.z = -0.22;
-    g.add(earL, earR);
-    eyes(g, 0.18, 1.03, 0.78, 0.11);
+    g.add(ellip(0.46, body, 0, 0.58, 0, 0.95, 0.78, 1.15));
+    g.add(ellip(0.34, belly, 0, 0.46, 0.1, 0.95, 0.7, 0.95));
+    g.add(ellip(0.36, body, 0, 0.98, 0.46, 1, 0.95, 0.95));
+    g.add(ellip(0.22, belly, 0, 0.9, 0.74, 1, 0.75, 0.75));
+    g.add(ellip(0.07, 0x16202b, 0, 0.94, 0.9, 1, 0.8, 0.8));
+    addEars(g, type, accent, body, 0.22, 1.32, 0.42);
+    eyeGroups = makeEyes(g, 0.17, 1.04, 0.78, 0.115);
+    mouth(g, 0.84, 0.87, 0.14);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        g.add(box(0.2, 0.38, 0.24, accent, sx * 0.28, 0.19, sz * 0.33));
+        g.add(ellip(0.14, accent, sx * 0.26, 0.26, sz * 0.34, 0.8, 1.1, 0.8));
+        g.add(ellip(0.15, body, sx * 0.26, 0.14, sz * 0.36, 0.85, 0.5, 0.9));
       }
     }
-    const tail = cone(0.16, 0.55, accent, 0, 0.88, -0.62);
-    tail.rotation.x = -1.0;
-    g.add(tail);
+    addTail(g, type, accent, 0, 0.8, -0.56);
+    if (type === 'rock') {
+      for (let i = 0; i < 3; i++) g.add(cone(0.11, 0.24, accent, 0, 0.98 - i * 0.14, -0.22 - i * 0.22, -0.5));
+    }
   } else if (sp.shape === 'biped') {
-    g.add(box(0.24, 0.4, 0.26, accent, -0.18, 0.2, 0));
-    g.add(box(0.24, 0.4, 0.26, accent, 0.18, 0.2, 0));
-    g.add(box(0.64, 0.68, 0.5, body, 0, 0.74, 0));
-    g.add(box(0.4, 0.4, 0.12, belly, 0, 0.68, 0.24));
-    g.add(box(0.58, 0.52, 0.52, body, 0, 1.3, 0.04));
-    g.add(cone(0.14, 0.36, accent, -0.2, 1.68, 0.02));
-    g.add(cone(0.14, 0.36, accent, 0.2, 1.68, 0.02));
-    eyes(g, 0.16, 1.34, 0.31, 0.11);
-    g.add(box(0.14, 0.42, 0.18, accent, -0.42, 0.84, 0));
-    g.add(box(0.14, 0.42, 0.18, accent, 0.42, 0.84, 0));
-    const tail = cone(0.2, 0.55, accent, 0, 0.8, -0.48);
-    tail.rotation.x = 1.05;
-    g.add(tail);
+    g.add(ellip(0.16, accent, -0.18, 0.22, 0, 0.9, 1.25, 0.95));
+    g.add(ellip(0.16, accent, 0.18, 0.22, 0, 0.9, 1.25, 0.95));
+    g.add(ellip(0.15, body, -0.18, 0.1, 0.1, 1, 0.55, 1.25));
+    g.add(ellip(0.15, body, 0.18, 0.1, 0.1, 1, 0.55, 1.25));
+    g.add(ellip(0.36, body, 0, 0.74, 0, 0.92, 1.08, 0.78));
+    g.add(ellip(0.24, belly, 0, 0.68, 0.2, 0.95, 0.95, 0.6));
+    g.add(ellip(0.31, body, 0, 1.3, 0.04, 1, 0.96, 0.95));
+    g.add(ellip(0.18, belly, 0, 1.2, 0.24, 1, 0.65, 0.55));
+    addEars(g, type, accent, body, 0.2, 1.64, 0.02);
+    eyeGroups = makeEyes(g, 0.15, 1.36, 0.28, 0.105);
+    mouth(g, 1.16, 0.34, 0.13);
+    for (const s of [-1, 1]) {
+      const arm = ellip(0.1, accent, s * 0.42, 0.86, 0.02, 0.85, 1.9, 0.85);
+      arm.rotation.z = s * -0.18;
+      g.add(arm, ellip(0.11, body, s * 0.48, 0.62, 0.04, 0.95, 0.75, 0.95));
+    }
+    addTail(g, type, accent, 0, 0.72, -0.34);
+    if (type === 'grass') {
+      g.add(ellip(0.12, accent, 0, 1.68, 0.02, 0.55, 1.7, 0.4));
+      g.add(ellip(0.1, 0x7ed957, 0.1, 1.82, 0.04, 1.1, 0.55, 0.5));
+    }
   } else {
-    g.add(sphere(0.56, body, 0, 0.6, 0, 1, 0.9, 0.95));
-    g.add(sphere(0.34, belly, 0, 0.46, 0.3, 1, 0.85, 0.55));
-    g.add(cone(0.16, 0.36, accent, -0.3, 1.1, 0));
-    g.add(cone(0.16, 0.36, accent, 0.3, 1.1, 0));
-    eyes(g, 0.2, 0.72, 0.47, 0.12);
-    g.add(box(0.16, 0.12, 0.06, accent, -0.36, 0.56, 0.4));
-    g.add(box(0.16, 0.12, 0.06, accent, 0.36, 0.56, 0.4));
-    g.add(box(0.22, 0.14, 0.3, accent, -0.24, 0.08, 0.1));
-    g.add(box(0.22, 0.14, 0.3, accent, 0.24, 0.08, 0.1));
-    g.add(box(0.18, 0.14, 0.3, accent, 0, 0.48, -0.52));
+    g.add(ellip(0.5, body, 0, 0.58, 0, 1, 0.92, 0.95));
+    g.add(ellip(0.32, belly, 0, 0.46, 0.3, 1, 0.82, 0.55));
+    addEars(g, type, accent, body, 0.28, 1.06, 0);
+    eyeGroups = makeEyes(g, 0.19, 0.72, 0.45, 0.12);
+    mouth(g, 0.52, 0.5, 0.15);
+    for (const s of [-1, 1]) {
+      g.add(ellip(0.17, accent, s * 0.32, 0.5, 0.38, 0.7, 0.5, 0.5));
+      g.add(ellip(0.17, accent, s * 0.24, 0.1, 0.1, 1, 0.55, 1.1));
+    }
+    addTail(g, type, accent, 0, 0.46, -0.46);
+    if (type === 'electric') {
+      g.add(cone(0.1, 0.3, accent, -0.14, 1.3, 0, 0, 0.25));
+      g.add(cone(0.1, 0.3, accent, 0.14, 1.3, 0, 0, -0.25));
+    }
   }
   g.userData.speciesId = speciesId;
+  g.userData.eyes = eyeGroups;
   return g;
 }
 
-/** Blocky trainer facing +Z with animatable limbs. */
-export function buildTrainer(shirtColor: number): THREE.Group {
+export interface TrainerOptions {
+  skin?: number;
+  hair?: number;
+  pants?: number;
+  hat?: boolean;
+  hatColor?: number;
+  backpack?: boolean;
+  cap?: boolean;
+}
+
+/** Rounded stylized trainer facing +Z with animatable limbs. */
+export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THREE.Group {
   const g = new THREE.Group();
-  const skin = 0xf2c9a0;
-  const pants = 0x2d3f58;
+  const skin = opts.skin ?? 0xf2c9a0;
+  const hair = opts.hair ?? 0x3b2a20;
+  const pants = opts.pants ?? 0x2d3f58;
+  const shirtMats: THREE.MeshStandardMaterial[] = [];
 
   const legL = new THREE.Group();
   const legR = new THREE.Group();
   legL.position.set(-0.16, 0.56, 0);
   legR.position.set(0.16, 0.56, 0);
   for (const [leg, sx] of [[legL, -1], [legR, 1]] as const) {
-    const m = box(0.22, 0.54, 0.24, pants, 0, -0.27, 0);
-    leg.add(m);
-    leg.add(box(0.25, 0.12, 0.34, 0x1d2633, 0, -0.52, 0.06));
+    leg.add(ellip(0.12, pants, 0, -0.27, 0, 0.95, 2.2, 1.0));
+    leg.add(ellip(0.14, 0x1d2633, 0, -0.53, 0.07, 1, 0.5, 1.35));
     leg.userData.side = sx;
   }
   g.add(legL, legR);
 
-  g.add(box(0.6, 0.6, 0.36, shirtColor, 0, 0.87, 0));
-  g.add(box(0.62, 0.1, 0.38, 0xffcf4a, 0, 0.6, 0));
-  g.add(box(0.4, 0.42, 0.2, 0x3b4a5c, 0, 0.92, -0.28));
+  const shirtMat = mat(shirtColor).clone();
+  const torso = new THREE.Mesh(SPHERE, shirtMat);
+  torso.scale.set(0.68, 0.66, 0.44);
+  torso.position.set(0, 0.86, 0);
+  torso.castShadow = true;
+  shirtMats.push(shirtMat);
+  g.add(torso);
+  g.add(ellip(0.17, 0xffcf4a, 0, 0.58, 0.02, 2.0, 0.35, 1.1));
+
+  if (opts.backpack !== false) {
+    g.add(ellip(0.22, 0x3b4a5c, 0, 0.9, -0.26, 1, 1.15, 0.7));
+    g.add(ellip(0.12, 0xe0a53a, 0, 0.82, -0.38, 1, 0.6, 0.4));
+  }
 
   const armL = new THREE.Group();
   const armR = new THREE.Group();
-  armL.position.set(-0.4, 1.1, 0);
-  armR.position.set(0.4, 1.1, 0);
+  armL.position.set(-0.37, 1.08, 0);
+  armR.position.set(0.37, 1.08, 0);
   for (const arm of [armL, armR]) {
-    arm.add(box(0.16, 0.48, 0.18, shirtColor, 0, -0.22, 0));
-    arm.add(box(0.17, 0.14, 0.19, skin, 0, -0.5, 0));
+    const sleeve = ellip(0.085, shirtColor, 0, -0.18, 0, 1, 2.2, 1);
+    sleeve.material = shirtMat;
+    arm.add(sleeve);
+    arm.add(ellip(0.09, skin, 0, -0.48, 0, 1, 1.05, 1));
   }
   g.add(armL, armR);
 
-  g.add(box(0.48, 0.46, 0.46, skin, 0, 1.42, 0));
-  g.add(box(0.52, 0.16, 0.5, 0xffcf4a, 0, 1.68, 0));
-  g.add(box(0.5, 0.08, 0.28, 0xffcf4a, 0, 1.61, 0.34));
-  g.add(box(0.09, 0.12, 0.06, 0x16202b, -0.13, 1.44, 0.24));
-  g.add(box(0.09, 0.12, 0.06, 0x16202b, 0.13, 1.44, 0.24));
+  g.add(ellip(0.26, skin, 0, 1.42, 0, 1, 1.02, 0.98));
+  // hair cap
+  g.add(ellip(0.27, hair, 0, 1.54, -0.03, 1, 0.72, 1.0));
+  g.add(ellip(0.1, hair, -0.22, 1.44, 0.04, 0.7, 1.2, 0.8));
+  g.add(ellip(0.1, hair, 0.22, 1.44, 0.04, 0.7, 1.2, 0.8));
+  // eyes
+  const eyes: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(s * 0.1, 1.44, 0.235);
+    eye.add(ellip(0.05, 0xffffff, 0, 0, 0, 1, 1.1, 0.5));
+    eye.add(ellip(0.03, 0x16202b, 0, 0, 0.02, 1, 1.1, 0.5));
+    g.add(eye);
+    eyes.push(eye);
+  }
+  g.add(ellip(0.035, 0xe8a17a, 0, 1.35, 0.25, 1, 0.7, 0.5));
+
+  if (opts.hat) {
+    const hc = opts.hatColor ?? 0xffcf4a;
+    g.add(ellip(0.3, hc, 0, 1.66, 0, 1, 0.35, 1));
+    g.add(ellip(0.2, hc, 0, 1.78, 0, 1, 0.6, 1));
+    g.add(ellip(0.24, hc, 0, 1.62, 0.24, 1.1, 0.16, 0.8));
+  } else if (opts.cap !== false) {
+    g.add(ellip(0.27, shirtColor, 0, 1.66, -0.01, 1, 0.45, 1));
+    g.add(ellip(0.23, shirtColor, 0, 1.62, 0.22, 1.05, 0.16, 0.85));
+  }
 
   g.userData.legs = [legL, legR];
   g.userData.arms = [armL, armR];
+  g.userData.shirtMats = shirtMats;
+  g.userData.eyes = eyes;
   return g;
 }
