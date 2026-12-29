@@ -88,6 +88,15 @@ export class BattleScene {
     this.scene.add(p);
   }
 
+  setEnemySpecies(species: string): void {
+    if (this.enemyGroup) this.scene.remove(this.enemyGroup);
+    const e = buildCreature(species);
+    e.scale.setScalar(1.55);
+    e.position.copy(ENEMY_BASE);
+    this.enemyGroup = e;
+    this.scene.add(e);
+  }
+
   removeCombatant(side: Side): void {
     const g = side === 'player' ? this.playerGroup : this.enemyGroup;
     if (g) this.scene.remove(g);

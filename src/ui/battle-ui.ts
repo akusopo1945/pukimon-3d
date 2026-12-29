@@ -86,13 +86,13 @@ export class BattleUI {
     });
   }
 
-  chooseAction(): Promise<Action> {
+  chooseAction(canRun = true): Promise<Action> {
     return new Promise((resolve) => {
       this.renderMenu(`
         <button class="battle-btn" data-a="fight">FIGHT<small>Choose a move</small></button>
-        <button class="battle-btn" data-a="bag">BAG<small>Orbs &amp; Potions</small></button>
+        <button class="battle-btn" data-a="bag">BAG<small>Items</small></button>
         <button class="battle-btn" data-a="puki">PUKI<small>Switch partner</small></button>
-        <button class="battle-btn" data-a="run">RUN<small>Try to escape</small></button>
+        ${canRun ? '<button class="battle-btn" data-a="run">RUN<small>Try to escape</small></button>' : ''}
       `);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) => {
         b.onclick = () => {
@@ -121,10 +121,10 @@ export class BattleUI {
     });
   }
 
-  chooseBag(bag: Bag): Promise<'orb' | 'potion' | null> {
+  chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'potion' | null> {
     return new Promise((resolve) => {
       this.renderMenu(`
-        <button class="battle-btn move" data-c="orb" ${bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>Catch a weakened wild Pukimon</small></button>
+        <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
         <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>Potion ×${bag.potion}<small>Heal 30 HP</small></button>
         <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
       `);

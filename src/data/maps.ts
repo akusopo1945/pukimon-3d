@@ -8,6 +8,9 @@ export interface NpcDef {
   kind?: 'heal' | 'gift';
   giftFlag?: string;
   facing?: number;
+  team?: { species: string; level: number }[];
+  reward?: { orb?: number; potion?: number };
+  dialogAfter?: string[];
 }
 
 export interface SignDef {
@@ -74,6 +77,7 @@ export const MAPS: Record<string, MapDef> = {
     ],
     warps: [
       { x: 5, z: 4, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
+      { x: 17, z: 4, to: 'home', toX: 4, toZ: 5, label: 'Home' },
       { x: 12, z: 14, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
       { x: 13, z: 19, to: 'route', toX: 8, toZ: 1, label: 'Route 29' },
     ],
@@ -125,11 +129,28 @@ export const MAPS: Record<string, MapDef> = {
       'T....,,,,,=,,,,..T',
       'T.........=......T',
       'T........S.......T',
-      'TTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTT.TTTTTTT',
     ],
-    warps: [{ x: 8, z: 0, to: 'town', toX: 13, toZ: 18, label: 'Palmwind Town' }],
+    warps: [
+      { x: 8, z: 0, to: 'town', toX: 13, toZ: 18, label: 'Palmwind Town' },
+      { x: 10, z: 29, to: 'pond', toX: 8, toZ: 1, label: 'Stillwater Pond' },
+    ],
     npcs: [
       { id: 'scout', name: 'Scout Nela', x: 10, z: 11, color: 0xd1604a, dialog: ['Wild Pukimon here are stronger than in town.', 'Weaken one first, then toss an Orb!'] },
+      {
+        id: 'bima',
+        name: 'Camper Bima',
+        x: 12,
+        z: 12,
+        color: 0x3f8f5c,
+        dialog: ['My team is fired up! Let us battle!'],
+        dialogAfter: ['Good match! The pond south of here has rare Pukimon.'],
+        team: [
+          { species: 'wispurr', level: 4 },
+          { species: 'sparkit', level: 5 },
+        ],
+        reward: { orb: 2, potion: 1 },
+      },
     ],
     signs: [{ x: 9, z: 28, text: 'ROUTE 29 — Palmwind Town: North.' }],
     encounters: [
@@ -138,6 +159,87 @@ export const MAPS: Record<string, MapDef> = {
       { species: 'wispurr', weight: 22, min: 3, max: 5 },
       { species: 'pebblo', weight: 18, min: 4, max: 6 },
     ],
+  },
+  pond: {
+    id: 'pond',
+    name: 'Stillwater Pond',
+    music: 'pond',
+    rows: [
+      'TTTTTTTT.TTTTTTTTT',
+      'T.......=S.......T',
+      'T..,,,,,=...~~~..T',
+      'T..,,,,,=..~~~~~.T',
+      'T..,,,,,=..~~~~~.T',
+      'T.......=..~~~~~.T',
+      'T.......=...~~~..T',
+      'T..###..=........T',
+      'T..###..=........T',
+      'T.......=..,,,,,.T',
+      'T..,,,,,=..,,,,,.T',
+      'T..,,,,,=..,,,,,.T',
+      'T..,,,,,=........T',
+      'T.......=........T',
+      'T..F....=........T',
+      'T.......=..,,,,,.T',
+      'T..###..=..,,,,,.T',
+      'T..###..=..,,,,,.T',
+      'T.......=........T',
+      'T.......=........T',
+      'T.......=........T',
+      'TTTTTTTTTTTTTTTTTT',
+    ],
+    warps: [{ x: 8, z: 0, to: 'route', toX: 10, toZ: 28, label: 'Route 29' }],
+    npcs: [
+      {
+        id: 'sari',
+        name: 'Angler Sari',
+        x: 10,
+        z: 6,
+        color: 0x4a7bd1,
+        dialog: ['The pond is calm, but my Pukimon are not!'],
+        dialogAfter: ['Dewfin love the morning mist here. Try fishing with an Orb!'],
+        team: [
+          { species: 'dewfin', level: 6 },
+          { species: 'tidepup', level: 6 },
+        ],
+        reward: { orb: 3, potion: 2 },
+      },
+    ],
+    signs: [{ x: 9, z: 1, text: 'STILLWATER POND — Quiet water, lively Pukimon.' }],
+    encounters: [
+      { species: 'dewfin', weight: 40, min: 5, max: 8 },
+      { species: 'wispurr', weight: 25, min: 4, max: 6 },
+      { species: 'leafling', weight: 20, min: 4, max: 6 },
+      { species: 'tidepup', weight: 15, min: 5, max: 7 },
+    ],
+  },
+  home: {
+    id: 'home',
+    name: 'Your Home',
+    music: 'home',
+    rows: [
+      '#########',
+      '#.......#',
+      '#.......#',
+      '#.......#',
+      '#.......#',
+      '#.......#',
+      '####=####',
+    ],
+    warps: [{ x: 4, z: 6, to: 'town', toX: 17, toZ: 5, label: 'Palmwind Town' }],
+    npcs: [
+      {
+        id: 'mom',
+        name: 'Mom',
+        x: 4,
+        z: 1,
+        color: 0xd97a9a,
+        kind: 'heal',
+        dialog: ['Welcome home! You look tired.', 'Let me patch up your Pukimon.'],
+      },
+    ],
+    signs: [],
+    encounters: [],
   },
   center: {
     id: 'center',

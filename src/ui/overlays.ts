@@ -196,8 +196,12 @@ export class Overlays {
           <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>Potion</button>
         </div>`;
       }).join('');
+      const dex = state.dex ?? {};
+      const totalSpecies = Object.keys(SPECIES).length;
+      const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
+      const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
       panel.innerHTML = `
-        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Puki Orbs: <b>${state.bag.orb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
+        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Puki Orbs: <b>${state.bag.orb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-actions">
           <button class="btn alt" data-save>Save Game</button>

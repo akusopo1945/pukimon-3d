@@ -47,7 +47,7 @@ export function makeWild(mapId: string, rng: () => number = Math.random): PukiIn
 }
 
 export function xpReward(enemy: PukiInst): number {
-  return Math.max(8, Math.floor(enemy.level * enemy.level * 0.6 + enemy.level * 4));
+  return Math.max(10, Math.floor(enemy.level * enemy.level * 1.2 + enemy.level * 6));
 }
 
 export function mapHasEncounters(mapId: string): boolean {

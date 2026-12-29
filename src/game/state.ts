@@ -26,6 +26,7 @@ export interface GameState {
   pz: number;
   camYaw: number;
   flags: Record<string, boolean>;
+  dex?: Record<string, 'seen' | 'caught'>;
 }
 
 const SAVE_KEY = 'pukimon3d_save_v1';
@@ -91,6 +92,22 @@ export function healParty(state: GameState): void {
   for (const p of state.party) p.hp = p.maxHp;
 }
 
+export function evolveCheck(p: PukiInst): string | null {
+  const sp = SPECIES[p.species];
+  if (!sp.evolvesTo || p.level < (sp.evolveLevel ?? 999)) return null;
+  const from = p.species;
+  p.species = sp.evolvesTo;
+  const st = statsFor(p.species, p.level);
+  const hpGain = st.maxHp - p.maxHp;
+  p.maxHp = st.maxHp;
+  p.atk = st.atk;
+  p.def = st.def;
+  p.spd = st.spd;
+  p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpGain));
+  p.moves = [...SPECIES[p.species].moves];
+  return from;
+}
+
 export function firstAliveIndex(party: PukiInst[]): number {
   return party.findIndex((p) => p.hp > 0);
 }
@@ -104,6 +121,7 @@ export function newGame(starterId: string): GameState {
     pz: 16.5,
     camYaw: 0,
     flags: {},
+    dex: { [starterId]: 'caught' },
   };
 }
 
@@ -135,6 +153,7 @@ export function loadGame(): GameState | null {
     }
     if (typeof data.px !== 'number' || typeof data.pz !== 'number') return null;
     if (!data.flags || typeof data.flags !== 'object') data.flags = {};
+    if (!data.dex || typeof data.dex !== 'object') data.dex = {};
     if (typeof data.camYaw !== 'number') data.camYaw = 0;
     if (typeof data.bag.orb !== 'number') data.bag.orb = 5;
     if (typeof data.bag.potion !== 'number') data.bag.potion = 3;

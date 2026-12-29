@@ -9,6 +9,8 @@ import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward } from './game/battle';
 import {
+  createPuki,
+  evolveCheck,
   firstAliveIndex,
   gainXp,
   hasSave,
@@ -297,9 +299,16 @@ class Game {
       return;
     }
     const npc = t.npc;
+    const defeatedFlag = 'defeated_' + npc.id;
     const alreadyGifted = !!(npc.kind === 'gift' && npc.giftFlag && s.flags[npc.giftFlag]);
-    const lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
+    let lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
+    if (npc.team && s.flags[defeatedFlag]) lines = npc.dialogAfter ?? ['That was a great battle!'];
     await this.overlays.showDialog(npc.name, lines);
+    if (npc.team && !s.flags[defeatedFlag]) {
+      this.mode = 'world';
+      await this.startBattle(npc);
+      return;
+    }
     if (npc.kind === 'heal') {
       healParty(s);
       this.overlays.showToast('Your Pukimon are fully healed!');
@@ -416,11 +425,12 @@ class Game {
     this.camera.lookAt(target);
   }
 
-  private async startBattle(): Promise<void> {
+  private async startBattle(npc?: NpcDef): Promise<void> {
     const s = this.state;
-    if (!s || !this.world || this.mode !== 'world') return;
+    if (!s || !this.world) return;
+    if (!npc && this.mode !== 'world') return;
     const mapId = this.world.map.id;
-    if (!mapHasEncounters(mapId)) return;
+    if (!npc && !mapHasEncounters(mapId)) return;
     const activeIdx = firstAliveIndex(s.party);
     if (activeIdx < 0) return;
     this.mode = 'battle';
@@ -429,20 +439,42 @@ class Game {
     this.overlays.setPrompt(null);
     this.overlays.hideHud();
 
-    const enemy = makeWild(mapId);
+    let enemy: PukiInst;
+    let team: PukiInst[] | null = null;
+    if (npc?.team) {
+      team = npc.team.map((m) => createPuki(m.species, m.level));
+      enemy = team[0];
+    } else {
+      enemy = makeWild(mapId);
+      s.dex = s.dex ?? {};
+      if (s.dex[enemy.species] !== 'caught') s.dex[enemy.species] = 'seen';
+    }
     const p = s.party[activeIdx];
     this.battleUI.show();
     this.battleUI.setInfo('enemy', enemy);
     this.battleUI.setInfo('player', p);
     this.battleScene.setCombatants(p.species, enemy.species);
 
-    const res = await this.runBattle(enemy, activeIdx);
+    const res = await this.runBattle(enemy, activeIdx, { trainerName: npc?.name, team });
     this.battleUI.hide();
 
     if (res.blackout) {
       this.enterWorld('center', 5.5, 6.5);
       this.overlays.showToast('Your Pukimon were healed.');
     } else {
+      if (npc) {
+        s.flags['defeated_' + npc.id] = true;
+        if (npc.reward) {
+          const orbs = npc.reward.orb ?? 0;
+          const potions = npc.reward.potion ?? 0;
+          s.bag.orb += orbs;
+          s.bag.potion += potions;
+          const parts: string[] = [];
+          if (orbs) parts.push(`${orbs} Puki Orb${orbs > 1 ? 's' : ''}`);
+          if (potions) parts.push(`${potions} Potion${potions > 1 ? 's' : ''}`);
+          if (parts.length) this.overlays.showToast(`Received ${parts.join(' & ')}!`);
+        }
+      }
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.overlays.createHud(() => this.openMenu());
@@ -452,22 +484,39 @@ class Game {
     saveGame(s);
   }
 
-  private async runBattle(enemy: PukiInst, startIdx: number): Promise<{ blackout: boolean }> {
+  private async runBattle(
+    enemy: PukiInst,
+    startIdx: number,
+    opts: { trainerName?: string; team?: PukiInst[] | null } = {},
+  ): Promise<{ blackout: boolean }> {
     const s = this.state!;
     const bui = this.battleUI;
     const bs = this.battleScene;
     let curIdx = startIdx;
     let p = s.party[curIdx];
     let blackout = false;
-    const enemyName = SPECIES[enemy.species].name;
+    const trainerName = opts.trainerName;
+    const isTrainer = !!trainerName;
+    const team = opts.team ?? null;
+    const enemyName = () => SPECIES[enemy.species].name;
     const pName = () => SPECIES[p.species].name;
+    const markDex = (species: string, state: 'seen' | 'caught') => {
+      s.dex = s.dex ?? {};
+      if (state === 'caught' || !s.dex[species]) s.dex[species] = state;
+    };
+    markDex(enemy.species, 'seen');
 
-    await bui.message(`A wild ${enemyName} (Lv.${enemy.level}) appeared!`);
+    if (isTrainer) {
+      await bui.message(`${trainerName} wants to battle!`);
+      await bui.message(`${trainerName} sent out ${enemyName()}!`);
+    } else {
+      await bui.message(`A wild ${enemyName()} (Lv.${enemy.level}) appeared!`);
+    }
 
     let done = false;
     while (!done) {
       p = s.party[curIdx];
-      const action = await bui.chooseAction();
+      const action = await bui.chooseAction(!isTrainer);
       let moveId: string | null = null;
       let switched = false;
 
@@ -483,23 +532,24 @@ class Game {
         if (mi === null) continue;
         moveId = p.moves[mi];
       } else if (action === 'bag') {
-        const choice = await bui.chooseBag(s.bag);
+        const choice = await bui.chooseBag(s.bag, !isTrainer);
         if (choice === null) continue;
         if (choice === 'orb') {
-          if (s.bag.orb <= 0) continue;
+          if (isTrainer || s.bag.orb <= 0) continue;
           s.bag.orb -= 1;
-          await bui.message(`You tossed a Puki Orb at ${enemyName}...`);
+          await bui.message(`You tossed a Puki Orb at ${enemyName()}...`);
           if (tryCapture(enemy)) {
             if (s.party.length < 6) {
-              await bui.message(`Gotcha! ${enemyName} was caught!`);
+              await bui.message(`Gotcha! ${enemyName()} was caught!`);
+              markDex(enemy.species, 'caught');
               s.party.push(enemy);
-              this.overlays.showToast(`${enemyName} joined your party!`);
+              this.overlays.showToast(`${enemyName()} joined your party!`);
               done = true;
               break;
             }
             await bui.message('Your party is full! It broke free!');
           } else {
-            await bui.message(`${enemyName} broke free!`);
+            await bui.message(`${enemyName()} broke free!`);
           }
         } else if (choice === 'potion') {
           if (s.bag.potion <= 0) continue;
@@ -528,15 +578,16 @@ class Game {
 
       const enemyMoveId = chooseEnemyMove(enemy);
       const playerFirst = switched ? false : p.spd >= enemy.spd;
+      const enemyLabel = () => (isTrainer ? enemyName() : `Wild ${enemyName()}`);
 
-      const playerAct = async (): Promise<boolean> => {
-        if (!moveId) return false;
+      const playerAct = async (): Promise<{ enemyFainted: boolean; ended: boolean }> => {
+        if (!moveId) return { enemyFainted: false, ended: false };
         const move = MOVES[moveId];
         await bui.message(`${pName()} used ${move.name}!`);
         const res = calcDamage(p, enemy, moveId);
         if (res.missed) {
           await bui.message('...but it missed!');
-          return false;
+          return { enemyFainted: false, ended: false };
         }
         await bs.lunge('player');
         enemy.hp = Math.max(0, enemy.hp - res.dmg);
@@ -544,23 +595,44 @@ class Game {
         bui.setInfo('enemy', enemy);
         if (res.eff > 1) await bui.message("It's super effective!");
         else if (res.eff < 1) await bui.message("It's not very effective...");
-        if (enemy.hp <= 0) {
-          await bs.faint('enemy');
-          await bui.message(`Wild ${enemyName} fainted!`);
-          const xp = xpReward(enemy);
-          const ups = gainXp(p, xp);
+        if (enemy.hp > 0) return { enemyFainted: false, ended: false };
+
+        const fallen = enemyName();
+        await bs.faint('enemy');
+        await bui.message(isTrainer ? `${fallen} fainted!` : `Wild ${fallen} fainted!`);
+        const xp = xpReward(enemy);
+        const ups = gainXp(p, xp);
+        bui.setInfo('player', p);
+        await bui.message(`${pName()} gained ${xp} XP!`);
+        for (const lv of ups) await bui.message(`${pName()} grew to Lv.${lv}!`);
+        const evoFrom = evolveCheck(p);
+        if (evoFrom) {
+          const oldName = SPECIES[evoFrom].name;
+          markDex(p.species, 'caught');
+          bs.setPlayerSpecies(p.species);
           bui.setInfo('player', p);
-          await bui.message(`${pName()} gained ${xp} XP!`);
-          for (const lv of ups) await bui.message(`${pName()} grew to Lv.${lv}!`);
-          return true;
+          await bui.message(`${oldName} is evolving!`);
+          await bs.sendOut('player');
+          await bui.message(`It evolved into ${pName()}!`);
         }
-        return false;
+        if (isTrainer && team && team.length > 1) {
+          team.shift();
+          enemy = team[0];
+          markDex(enemy.species, 'seen');
+          bs.setEnemySpecies(enemy.species);
+          bui.setInfo('enemy', enemy);
+          await bs.sendOut('enemy');
+          await bui.message(`${trainerName} sent out ${enemyName()}!`);
+          return { enemyFainted: true, ended: false };
+        }
+        if (isTrainer) await bui.message(`You defeated ${trainerName}!`);
+        return { enemyFainted: true, ended: true };
       };
 
       const enemyAct = async (): Promise<boolean> => {
         if (enemy.hp <= 0) return false;
         const move = MOVES[enemyMoveId];
-        await bui.message(`Wild ${enemyName} used ${move.name}!`);
+        await bui.message(`${enemyLabel()} used ${move.name}!`);
         const res = calcDamage(enemy, p, enemyMoveId);
         if (res.missed) {
           await bui.message('...but it missed!');
@@ -580,29 +652,14 @@ class Game {
         return false;
       };
 
-      let enemyFainted = false;
-      let playerFainted = false;
-      if (playerFirst) {
-        enemyFainted = await playerAct();
-        if (!enemyFainted) playerFainted = await enemyAct();
-      } else {
-        playerFainted = await enemyAct();
-        if (!playerFainted) enemyFainted = await playerAct();
-      }
-
-      if (enemyFainted) {
-        done = true;
-        break;
-      }
-      if (playerFainted) {
+      const afterPlayerFaint = async (): Promise<boolean> => {
         const next = firstAliveIndex(s.party);
         if (next < 0) {
           await bui.message('You have no Pukimon left...');
           await bui.message('You rushed back to the Puki Center...');
           healParty(s);
           blackout = true;
-          done = true;
-          break;
+          return true;
         }
         curIdx = next;
         p = s.party[curIdx];
@@ -610,6 +667,36 @@ class Game {
         bui.setInfo('player', p);
         await bs.sendOut('player');
         await bui.message(`Go, ${pName()}!`);
+        return false;
+      };
+
+      if (playerFirst) {
+        const r = await playerAct();
+        if (r.ended) {
+          done = true;
+          break;
+        }
+        if (!r.enemyFainted) {
+          if (await enemyAct()) {
+            if (await afterPlayerFaint()) {
+              done = true;
+              break;
+            }
+          }
+        }
+      } else {
+        if (await enemyAct()) {
+          if (await afterPlayerFaint()) {
+            done = true;
+            break;
+          }
+        } else {
+          const r = await playerAct();
+          if (r.ended) {
+            done = true;
+            break;
+          }
+        }
       }
     }
 

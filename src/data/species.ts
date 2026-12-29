@@ -19,6 +19,8 @@ export interface SpeciesDef {
   shape: 'quad' | 'biped' | 'blob';
   moves: string[];
   dex: string;
+  evolvesTo?: string;
+  evolveLevel?: number;
 }
 
 export const TYPE_NAMES: Record<PukiType, string> = {
@@ -65,6 +67,8 @@ export const SPECIES: Record<string, SpeciesDef> = {
     shape: 'quad',
     moves: ['bump', 'swipe', 'cinder', 'blazepounce'],
     dex: 'A playful pup whose tail tip smoulders. Sneezes tiny sparks when excited.',
+    evolvesTo: 'blazefang',
+    evolveLevel: 7,
   },
   tidepup: {
     id: 'tidepup',
@@ -76,6 +80,8 @@ export const SPECIES: Record<string, SpeciesDef> = {
     shape: 'quad',
     moves: ['bump', 'swipe', 'splashdash', 'tidalcrash'],
     dex: 'Its floppy ears store water. It paddles through ponds without making a ripple.',
+    evolvesTo: 'tidalon',
+    evolveLevel: 7,
   },
   leafling: {
     id: 'leafling',
@@ -87,6 +93,8 @@ export const SPECIES: Record<string, SpeciesDef> = {
     shape: 'biped',
     moves: ['bump', 'swipe', 'vinelash', 'bloom'],
     dex: 'The sprout on its head tells the weather. It naps in tall grass all afternoon.',
+    evolvesTo: 'thornleaf',
+    evolveLevel: 7,
   },
   sparkit: {
     id: 'sparkit',
@@ -120,6 +128,50 @@ export const SPECIES: Record<string, SpeciesDef> = {
     shape: 'quad',
     moves: ['bump', 'swipe', 'pebble'],
     dex: 'A stray cloud-cat that follows travelers. Purrs like a tiny engine.',
+  },
+  dewfin: {
+    id: 'dewfin',
+    name: 'Dewfin',
+    type: 'water',
+    base: { hp: 48, atk: 52, def: 44, spd: 66 },
+    catchRate: 100,
+    colors: { body: 0x5fd0d8, accent: 0x2f8fa8, belly: 0xe6fbff },
+    shape: 'quad',
+    moves: ['bump', 'swipe', 'splashdash', 'tidalcrash'],
+    dex: 'A sleek pond dweller. It leaps out of the water to play in morning mist.',
+  },
+  blazefang: {
+    id: 'blazefang',
+    name: 'Blazefang',
+    type: 'fire',
+    base: { hp: 58, atk: 72, def: 55, spd: 82 },
+    catchRate: 45,
+    colors: { body: 0xd94f1e, accent: 0xffc23f, belly: 0xffe0a8 },
+    shape: 'biped',
+    moves: ['swipe', 'cinder', 'blazepounce', 'bump'],
+    dex: "Emberkit's evolved form. Its mane burns brighter when it protects its trainer.",
+  },
+  tidalon: {
+    id: 'tidalon',
+    name: 'Tidalon',
+    type: 'water',
+    base: { hp: 68, atk: 64, def: 68, spd: 60 },
+    catchRate: 45,
+    colors: { body: 0x2f7fe0, accent: 0x9fe0ff, belly: 0xdff4ff },
+    shape: 'biped',
+    moves: ['swipe', 'splashdash', 'tidalcrash', 'bump'],
+    dex: "Tidepup's evolved form. It stores a whole pond in its fluffy collar.",
+  },
+  thornleaf: {
+    id: 'thornleaf',
+    name: 'Thornleaf',
+    type: 'grass',
+    base: { hp: 64, atk: 64, def: 70, spd: 56 },
+    catchRate: 45,
+    colors: { body: 0x3fa858, accent: 0x1f7a3f, belly: 0xd9f2b8 },
+    shape: 'biped',
+    moves: ['swipe', 'vinelash', 'bloom', 'bump'],
+    dex: "Leafling's evolved form. Vines trail behind it like a living cloak.",
   },
 };
 

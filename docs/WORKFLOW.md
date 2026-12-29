@@ -1,0 +1,72 @@
+# Development Workflow
+
+## 1. Prerequisites
+
+- Node.js 22+ and npm
+- Git
+- For reverse-engineering work: REA skill (`~/.agents/skills/reverse-engineer-anything`, installed via `npx -y skills add morluto/rea --skill reverse-engineer-anything -g -y`)
+- Original game build for analysis only: `/root/game/rea-work/target/0.61.2.Release.zip`
+
+## 2. Repository workflow
+
+```bash
+cd /root/game/pukimon-3d
+npm install
+npm run dev        # local dev on 0.0.0.0:5173
+npm run build      # typecheck + build dist/
+```
+
+- Commit history is the source of truth: small, conventional commits (`chore:`, `fix:`, `feat:`, `docs:`).
+- `node_modules/` and `dist/` are git-ignored; docs and source are tracked.
+- Baseline commit: `chore: baseline PUKIMON 3D v0.1.0 web prototype`.
+- Update `docs/CHANGELOG.md`, `docs/PRD.md`, and `package.json` version for each feature release.
+
+## 3. Verification gates
+
+Before committing:
+
+1. `npm run build` — strict TypeScript + Vite production build.
+2. Map validation script (esbuild bundle + node): every map row width matches, all warp tiles are walkable and reachable, arrival tiles are walkable and not warps, NPCs/signs are reachable and not on blocked tiles.
+3. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
+4. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue.
+5. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200.
+
+## 4. Reverse engineering workflow (REA)
+
+- REA skill installed globally; original game data inspected at `/root/game/rea-work/target/0.61.2.Release.zip`.
+- Findings are recorded in `docs/RE-FINDINGS.md`.
+- Boundary: use findings only to understand mechanics/formats; never copy original maps, sprites, scripts, names, or binaries into this repo. All shipped content is original.
+
+## 5. Public deployment (VPS Altare)
+
+The VPS runs a container (PID 1 = tini, no systemd); persistence uses `tmux`.
+
+```bash
+# 1. Build
+cd /root/game/pukimon-3d && npm run build
+
+# 2. Static server (port 8080, localhost only)
+tmux new -d -s pukimon-web 'python3 -m http.server 8080 --bind 127.0.0.1 --directory /root/game/pukimon-3d/dist'
+
+# 3. Public HTTPS tunnel (Altare quick tunnel)
+tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
+```
+
+- Current URL: https://t-tvnq5v9j.go.altare.global (quick tunnel keeps the same address when restarted).
+- `altr` is logged in as the VPS user; `altr tunnel ls` shows the tunnel.
+- Rebuilds are picked up automatically by the static server; no restart needed for `dist/` changes.
+- If a tmux session dies: `tmux ls`, then recreate the missing session with the commands above.
+- Custom domain options: `altr tunnel 8080 --name pukimon3d --domain game.example.com` (Altare Plus) or Cloudflare Tunnel using `cloudflared` (already installed). Never commit tunnel/API tokens.
+- Optional access protection: `altr tunnel 8080 --auth user:pass`.
+
+### Troubleshooting
+
+- `502` / blank page: check `tmux ls`, `curl -I http://127.0.0.1:8080/`, restart missing session.
+- Stale content: confirm `dist/index.html` references the new hashed asset; hard refresh.
+- Port conflict: check the static server session pane with `tmux capture-pane -p -t pukimon-web`.
+
+## 6. Save data
+
+- Key: `localStorage["pukimon3d_save_v1"]`.
+- Shape: `{ party, bag, map, px, pz, camYaw, flags, dex }`; optional fields defaulted on load.
+- Broken/blocked positions are reset to `town (13.5, 16.5)`; unknown maps reject the save.

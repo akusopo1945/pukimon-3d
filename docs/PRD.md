@@ -1,0 +1,108 @@
+# PUKIMON 3D — Product Requirements Document
+
+Version 0.2.0 · Status: active prototype
+
+## 1. Vision
+
+Bring the feeling of the early-2000s 3D monster-collecting fan game *Pokémon 3D* (pokemon3d.net) to the browser with a new original brand, **PUKIMON 3D**. Players explore a blocky 3D overworld, meet original creatures ("Pukimon"), build a party, and battle in a fast, readable turn-based loop.
+
+## 2. Goals
+
+- Playable entirely in a modern desktop browser with no install.
+- Preserve the nostalgic structure: 3D overworld, tall-grass encounters, turn-based battles, catching, healing centers, trainers.
+- Ship 100% original names, creatures, maps, and art (procedurally generated 3D models).
+- Keep the codebase small, typed, and easy to extend with data files.
+
+## 3. Non-goals (current phase)
+
+- Multiplayer, trading, online accounts, or cloud saves.
+- Mobile touch controls (desktop keyboard/mouse first).
+- Audio, animations beyond simple procedural motion, post-processing.
+- Copying any original Pokémon 3D assets, maps, scripts, or Nintendo IP.
+
+## 4. Target user
+
+Nostalgic monster-collecting fans who want a quick browser session (5–20 minutes) and a familiar loop: explore → encounter → weaken → catch → train → evolve.
+
+## 5. Core experience
+
+1. **Title** → New Game / Continue (local save).
+2. **Starter choice** (Emberkit / Tidepup / Leafling, Lv.5).
+3. **Overworld**: third-person camera, WASD/arrow movement relative to camera, Shift to run, drag to orbit, wheel to zoom, `E` to interact, `M`/`Esc` for pause menu.
+4. **Maps**: tile-based (`town`, `route`, `pond`, `center`, `home`) with collision, warps at doors/paths, NPCs, signs, tall grass, water, trees, rocks, houses.
+5. **Encounters**: stepping through tall grass has a 14% roll per 0.55 units walked (1.8s cooldown after battle).
+6. **Battle**: turn-based 1v1 with FIGHT / BAG / PUKI / RUN (RUN hidden vs trainers, Orb disabled vs trainers).
+   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, multiplied by type effectiveness and random 0.85–1.0; accuracy roll first.
+   - Order by speed; switching consumes the player's turn.
+   - Capture chance: `clamp(hpFactor * catchRate/255 * 2.4 + 0.08, 0.05, 0.95)` where `hpFactor = (3*maxHp - 2*hp) / (3*maxHp)`.
+   - XP: `floor(level^2 * 1.2 + level * 6)`; level-up curve `level^2 * 6`.
+   - Evolution: starters evolve at Lv.7 (Blazefang, Tidalon, Thornleaf), stats and moves updated, HP delta carried.
+   - Fainting: player sends next alive Pukimon; blackout heals party and returns to Puki Center.
+7. **Items**: Puki Orb (catch), Potion (+30 HP, in battle or menu).
+8. **Trainers**: multi-Pukimon teams, sequential send-outs, no capture/escape, one-time rewards (orbs/potions), rematch dialog after defeat.
+9. **Persistence**: auto-save after battles and healing; manual save in pause menu; invalid/blocked save positions reset to town spawn.
+
+## 6. Content spec
+
+### Species
+
+| ID | Name | Type | Shape | Evolves at | Evolves to |
+| --- | --- | --- | --- | --- | --- |
+| emberkit | Emberkit | Fire | quad | 7 | blazefang |
+| tidepup | Tidepup | Water | quad | 7 | tidalon |
+| leafling | Leafling | Grass | biped | 7 | thornleaf |
+| sparkit | Sparkit | Spark | blob | — | — |
+| pebblo | Pebblo | Rock | blob | — | — |
+| wispurr | Wispurr | Normal | quad | — | — |
+| dewfin | Dewfin | Water | quad | — | — |
+| blazefang | Blazefang | Fire | biped | — | — |
+| tidalon | Tidalon | Water | biped | — | — |
+| thornleaf | Thornleaf | Grass | biped | — | — |
+
+### Type chart (attacker → defender multiplier)
+
+- Fire: Grass ×2; Water, Rock, Fire ×0.5
+- Water: Fire, Rock ×2; Grass, Water ×0.5
+- Grass: Water, Rock ×2; Fire, Grass ×0.5
+- Spark: Water ×2; Grass, Spark ×0.5
+- Rock: Fire ×2; Rock, Water, Grass ×0.5
+- Normal: Rock ×0.5
+
+### Maps
+
+| ID | Name | Role | Encounters |
+| --- | --- | --- | --- |
+| town | Palmwind Town | hub, Center/Home doors, grass patch, 3 NPCs, 2 signs | Wispurr, Leafling (Lv.2–4) |
+| route | Route 29 | tall grass, pond-side path, Scout Nela, Camper Bima | Leafling, Sparkit, Wispurr, Pebblo (Lv.3–6) |
+| pond | Stillwater Pond | pond, grass, Angler Sari, sign | Dewfin, Wispurr, Leafling, Tidepup (Lv.4–8) |
+| center | Puki Center | Nurse Lila (heal), Aide Jono (gift 5 orbs) | — |
+| home | Your Home | Mom (heal), flavor | — |
+
+### Trainers
+
+| NPC | Map | Team | Reward |
+| --- | --- | --- | --- |
+| Camper Bima | route | Wispurr Lv.4, Sparkit Lv.5 | 2 Orbs, 1 Potion |
+| Angler Sari | pond | Dewfin Lv.6, Tidepup Lv.6 | 3 Orbs, 2 Potions |
+
+## 7. Technical architecture
+
+- **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
+- **State:** in-memory `GameState` (`party`, `bag`, `map`, `px`, `pz`, `camYaw`, `flags`, `dex`), serialized to `localStorage`.
+- **Data-driven content:** species/moves in `src/data/species.ts`; maps/NPCs/trainers in `src/data/maps.ts`.
+- **Pure logic:** `src/game/battle.ts` and `src/game/state.ts` are UI-free for testability.
+- **UI:** DOM overlays with promise-based dialog/battle flows; no UI framework.
+- **Build:** Vite, TypeScript strict mode, `base: './'` for static hosting under any path.
+
+## 8. Non-functional requirements
+
+- Production build passes `tsc --noEmit` and Vite build.
+- Map validation: row widths, warp/arrival tiles walkable, no arrival on a warp, NPC/sign reachability via BFS.
+- Works over HTTPS static hosting; no backend required.
+- Save data tolerant of missing optional fields; blocked positions recovered.
+
+## 9. Roadmap
+
+- **v0.3.0:** touch controls, audio (procedural SFX/music toggle), more trainers + rematch scaling, item shop, PC box for >6 caught Pukimon.
+- **v0.4.0:** more maps + dungeon/cave, quest flags, NPC followers, day/night palette.
+- **Later:** trading/battle link, leaderboards, PWA offline install, accessibility options (remappable keys, reduced motion).
