@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0 — World expansion, regions & cinematics
+
+- Added region system: `palmwind`, `mosswood`, `ember`, `tidal` with per-region palettes, sky/fog, taglines, and visited flags.
+- Added 3 generated 64×64 regions: Mosswood, Ember Ridge, Tidal Shore, linked in a loop with Palmwind (town north gate, pond south gate, Mosswood east gate, Ember south gate, Tidal west gate).
+- Added cross-region transition cutscene: fade to black → loading screen with real chunk-build progress → region title card (skippable) → fade in; minimum 1.2s display.
+- Rewrote world renderer to chunked `InstancedMesh` buckets (32×32 chunks) with region palettes, lava tiles, NPC meshes, water/NPC idle animation, and async progressive build.
+- Added day/night cycle (4 minutes) affecting sky, fog, sun and hemisphere light; persisted in save.
+- Added 3 species (Mossling, Emberhorn, Coralisk) and 3 moves (Moss Pulse, Flame Horn, Coral Cannon).
+- Added 3 region Wardens (Fern, Ignis, Coral) with 3-Pukimon teams and coin/orb/potion rewards.
+- Added coins (battle drops + trainer rewards), Shopkeeper Mira in town (Puki Orb 100, Great Orb 300, Potion 150), Great Orb item (×1.6 catch rate).
+- Added Puki Box (overflow catches go to box; pause menu swap party↔box) and quest Journal (`J`) tracking region visits, wardens, and catches.
+- Updated HUD hint, docs, PRD, and save schema defaults (box, coins, timeOfDay, greatorb).
+- Verified: build passes, map validation/BFS passes for all 8 maps, World builder runtime-tested for all maps, async build progress verified.
+
 ## v0.2.0 — Content & trainers
 
 - Added evolutions for starters at Lv.7: Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf.

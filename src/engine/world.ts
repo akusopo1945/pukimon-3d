@@ -1,159 +1,242 @@
 import * as THREE from 'three';
 import { BLOCKED, getMap, tileAt, type MapDef } from '../data/maps';
-import { box, mat } from './models';
+import { REGIONS, type RegionPalette } from '../data/regions';
+import { buildTrainer, mat } from './models';
 
+const CHUNK = 32;
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CONE = new THREE.ConeGeometry(0.5, 1, 5);
 
-const COLORS = {
-  grassA: 0x6cbf5a,
-  grassB: 0x63b552,
-  pathA: 0xdcc48f,
-  pathB: 0xd2b981,
-  water: 0x3f8fd6,
-  waterBed: 0x2f6f8f,
-  trunk: 0x7a5230,
-  leafA: 0x2f8f4e,
-  leafB: 0x3aa35c,
-  rock: 0x8b8f96,
-  wall: 0xf2e6c9,
-  wallB: 0xe7d8b6,
-  roof: 0xc8553d,
-  roofB: 0xb3452f,
-  centerWall: 0xf7efe0,
-  centerRoof: 0xe0566f,
-  door: 0x5b3a21,
-  sign: 0xb07d48,
-  fence: 0xa9793f,
-  flower: 0xff6f91,
-  flowerB: 0xffd23f,
-  tallGrass: 0x3e9b4a,
-  tallGrassB: 0x348a41,
-};
+interface Bucket {
+  geo: THREE.BufferGeometry;
+  material: THREE.Material;
+  matrices: THREE.Matrix4[];
+  cast: boolean;
+  receive: boolean;
+}
 
-function addPlane(parent: THREE.Object3D, color: number, x: number, y: number, z: number, w = 1, d = 1, receive = true): THREE.Mesh {
-  const m = new THREE.Mesh(PLANE, mat(color, { rough: 1 }));
-  m.scale.set(w, 1, d);
-  m.position.set(x, y, z);
-  m.receiveShadow = receive;
-  parent.add(m);
-  return m;
+interface WaterMesh {
+  mesh: THREE.InstancedMesh;
+  phase: number;
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 export class World {
   readonly group = new THREE.Group();
   readonly map: MapDef;
-  private water: { mesh: THREE.Mesh; phase: number }[] = [];
+  readonly palette: RegionPalette;
+  private buckets = new Map<string, Bucket>();
+  private water: WaterMesh[] = [];
+  private npcGroups: { group: THREE.Group; phase: number }[] = [];
+  private dummy = new THREE.Object3D();
   private elapsed = 0;
 
   constructor(mapId: string) {
     this.map = getMap(mapId);
-    this.build();
+    this.palette = (REGIONS[this.map.region] ?? REGIONS.palmwind).palette;
   }
 
-  private build(): void {
-    const map = this.map;
-    const h = map.rows.length;
-    const w = map.rows[0].length;
-    const g = this.group;
+  private add(
+    kind: string,
+    geo: THREE.BufferGeometry,
+    color: number,
+    opts: Parameters<typeof mat>[1],
+    cast: boolean,
+    receive: boolean,
+    x: number,
+    y: number,
+    z: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ): void {
+    const key = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}|${kind}:${color}:${opts ? JSON.stringify(opts) : ''}:${cast ? 1 : 0}:${receive ? 1 : 0}`;
+    let b = this.buckets.get(key);
+    if (!b) {
+      b = { geo, material: mat(color, opts), matrices: [], cast, receive };
+      this.buckets.set(key, b);
+    }
+    this.dummy.position.set(x, y, z);
+    this.dummy.rotation.set(rx, ry, rz);
+    this.dummy.scale.set(sx, sy, sz);
+    this.dummy.updateMatrix();
+    b.matrices.push(this.dummy.matrix.clone());
+  }
 
-    addPlane(g, 0x3f7d4a, w / 2, -0.06, h / 2, w + 10, h + 10);
+  private addBox(color: number, opts: Parameters<typeof mat>[1], cast: boolean, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, rx = 0, rz = 0): void {
+    this.add('box', BOX, color, opts, cast, true, x, y, z, w, h, d, rx, ry, rz);
+  }
 
-    for (let z = 0; z < h; z++) {
-      for (let x = 0; x < w; x++) {
-        const ch = map.rows[z][x];
-        const cx = x + 0.5;
-        const cz = z + 0.5;
-        const alt = (x + z) % 2 === 0;
+  private addPlane(color: number, x: number, y: number, z: number): void {
+    this.add('plane', PLANE, color, { rough: 1 }, false, true, x, y, z, 1, 1, 1);
+  }
 
-        if (ch === '=' || ch === 'D') {
-          addPlane(g, alt ? COLORS.pathA : COLORS.pathB, cx, 0.01, cz);
-        } else if (ch === '~') {
-          addPlane(g, COLORS.waterBed, cx, 0.01, cz);
+  private addTile(x: number, z: number, ch: string): void {
+    const p = this.palette;
+    const indoor = this.map.id === 'center' || this.map.id === 'home';
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const alt = (x + z) % 2 === 0;
+
+    if (indoor) {
+      this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0xb89468 : 0xae8a5f) : 0xcdb78f, cx, 0.01, cz);
+    } else if (ch === '=' || ch === 'D') {
+      this.addPlane(alt ? p.pathA : p.pathB, cx, 0.01, cz);
+    } else if (ch === '~') {
+      this.addPlane(p.waterBed, cx, 0.01, cz);
+    } else if (ch === 'L') {
+      this.addPlane(0x3a2a26, cx, 0.01, cz);
+    } else {
+      this.addPlane(alt ? p.grassA : p.grassB, cx, 0.01, cz);
+    }
+
+    switch (ch) {
+      case ',': {
+        for (let i = 0; i < 4; i++) {
+          const ox = ((i % 2) - 0.5) * 0.5;
+          const oz = (Math.floor(i / 2) - 0.5) * 0.5;
+          const h = 0.46 + (i % 2) * 0.12;
+          this.add('cone', CONE, alt ? 0x3e9b4a : 0x348a41, undefined, true, true, cx + ox, 0.22, cz + oz, 0.34, h, 0.34);
+        }
+        break;
+      }
+      case 'F': {
+        this.addBox(0x2f8f4e, undefined, true, cx, 0.14, cz, 0.06, 0.28, 0.06);
+        this.addBox(alt ? 0xff6f91 : 0xffd23f, undefined, true, cx, 0.32, cz, 0.2, 0.12, 0.2);
+        break;
+      }
+      case 'T': {
+        this.addBox(p.trunk, undefined, true, cx, 0.45, cz, 0.26, 0.9, 0.26);
+        this.addBox(alt ? p.leafA : p.leafB, undefined, true, cx, 1.28, cz, 0.86, 0.8, 0.86);
+        this.addBox(alt ? p.leafB : p.leafA, undefined, true, cx, 1.85, cz, 0.56, 0.5, 0.56);
+        break;
+      }
+      case '#': {
+        if (indoor) {
+          this.addBox(alt ? 0xf2e6c9 : 0xe7d8b6, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
+          this.addBox(0x8a6a4a, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
         } else {
-          addPlane(g, alt ? COLORS.grassA : COLORS.grassB, cx, 0.01, cz);
+          this.addBox(p.rock, undefined, true, cx, 0.41, cz, 0.92, 0.82, 0.92, ((x * 7 + z * 13) % 5) * 0.08);
+          this.addBox(0xa3a8b0, undefined, true, cx, 0.92, cz, 0.5, 0.3, 0.5);
         }
-
-        switch (ch) {
-          case ',': {
-            for (let i = 0; i < 4; i++) {
-              const blade = new THREE.Mesh(CONE, mat(alt ? COLORS.tallGrass : COLORS.tallGrassB));
-              const ox = ((i % 2) - 0.5) * 0.5;
-              const oz = (Math.floor(i / 2) - 0.5) * 0.5;
-              blade.scale.set(0.34, 0.46 + (i % 2) * 0.12, 0.34);
-              blade.position.set(cx + ox, 0.22, cz + oz);
-              blade.castShadow = true;
-              g.add(blade);
-            }
-            break;
-          }
-          case 'F': {
-            const stem = box(0.06, 0.28, 0.06, 0x2f8f4e, cx, 0.14, cz);
-            g.add(stem);
-            g.add(box(0.2, 0.12, 0.2, alt ? COLORS.flower : COLORS.flowerB, cx, 0.32, cz));
-            break;
-          }
-          case 'T': {
-            g.add(box(0.26, 0.9, 0.26, COLORS.trunk, cx, 0.45, cz));
-            g.add(box(0.86, 0.8, 0.86, alt ? COLORS.leafA : COLORS.leafB, cx, 1.28, cz));
-            g.add(box(0.56, 0.5, 0.56, alt ? COLORS.leafB : COLORS.leafA, cx, 1.85, cz));
-            break;
-          }
-          case '#': {
-            const r = box(0.92, 0.82, 0.92, COLORS.rock, cx, 0.41, cz);
-            r.rotation.y = ((x * 7 + z * 13) % 5) * 0.08;
-            g.add(r);
-            g.add(box(0.5, 0.3, 0.5, 0xa3a8b0, cx, 0.92, cz));
-            break;
-          }
-          case 'H':
-          case 'o': {
-            const isCenter = ch === 'o';
-            const wallCol = isCenter ? COLORS.centerWall : alt ? COLORS.wall : COLORS.wallB;
-            g.add(box(0.98, 2.0, 0.98, wallCol, cx, 1.0, cz));
-            g.add(box(1.02, 0.42, 1.02, isCenter ? COLORS.centerRoof : alt ? COLORS.roof : COLORS.roofB, cx, 2.21, cz));
-            if (!isCenter && (x + z) % 3 === 0 && !'Ho'.includes(map.rows[z + 1]?.[x] ?? 'T')) {
-              g.add(box(0.36, 0.36, 0.04, 0x8fd3ff, cx, 1.35, cz + 0.5, { emissive: 0x3f8fd6 }));
-            }
-            break;
-          }
-          case 'D': {
-            addPlane(g, 0x7a5230, cx, 0.02, cz);
-            g.add(box(0.14, 1.7, 0.2, COLORS.door, cx - 0.42, 0.85, cz));
-            g.add(box(0.14, 1.7, 0.2, COLORS.door, cx + 0.42, 0.85, cz));
-            g.add(box(0.98, 0.18, 0.24, COLORS.door, cx, 1.72, cz));
-            break;
-          }
-          case 'S': {
-            g.add(box(0.12, 0.7, 0.12, COLORS.trunk, cx, 0.35, cz));
-            g.add(box(0.72, 0.46, 0.1, COLORS.sign, cx, 0.82, cz));
-            g.add(box(0.56, 0.08, 0.04, 0x6b4a2f, cx, 0.86, cz + 0.06));
-            break;
-          }
-          case 'f': {
-            g.add(box(0.9, 0.16, 0.14, COLORS.fence, cx, 0.55, cz));
-            g.add(box(0.14, 0.62, 0.14, COLORS.fence, cx - 0.36, 0.31, cz));
-            g.add(box(0.14, 0.62, 0.14, COLORS.fence, cx + 0.36, 0.31, cz));
-            break;
-          }
-          case '~': {
-            const m = box(1.0, 0.1, 1.0, COLORS.water, cx, 0.04, cz, { transparent: true, opacity: 0.82, rough: 0.2 });
-            m.castShadow = false;
-            m.receiveShadow = true;
-            g.add(m);
-            this.water.push({ mesh: m, phase: (x + z) * 0.7 });
-            break;
-          }
+        break;
+      }
+      case 'H':
+      case 'o': {
+        const isCenter = ch === 'o';
+        const wallCol = isCenter ? 0xf7efe0 : alt ? 0xf2e6c9 : 0xe7d8b6;
+        this.addBox(wallCol, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
+        this.addBox(isCenter ? 0xe0566f : alt ? 0xc8553d : 0xb3452f, undefined, true, cx, 2.21, cz, 1.02, 0.42, 1.02);
+        if (!isCenter && (x + z) % 3 === 0 && !'Ho'.includes(this.map.rows[z + 1]?.[x] ?? 'T')) {
+          this.addBox(0x8fd3ff, { emissive: 0x3f8fd6 }, false, cx, 1.35, cz + 0.5, 0.36, 0.36, 0.04);
         }
+        break;
+      }
+      case 'D': {
+        this.addPlane(0x7a5230, cx, 0.02, cz);
+        this.addBox(0x5b3a21, undefined, true, cx - 0.42, 0.85, cz, 0.14, 1.7, 0.2);
+        this.addBox(0x5b3a21, undefined, true, cx + 0.42, 0.85, cz, 0.14, 1.7, 0.2);
+        this.addBox(0x5b3a21, undefined, true, cx, 1.72, cz, 0.98, 0.18, 0.24);
+        break;
+      }
+      case 'S': {
+        this.addBox(p.trunk, undefined, true, cx, 0.35, cz, 0.12, 0.7, 0.12);
+        this.addBox(0xb07d48, undefined, true, cx, 0.82, cz, 0.72, 0.46, 0.1);
+        this.addBox(0x6b4a2f, undefined, true, cx, 0.86, cz + 0.06, 0.56, 0.08, 0.04);
+        break;
+      }
+      case 'f': {
+        this.addBox(0xa9793f, undefined, true, cx, 0.55, cz, 0.9, 0.16, 0.14);
+        this.addBox(0xa9793f, undefined, true, cx - 0.36, 0.31, cz, 0.14, 0.62, 0.14);
+        this.addBox(0xa9793f, undefined, true, cx + 0.36, 0.31, cz, 0.14, 0.62, 0.14);
+        break;
+      }
+      case '~': {
+        this.add('box', BOX, p.water, { transparent: true, opacity: 0.82, rough: 0.2 }, false, true, cx, 0.04, cz, 1, 0.1, 1);
+        break;
+      }
+      case 'L': {
+        this.add('box', BOX, p.lava, { emissive: 0xff3a00, rough: 0.4 }, false, false, cx, 0.03, cz, 1, 0.08, 1);
+        break;
       }
     }
+  }
+
+  private finalize(): void {
+    for (const [key, b] of this.buckets) {
+      const mesh = new THREE.InstancedMesh(b.geo, b.material, b.matrices.length);
+      for (let i = 0; i < b.matrices.length; i++) mesh.setMatrixAt(i, b.matrices[i]);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = b.cast;
+      mesh.receiveShadow = b.receive;
+      mesh.frustumCulled = true;
+      this.group.add(mesh);
+      if (key.includes('|box:') && b.material === mat(this.palette.water, { transparent: true, opacity: 0.82, rough: 0.2 })) {
+        this.water.push({ mesh, phase: this.water.length * 1.3 });
+      }
+    }
+    this.buckets.clear();
+  }
+
+  private buildNpcs(): void {
+    for (const npc of this.map.npcs) {
+      const g = buildTrainer(npc.color);
+      g.position.set(npc.x + 0.5, 0, npc.z + 0.5);
+      g.rotation.y = npc.facing ?? Math.PI;
+      this.group.add(g);
+      this.npcGroups.push({ group: g, phase: (npc.x * 0.7 + npc.z * 1.3) % 6 });
+    }
+  }
+
+  buildSync(): void {
+    const rows = this.map.rows;
+    for (let z = 0; z < rows.length; z++) {
+      for (let x = 0; x < rows[z].length; x++) this.addTile(x, z, rows[z][x]);
+    }
+    this.finalize();
+    this.buildNpcs();
+  }
+
+  async buildAsync(onProgress: (progress: number) => void): Promise<void> {
+    const rows = this.map.rows;
+    const step = 4;
+    for (let z0 = 0; z0 < rows.length; z0 += step) {
+      const z1 = Math.min(rows.length, z0 + step);
+      for (let z = z0; z < z1; z++) {
+        for (let x = 0; x < rows[z].length; x++) this.addTile(x, z, rows[z][x]);
+      }
+      onProgress((z1 / rows.length) * 0.85);
+      await nextFrame();
+    }
+    this.finalize();
+    onProgress(0.95);
+    await nextFrame();
+    this.buildNpcs();
+    onProgress(1);
   }
 
   update(dt: number): void {
     this.elapsed += dt;
     for (const w of this.water) {
-      w.mesh.position.y = 0.04 + Math.sin(this.elapsed * 2 + w.phase) * 0.02;
+      w.mesh.position.y = Math.sin(this.elapsed * 1.8 + w.phase) * 0.015;
     }
+    for (const n of this.npcGroups) {
+      n.group.position.y = Math.sin(this.elapsed * 1.8 + n.phase) * 0.025;
+    }
+  }
+
+  dispose(): void {
+    this.group.traverse((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    });
+    this.group.clear();
   }
 }
 

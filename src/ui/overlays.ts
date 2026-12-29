@@ -10,6 +10,8 @@ export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
   onSave: () => void;
   onClose: () => void;
+  onJournal: () => void;
+  onBox: () => void;
 }
 
 export class Overlays {
@@ -91,7 +93,7 @@ export class Overlays {
         <button class="icon-btn" data-menu>Menu (M)</button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
-      <div class="hint-bar">WASD / Arrows move · Shift run · Drag orbit · Scroll zoom · E interact · M menu</div>
+      <div class="hint-bar">WASD / Arrows move · Shift run · Drag orbit · Scroll zoom · E interact · J journal · M menu</div>
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
     this.root.append(hud);
@@ -201,9 +203,11 @@ export class Overlays {
       const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
       const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
       panel.innerHTML = `
-        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Puki Orbs: <b>${state.bag.orb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
+        <div class="menu-head"><h2>Pause Menu</h2><span class="sub" style="color:#9fb2c8">Dex: <b>${seenCount}/${totalSpecies}</b> seen · <b>${caughtCount}</b> caught<br>Coins: <b>${state.coins}</b> · Orbs: <b>${state.bag.orb}</b> · Great Orbs: <b>${state.bag.greatorb}</b> · Potions: <b>${state.bag.potion}</b></span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-actions">
+          <button class="btn alt" data-journal>Journal</button>
+          <button class="btn alt" data-box>Box (${state.box.length})</button>
           <button class="btn alt" data-save>Save Game</button>
           <button class="btn" data-close>Resume</button>
         </div>`;
@@ -213,6 +217,8 @@ export class Overlays {
           render();
         };
       });
+      panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
+      panel.querySelector<HTMLButtonElement>('[data-box]')!.onclick = () => cb.onBox();
       panel.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => cb.onSave();
       panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => cb.onClose();
     };
@@ -224,5 +230,125 @@ export class Overlays {
   closeMenu(): void {
     this.modal?.remove();
     this.modal = null;
+  }
+
+  private openModalPanel(html: string): HTMLElement {
+    this.closeMenu();
+    const el = document.createElement('div');
+    el.className = 'overlay';
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    panel.innerHTML = html;
+    el.append(panel);
+    this.modal = el;
+    this.root.append(el);
+    return panel;
+  }
+
+  showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb') => void, onClose: () => void): void {
+    const items: { id: 'orb' | 'potion' | 'greatorb'; name: string; price: number; desc: string }[] = [
+      { id: 'orb', name: 'Puki Orb', price: 100, desc: 'Standard catch orb.' },
+      { id: 'greatorb', name: 'Great Orb', price: 300, desc: 'Higher catch chance.' },
+      { id: 'potion', name: 'Potion', price: 150, desc: 'Restores 30 HP.' },
+    ];
+    const render = () => {
+      const rows = items.map((it) => {
+        const owned = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : state.bag.potion;
+        const disabled = state.coins < it.price;
+        return `<div class="menu-row">
+          <div class="info"><b>${it.name}</b> <span class="sub">×${owned} · ${it.desc}</span></div>
+          <button class="btn alt" data-buy="${it.id}" ${disabled ? 'disabled' : ''}>${it.price} coins</button>
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>Palmwind Supplies</h2><span class="sub" style="color:#9fb2c8">Coins: <b>${state.coins}</b></span></div>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-actions"><button class="btn" data-close>Leave</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
+        b.onclick = () => {
+          onBuy(b.dataset.buy as 'orb' | 'potion' | 'greatorb');
+          render();
+        };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
+  }
+
+  showJournal(state: GameState, onClose: () => void): void {
+    const caught = Object.values(state.dex ?? {}).filter((v) => v === 'caught').length;
+    const quests: { title: string; done: boolean; hint: string }[] = [
+      { title: 'Pick a starter Pukimon', done: state.party.length + state.box.length > 0, hint: 'Choose Emberkit, Tidepup or Leafling.' },
+      { title: 'Visit Mosswood', done: !!state.flags['visited_mosswood'], hint: 'Head north from Palmwind Town.' },
+      { title: 'Defeat Warden Fern of Mosswood', done: !!state.flags['defeated_warden_mosswood'], hint: 'Find her clearing east of the forest path.' },
+      { title: 'Visit Ember Ridge', done: !!state.flags['visited_ember'], hint: 'Follow the east gate from Mosswood.' },
+      { title: 'Defeat Warden Ignis of Ember Ridge', done: !!state.flags['defeated_warden_ember'], hint: 'North branch of the ridge path.' },
+      { title: 'Visit Tidal Shore', done: !!state.flags['visited_tidal'], hint: 'South from Ember Ridge, or south from Stillwater Pond.' },
+      { title: 'Defeat Warden Coral of Tidal Shore', done: !!state.flags['defeated_warden_tidal'], hint: 'Near the pier on the beach.' },
+      { title: 'Catch 3 Pukimon', done: caught >= 3, hint: `Caught so far: ${caught}` },
+    ];
+    const rows = quests.map((q) => `<div class="menu-row">
+      <div class="info"><b>${q.done ? '✓' : '○'} ${q.title}</b><div class="sub">${q.hint}</div></div>
+    </div>`).join('');
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>Journal</h2><span class="sub" style="color:#9fb2c8">${quests.filter((q) => q.done).length}/${quests.length} complete</span></div>
+      <div class="menu-list">${rows}</div>
+      <div class="menu-actions"><button class="btn" data-close>Close</button></div>
+    `);
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showBox(state: GameState, onChange: () => void, onClose: () => void): void {
+    const render = () => {
+      const boxRows = state.box.length
+        ? state.box.map((p, i) => {
+            const sp = SPECIES[p.species];
+            const full = state.party.length >= 6;
+            return `<div class="menu-row">
+              <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
+              <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
+            </div>`;
+          }).join('')
+        : '<div class="menu-row"><div class="info"><span class="sub">Box is empty. Caught Pukimon go here when your party is full.</span></div></div>';
+      const partyRows = state.party.map((p, i) => {
+        const sp = SPECIES[p.species];
+        const last = state.party.length <= 1;
+        return `<div class="menu-row">
+          <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
+          <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>Puki Box</h2><span class="sub" style="color:#9fb2c8">Party ${state.party.length}/6 · Box ${state.box.length}</span></div>
+        <h3 style="margin:12px 0 6px;font-size:15px;color:#ffcf4a">Box</h3>
+        <div class="menu-list" style="max-height:24vh">${boxRows}</div>
+        <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">Party</h3>
+        <div class="menu-list" style="max-height:24vh">${partyRows}</div>
+        <div class="menu-actions"><button class="btn" data-close>Close</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-toparty]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.toparty);
+          if (state.party.length >= 6) return;
+          const p = state.box.splice(i, 1)[0];
+          if (p) state.party.push(p);
+          onChange();
+          render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-tobox]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.tobox);
+          if (state.party.length <= 1) return;
+          const p = state.party.splice(i, 1)[0];
+          if (p) state.box.push(p);
+          onChange();
+          render();
+        };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
 }

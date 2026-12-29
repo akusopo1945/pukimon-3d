@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.2.0 · Status: active prototype
+Version 0.3.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -85,6 +85,17 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 | Camper Bima | route | Wispurr Lv.4, Sparkit Lv.5 | 2 Orbs, 1 Potion |
 | Angler Sari | pond | Dewfin Lv.6, Tidepup Lv.6 | 3 Orbs, 2 Potions |
 
+## 5.10 World expansion (v0.3.0)
+
+- **Regions:** 4 regions (`palmwind`, `mosswood`, `ember`, `tidal`) with palettes, sky/fog, taglines. Region loop: town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ pond ↔ route ↔ town.
+- **Big maps:** generated 64×64 tile maps with carved paths, ponds/lava/ocean, tree/rock/grass scatter, reserved NPC/sign clearings, and seeded deterministic layout. Validated with BFS reachability.
+- **Chunked renderer:** 32×32 chunks, one `InstancedMesh` per tile-type bucket, frustum culling per chunk, shared materials/geometries, `dispose()` on map unload.
+- **Cinematics:** `Cinematics` overlay with fade-to-black, loading screen showing real progress from `World.buildAsync` (4 rows per frame → finalize → warm-up, minimum 1.2s), skippable region title card, fade-in. Same-region warps stay instant.
+- **Day/night:** 4-minute cycle blending region sky/fog/sun/hemisphere lights; persisted in save; interiors stay fixed.
+- **Economy & items:** coins from battles/trainers; shop (Orb 100, Great Orb 300, Potion 150); Great Orb ×1.6 catch multiplier.
+- **Box & journal:** overflow catches go to Box; pause menu swaps party↔box; journal tracks starter, region visits, 3 wardens, 3 catches.
+- **Wardens:** 3-Pukimon boss teams in Mosswood (Fern), Ember Ridge (Ignis), Tidal Shore (Coral) with coin/orb/potion rewards.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -103,6 +114,6 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **v0.3.0:** touch controls, audio (procedural SFX/music toggle), more trainers + rematch scaling, item shop, PC box for >6 caught Pukimon.
-- **v0.4.0:** more maps + dungeon/cave, quest flags, NPC followers, day/night palette.
-- **Later:** trading/battle link, leaderboards, PWA offline install, accessibility options (remappable keys, reduced motion).
+- **v0.4.0:** touch controls, audio (procedural SFX/music toggle), trainer sightline auto-challenges, more quests/NPCs, weather effects, save slots.
+- **v0.5.0:** dungeon/cave sub-maps, fishing minigame, rematch scaling, PWA offline install.
+- **Later:** trading/battle link, leaderboards, accessibility options (remappable keys, reduced motion).

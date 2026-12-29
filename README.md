@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.2.0
+- **Version:** 0.3.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -24,25 +24,29 @@ npm run preview  # serve dist/
 | Mouse drag | Orbit camera |
 | Mouse wheel | Zoom |
 | `E` | Talk / read sign / advance dialog |
-| `M` or `Esc` | Pause menu (party, bag, save) |
+| `J` | Quest journal |
+| `M` or `Esc` | Pause menu (party, bag, box, journal, save) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
 ## Gameplay loop
 
 1. Pick a starter: **Emberkit** (Fire), **Tidepup** (Water), or **Leafling** (Grass).
-2. Explore **Palmwind Town**, **Route 29**, **Stillwater Pond**, the **Puki Center**, and your **Home**.
-3. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** to catch it (party limit 6).
-4. Battle wild Pukimon and two trainers (Camper Bima, Angler Sari) in turn-based combat with type effectiveness, potions, switching, XP, level-ups, and evolution at Lv.7.
-5. Heal at the Puki Center (Nurse Lila) or Home (Mom); collect rewards from Aide Jono and defeated trainers.
-6. Progress saves automatically after battles/heals, and manually from the pause menu (`localStorage` key `pukimon3d_save_v1`).
+2. Explore **4 regions** connected in a loop: Palmwind Town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ Stillwater Pond ↔ Route 29. Cross-region gates play a fade-to-black cutscene, a real render-progress loading screen, and a region title card.
+3. Big regions are 64×64 tiles, rendered in 32×32 chunks with `InstancedMesh` for low draw calls. The world runs a 4-minute day/night cycle.
+4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; overflow caught Pukimon go to the **Puki Box** (party limit 6).
+5. Battle wild Pukimon, two route trainers, and three region Wardens (Fern, Ignis, Coral) in turn-based combat with type effectiveness, potions, switching, XP, level-ups, evolution at Lv.7, and coin drops.
+6. Heal at the Puki Center (Nurse Lila) or Home (Mom); buy items from Shopkeeper Mira in town; track goals in the Journal (`J`).
+7. Progress saves automatically after battles, heals, and region transitions; manual save from the pause menu (`localStorage` key `pukimon3d_save_v1`).
 
 ## Content
 
-- **Species (10):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, plus Sparkit, Pebblo, Wispurr, Dewfin.
+- **Species (13):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk.
 - **Types:** Normal, Fire, Water, Grass, Spark, Rock with a simple effectiveness chart.
-- **Moves (12):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`.
-- **Maps (5):** `town`, `route`, `pond`, `center`, `home`.
-- **Dex tracking:** seen/caught counts shown in the pause menu.
+- **Moves (15):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`.
+- **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
+- **Maps (8):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables.
+- **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP).
+- **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests and warden progress.
 
 ## Project structure
 
@@ -54,16 +58,19 @@ src/
   data/
     species.ts            species, moves, type chart
     maps.ts               tile maps, warps, NPCs, trainers, signs, encounters
+    regions.ts            region metadata + palettes
+    worldgen.ts           seeded 64x64 region generators (Mosswood, Ember, Tidal)
   game/
-    state.ts              Puki instances, XP/evolution, save/load, dex
+    state.ts              Puki instances, XP/evolution, save/load, dex, box, coins
     battle.ts             damage, capture, wild generation, XP rewards
   engine/
     models.ts             procedural low-poly Pukimon + trainer meshes
-    world.ts              tile map -> Three.js scene, collision
+    world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
     battle-scene.ts       battle arena scene + animations
   ui/
-    overlays.ts           title, starter picker, HUD, dialog, pause menu
+    overlays.ts           title, starter picker, HUD, dialog, menu, shop, journal, box
     battle-ui.ts          battle HUD and menus
+    cinematics.ts         fade-to-black transitions, loading bar, region title cards
 docs/                     PRD, changelog, workflow, reverse-engineering notes
 ```
 

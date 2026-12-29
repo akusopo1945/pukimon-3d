@@ -68,5 +68,12 @@ tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
 ## 6. Save data
 
 - Key: `localStorage["pukimon3d_save_v1"]`.
-- Shape: `{ party, bag, map, px, pz, camYaw, flags, dex }`; optional fields defaulted on load.
+- Shape: `{ party, bag, box, coins, map, px, pz, camYaw, timeOfDay, flags, dex }`; optional fields defaulted on load.
 - Broken/blocked positions are reset to `town (13.5, 16.5)`; unknown maps reject the save.
+- Big maps are generated deterministically in `src/data/worldgen.ts`; after editing generators re-run map validation (row widths, warps/arrivals, NPC/sign reachability) before committing.
+
+## 7. Transition & rendering notes
+
+- Cross-region warps call `Game.transitionToRegion`: fade → `World.buildAsync` with progress callback → title card → fade in. Same-region warps call `enterWorld` synchronously.
+- `World` stores instances in chunked buckets (`32×32`) keyed by geometry/color/material; `dispose()` releases instanced buffers when switching maps.
+- Day/night is computed in `Game.applyEnvironment()` from `dayTime` (0..1, 4-minute cycle) and the map's region palette.

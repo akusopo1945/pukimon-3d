@@ -16,15 +16,19 @@ export interface PukiInst {
 export interface Bag {
   orb: number;
   potion: number;
+  greatorb: number;
 }
 
 export interface GameState {
   party: PukiInst[];
   bag: Bag;
+  box: PukiInst[];
+  coins: number;
   map: string;
   px: number;
   pz: number;
   camYaw: number;
+  timeOfDay: number;
   flags: Record<string, boolean>;
   dex?: Record<string, 'seen' | 'caught'>;
 }
@@ -115,12 +119,15 @@ export function firstAliveIndex(party: PukiInst[]): number {
 export function newGame(starterId: string): GameState {
   return {
     party: [createPuki(starterId, 5)],
-    bag: { orb: 5, potion: 3 },
+    bag: { orb: 5, potion: 3, greatorb: 0 },
+    box: [],
+    coins: 200,
     map: 'town',
     px: 13.5,
     pz: 16.5,
     camYaw: 0,
-    flags: {},
+    timeOfDay: 0.3,
+    flags: { visited_palmwind: true },
     dex: { [starterId]: 'caught' },
   };
 }
@@ -155,8 +162,12 @@ export function loadGame(): GameState | null {
     if (!data.flags || typeof data.flags !== 'object') data.flags = {};
     if (!data.dex || typeof data.dex !== 'object') data.dex = {};
     if (typeof data.camYaw !== 'number') data.camYaw = 0;
+    if (!Array.isArray(data.box)) data.box = [];
+    if (typeof data.coins !== 'number') data.coins = 200;
+    if (typeof data.timeOfDay !== 'number') data.timeOfDay = 0.3;
     if (typeof data.bag.orb !== 'number') data.bag.orb = 5;
     if (typeof data.bag.potion !== 'number') data.bag.potion = 3;
+    if (typeof data.bag.greatorb !== 'number') data.bag.greatorb = 0;
     return data;
   } catch {
     return null;

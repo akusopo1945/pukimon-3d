@@ -54,6 +54,9 @@ export const MOVES: Record<string, MoveDef> = {
   thunderroll: { id: 'thunderroll', name: 'Thunder Roll', type: 'electric', power: 66, accuracy: 95, desc: 'Rolls in a crackling ball.' },
   pebble: { id: 'pebble', name: 'Pebble Toss', type: 'rock', power: 46, accuracy: 100, desc: 'Hurls a small stone.' },
   boulder: { id: 'boulder', name: 'Boulder Drop', type: 'rock', power: 70, accuracy: 90, desc: 'Drops a heavy boulder.' },
+  mosspulse: { id: 'mosspulse', name: 'Moss Pulse', type: 'grass', power: 68, accuracy: 95, desc: 'A wave of clinging spores.' },
+  flamehorn: { id: 'flamehorn', name: 'Flame Horn', type: 'fire', power: 74, accuracy: 92, desc: 'A blazing horn charge.' },
+  coralcannon: { id: 'coralcannon', name: 'Coral Cannon', type: 'water', power: 74, accuracy: 92, desc: 'Fires a pressurized jet of seawater.' },
 };
 
 export const SPECIES: Record<string, SpeciesDef> = {
@@ -172,6 +175,39 @@ export const SPECIES: Record<string, SpeciesDef> = {
     shape: 'biped',
     moves: ['swipe', 'vinelash', 'bloom', 'bump'],
     dex: "Leafling's evolved form. Vines trail behind it like a living cloak.",
+  },
+  mossling: {
+    id: 'mossling',
+    name: 'Mossling',
+    type: 'grass',
+    base: { hp: 56, atk: 56, def: 60, spd: 40 },
+    catchRate: 90,
+    colors: { body: 0x6fae4f, accent: 0x3f7a3a, belly: 0xd7e8b0 },
+    shape: 'blob',
+    moves: ['bump', 'vinelash', 'mosspulse'],
+    dex: 'A round moss creature that naps in damp hollows. Its back sprouts tiny ferns.',
+  },
+  emberhorn: {
+    id: 'emberhorn',
+    name: 'Emberhorn',
+    type: 'fire',
+    base: { hp: 60, atk: 66, def: 52, spd: 58 },
+    catchRate: 80,
+    colors: { body: 0xc75a2a, accent: 0xffb347, belly: 0xffd9a0 },
+    shape: 'quad',
+    moves: ['swipe', 'cinder', 'flamehorn', 'bump'],
+    dex: 'It headbutts warm boulders to sharpen its glowing horn. Sparks trail its hooves.',
+  },
+  coralisk: {
+    id: 'coralisk',
+    name: 'Coralisk',
+    type: 'water',
+    base: { hp: 58, atk: 62, def: 56, spd: 62 },
+    catchRate: 80,
+    colors: { body: 0x3fa8c8, accent: 0xff8fa8, belly: 0xd9f6ff },
+    shape: 'quad',
+    moves: ['swipe', 'splashdash', 'coralcannon', 'bump'],
+    dex: 'Coral growths crown its head. It skims tide pools searching for bright shells.',
   },
 };
 

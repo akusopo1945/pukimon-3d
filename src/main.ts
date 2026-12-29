@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import './style.css';
 import { MAPS, getMap, type NpcDef, type SignDef, type WarpDef } from './data/maps';
+import { REGIONS } from './data/regions';
 import { MOVES, SPECIES } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildTrainer } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
+import { Cinematics } from './ui/cinematics';
 import { calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward } from './game/battle';
 import {
   createPuki,
@@ -22,7 +24,7 @@ import {
   type PukiInst,
 } from './game/state';
 
-type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle';
+type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle' | 'transition';
 type Target = { type: 'npc'; npc: NpcDef } | { type: 'sign'; sign: SignDef };
 
 class Game {
@@ -36,6 +38,10 @@ class Game {
   private arms: THREE.Group[];
   private overlays: Overlays;
   private battleUI: BattleUI;
+  private cinematics: Cinematics;
+  private sun: THREE.DirectionalLight;
+  private hemi: THREE.HemisphereLight;
+  private dayTime = 0.3;
   private clock = new THREE.Clock();
   private state: GameState | null = null;
   private mode: Mode = 'title';
@@ -66,7 +72,9 @@ class Game {
 
     const hemi = new THREE.HemisphereLight(0xdff1ff, 0x4a6b3f, 1.35);
     this.worldScene.add(hemi);
+    this.hemi = hemi;
     const sun = new THREE.DirectionalLight(0xfff0cf, 2.1);
+    this.sun = sun;
     sun.position.set(10, 18, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -86,6 +94,7 @@ class Game {
 
     this.overlays = new Overlays(uiRoot);
     this.battleUI = new BattleUI(uiRoot);
+    this.cinematics = new Cinematics(uiRoot);
 
     this.bindEvents();
     this.loadWorld('town');
@@ -102,6 +111,7 @@ class Game {
       if (e.repeat) return;
       if (this.mode === 'world') {
         if (e.code === 'KeyE') this.tryInteract();
+        else if (e.code === 'KeyJ') this.openJournal();
         else if (e.code === 'KeyM' || e.code === 'Escape') this.openMenu();
       } else if (this.mode === 'menu' && (e.code === 'KeyM' || e.code === 'Escape')) {
         this.closeMenu();
@@ -144,16 +154,41 @@ class Game {
   }
 
   private loadWorld(mapId: string): void {
-    if (this.world) this.worldScene.remove(this.world.group);
-    this.world = new World(mapId);
-    this.worldScene.add(this.world.group);
-    if (mapId === 'center') {
+    if (this.world) {
+      this.worldScene.remove(this.world.group);
+      this.world.dispose();
+    }
+    const w = new World(mapId);
+    w.buildSync();
+    this.world = w;
+    this.worldScene.add(w.group);
+    this.applyEnvironment();
+  }
+
+  private applyEnvironment(): void {
+    const w = this.world;
+    if (!w) return;
+    const indoor = w.map.id === 'center' || w.map.id === 'home';
+    if (indoor) {
       this.worldScene.background = new THREE.Color(0x1b2430);
       this.worldScene.fog = new THREE.Fog(0x1b2430, 14, 34);
-    } else {
-      this.worldScene.background = new THREE.Color(0x8ec9e8);
-      this.worldScene.fog = new THREE.Fog(0x8ec9e8, 22, 60);
+      this.sun.intensity = 1.5;
+      this.sun.color.setHex(0xfff0cf);
+      this.hemi.intensity = 1.0;
+      this.hemi.color.setHex(0xdff1ff);
+      this.hemi.groundColor.setHex(0x4a6b3f);
+      return;
     }
+    const p = w.palette;
+    const b = 0.5 + 0.5 * Math.cos((this.dayTime - 0.25) * Math.PI * 2);
+    const sky = new THREE.Color(0x121a2b).lerp(new THREE.Color(p.sky), b);
+    this.worldScene.background = sky;
+    this.worldScene.fog = new THREE.Fog(sky.getHex(), p.fogNear * (0.75 + 0.25 * b), p.fogFar * (0.65 + 0.35 * b));
+    this.sun.intensity = 0.25 + 2.0 * b;
+    this.sun.color.setHex(0x8fa6d8).lerp(new THREE.Color(0xfff0cf), b);
+    this.hemi.intensity = 0.5 + 0.95 * b;
+    this.hemi.color.setHex(p.hemiSky);
+    this.hemi.groundColor.setHex(p.hemiGround);
   }
 
   private showTitle(): void {
@@ -171,6 +206,7 @@ class Game {
     this.mode = 'starter';
     this.overlays.showStarter((id) => {
       this.state = newGame(id);
+      this.dayTime = this.state.timeOfDay;
       this.camYaw = 0;
       this.camPitch = 0.58;
       this.camDist = 9;
@@ -192,6 +228,7 @@ class Game {
       s.pz = 16.5;
     }
     this.state = s;
+    this.dayTime = s.timeOfDay ?? 0.3;
     this.camYaw = s.camYaw ?? 0;
     this.enterWorld(s.map, s.px, s.pz);
   }
@@ -201,6 +238,7 @@ class Game {
     this.state.map = mapId;
     this.state.px = px;
     this.state.pz = pz;
+    this.state.flags['visited_' + getMap(mapId).region] = true;
     this.loadWorld(mapId);
     this.player.visible = true;
     this.player.position.set(px, 0, pz);
@@ -253,7 +291,29 @@ class Game {
         if (this.state && saveGame(this.state)) this.overlays.showToast('Game saved.');
       },
       onClose: () => this.closeMenu(),
+      onJournal: () => {
+        if (this.state) this.overlays.showJournal(this.state, () => this.closeMenu());
+      },
+      onBox: () => {
+        if (this.state) {
+          this.overlays.showBox(
+            this.state,
+            () => {
+              if (this.state) this.overlays.updateHud(this.state);
+            },
+            () => this.closeMenu(),
+          );
+        }
+      },
     });
+  }
+
+  private openJournal(): void {
+    if (this.mode !== 'world' || !this.state) return;
+    this.mode = 'menu';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    this.overlays.showJournal(this.state, () => this.closeMenu());
   }
 
   private closeMenu(): void {
@@ -307,6 +367,26 @@ class Game {
     if (npc.team && !s.flags[defeatedFlag]) {
       this.mode = 'world';
       await this.startBattle(npc);
+      return;
+    }
+    if (npc.kind === 'shop') {
+      this.mode = 'menu';
+      this.overlays.showShop(
+        s,
+        (item) => {
+          const prices = { orb: 100, greatorb: 300, potion: 150 } as const;
+          const price = prices[item];
+          if (s.coins < price) return;
+          s.coins -= price;
+          if (item === 'orb') s.bag.orb += 1;
+          else if (item === 'greatorb') s.bag.greatorb += 1;
+          else s.bag.potion += 1;
+          const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : 'Potion';
+          this.overlays.showToast(`Bought 1 ${label}!`);
+          this.overlays.updateHud(s);
+        },
+        () => this.closeMenu(),
+      );
       return;
     }
     if (npc.kind === 'heal') {
@@ -372,6 +452,10 @@ class Game {
 
     this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * 0.04 : 0, s.pz);
 
+    this.dayTime = (this.dayTime + dt / 240) % 1;
+    s.timeOfDay = this.dayTime;
+    this.applyEnvironment();
+
     const tx = Math.floor(s.px);
     const tz = Math.floor(s.pz);
     s.camYaw = this.camYaw;
@@ -411,11 +495,69 @@ class Game {
   }
 
   private doWarp(warp: WarpDef): void {
-    if (!this.state) return;
+    const s = this.state;
+    if (!s) return;
     this.keys.clear();
     this.overlays.setPrompt(null);
+    const fromRegion = getMap(s.map).region;
+    const dest = getMap(warp.to);
+    if (dest.region !== fromRegion) {
+      void this.transitionToRegion(warp);
+      return;
+    }
     this.enterWorld(warp.to, warp.toX + 0.5, warp.toZ + 0.5);
     if (warp.label) this.overlays.showToast(warp.label);
+  }
+
+  private async transitionToRegion(warp: WarpDef): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    this.mode = 'transition';
+    this.keys.clear();
+    this.dragging = false;
+    this.overlays.setPrompt(null);
+    this.overlays.hideHud();
+
+    const dest = getMap(warp.to);
+    const region = REGIONS[dest.region] ?? REGIONS.palmwind;
+    await this.cinematics.fadeToBlack();
+    this.cinematics.showLoading(region.name, dest.name);
+
+    if (this.world) {
+      this.worldScene.remove(this.world.group);
+      this.world.dispose();
+      this.world = null;
+    }
+    const start = performance.now();
+    const w = new World(warp.to);
+    await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
+    const elapsed = performance.now() - start;
+    if (elapsed < 1200) await new Promise<void>((r) => window.setTimeout(r, 1200 - elapsed));
+    this.cinematics.setProgress(1);
+    await new Promise<void>((r) => window.setTimeout(r, 140));
+
+    this.world = w;
+    this.worldScene.add(w.group);
+    s.map = warp.to;
+    s.px = warp.toX + 0.5;
+    s.pz = warp.toZ + 0.5;
+    s.flags['visited_' + dest.region] = true;
+    this.player.position.set(s.px, 0, s.pz);
+    this.player.visible = true;
+    this.applyEnvironment();
+    this.snapCamera();
+    this.cinematics.hideLoading();
+    await this.cinematics.titleCard(region.name, region.tagline, 1500);
+    await this.cinematics.fadeFromBlack();
+
+    this.mode = 'world';
+    this.walkT = 0;
+    this.stepAccum = 0;
+    this.encounterCooldown = 1.5;
+    this.overlays.createHud(() => this.openMenu());
+    this.overlays.updateHud(s);
+    this.overlays.showToast(dest.name);
+    saveGame(s);
   }
 
   private updateCamera(dt: number): void {
@@ -467,12 +609,15 @@ class Game {
         if (npc.reward) {
           const orbs = npc.reward.orb ?? 0;
           const potions = npc.reward.potion ?? 0;
+          const coins = npc.reward.coins ?? 0;
           s.bag.orb += orbs;
           s.bag.potion += potions;
+          s.coins += coins;
           const parts: string[] = [];
           if (orbs) parts.push(`${orbs} Puki Orb${orbs > 1 ? 's' : ''}`);
           if (potions) parts.push(`${potions} Potion${potions > 1 ? 's' : ''}`);
-          if (parts.length) this.overlays.showToast(`Received ${parts.join(' & ')}!`);
+          if (coins) parts.push(`${coins} coins`);
+          if (parts.length) this.overlays.showToast(`Received ${parts.join(', ')}!`);
         }
       }
       this.mode = 'world';
@@ -534,23 +679,32 @@ class Game {
       } else if (action === 'bag') {
         const choice = await bui.chooseBag(s.bag, !isTrainer);
         if (choice === null) continue;
-        if (choice === 'orb') {
-          if (isTrainer || s.bag.orb <= 0) continue;
-          s.bag.orb -= 1;
-          await bui.message(`You tossed a Puki Orb at ${enemyName()}...`);
-          if (tryCapture(enemy)) {
+        if (choice === 'orb' || choice === 'greatorb') {
+          if (isTrainer) continue;
+          if (choice === 'orb') {
+            if (s.bag.orb <= 0) continue;
+            s.bag.orb -= 1;
+          } else {
+            if (s.bag.greatorb <= 0) continue;
+            s.bag.greatorb -= 1;
+          }
+          const itemName = choice === 'orb' ? 'Puki Orb' : 'Great Orb';
+          await bui.message(`You tossed a ${itemName} at ${enemyName()}...`);
+          if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
+            markDex(enemy.species, 'caught');
             if (s.party.length < 6) {
               await bui.message(`Gotcha! ${enemyName()} was caught!`);
-              markDex(enemy.species, 'caught');
               s.party.push(enemy);
               this.overlays.showToast(`${enemyName()} joined your party!`);
-              done = true;
-              break;
+            } else {
+              await bui.message(`Gotcha! ${enemyName()} was sent to the Box!`);
+              s.box.push(enemy);
+              this.overlays.showToast(`${enemyName()} sent to Box!`);
             }
-            await bui.message('Your party is full! It broke free!');
-          } else {
-            await bui.message(`${enemyName()} broke free!`);
+            done = true;
+            break;
           }
+          await bui.message(`${enemyName()} broke free!`);
         } else if (choice === 'potion') {
           if (s.bag.potion <= 0) continue;
           if (p.hp >= p.maxHp) {
@@ -605,6 +759,9 @@ class Game {
         bui.setInfo('player', p);
         await bui.message(`${pName()} gained ${xp} XP!`);
         for (const lv of ups) await bui.message(`${pName()} grew to Lv.${lv}!`);
+        const coins = enemy.level * 10;
+        s.coins += coins;
+        await bui.message(`Picked up ${coins} coins!`);
         const evoFrom = evolveCheck(p);
         if (evoFrom) {
           const oldName = SPECIES[evoFrom].name;

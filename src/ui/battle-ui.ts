@@ -121,10 +121,11 @@ export class BattleUI {
     });
   }
 
-  chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'potion' | null> {
+  chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'greatorb' | 'potion' | null> {
     return new Promise((resolve) => {
       this.renderMenu(`
         <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
+        <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>Great Orb ×${bag.greatorb}<small>Stronger catch rate</small></button>
         <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>Potion ×${bag.potion}<small>Heal 30 HP</small></button>
         <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
       `);
@@ -132,7 +133,7 @@ export class BattleUI {
         b.onclick = () => {
           const c = b.dataset.c!;
           this.clearMenu();
-          resolve(c === 'back' ? null : (c as 'orb' | 'potion'));
+          resolve(c === 'back' ? null : (c as 'orb' | 'greatorb' | 'potion'));
         };
       });
     });

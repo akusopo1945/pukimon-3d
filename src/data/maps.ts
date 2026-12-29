@@ -1,3 +1,5 @@
+import { generateEmber, generateMosswood, generateTidal } from './worldgen';
+
 export interface NpcDef {
   id: string;
   name: string;
@@ -5,11 +7,11 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift';
+  kind?: 'heal' | 'gift' | 'shop';
   giftFlag?: string;
   facing?: number;
   team?: { species: string; level: number }[];
-  reward?: { orb?: number; potion?: number };
+  reward?: { orb?: number; potion?: number; coins?: number };
   dialogAfter?: string[];
 }
 
@@ -38,6 +40,7 @@ export interface EncounterEntry {
 export interface MapDef {
   id: string;
   name: string;
+  region: string;
   rows: string[];
   warps: WarpDef[];
   npcs: NpcDef[];
@@ -52,9 +55,10 @@ export const MAPS: Record<string, MapDef> = {
   town: {
     id: 'town',
     name: 'Palmwind Town',
+    region: 'palmwind',
     music: 'palmwind',
     rows: [
-      'TTTTTTTTTTTTTTTTTTTTTTTT',
+      'TTTTTTTTTTT.TTTTTTTTTTTT',
       'T......................T',
       'T..HHHHH.......HHHHH...T',
       'T..HHHHH.......HHHHH...T',
@@ -80,11 +84,13 @@ export const MAPS: Record<string, MapDef> = {
       { x: 17, z: 4, to: 'home', toX: 4, toZ: 5, label: 'Home' },
       { x: 12, z: 14, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
       { x: 13, z: 19, to: 'route', toX: 8, toZ: 1, label: 'Route 29' },
+      { x: 11, z: 0, to: 'mosswood', toX: 32, toZ: 62, label: 'Mosswood' },
     ],
     npcs: [
       { id: 'kid', name: 'Town Kid', x: 9, z: 10, color: 0x4a7bd1, dialog: ['Tall grass hides wild Pukimon!', 'Walk through it and one might jump out.'] },
       { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.'] },
       { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
+      { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
     ],
     signs: [
       { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },
@@ -98,6 +104,7 @@ export const MAPS: Record<string, MapDef> = {
   route: {
     id: 'route',
     name: 'Route 29',
+    region: 'palmwind',
     music: 'route29',
     rows: [
       'TTTTTTTT.TTTTTTTTT',
@@ -163,6 +170,7 @@ export const MAPS: Record<string, MapDef> = {
   pond: {
     id: 'pond',
     name: 'Stillwater Pond',
+    region: 'palmwind',
     music: 'pond',
     rows: [
       'TTTTTTTT.TTTTTTTTT',
@@ -185,10 +193,12 @@ export const MAPS: Record<string, MapDef> = {
       'T..###..=..,,,,,.T',
       'T.......=........T',
       'T.......=........T',
-      'T.......=........T',
-      'TTTTTTTTTTTTTTTTTT',
+      'TTTTTTTT.TTTTTTTTT',
     ],
-    warps: [{ x: 8, z: 0, to: 'route', toX: 10, toZ: 28, label: 'Route 29' }],
+    warps: [
+      { x: 8, z: 0, to: 'route', toX: 10, toZ: 28, label: 'Route 29' },
+      { x: 8, z: 20, to: 'tidal', toX: 32, toZ: 1, label: 'Tidal Shore' },
+    ],
     npcs: [
       {
         id: 'sari',
@@ -216,6 +226,7 @@ export const MAPS: Record<string, MapDef> = {
   home: {
     id: 'home',
     name: 'Your Home',
+    region: 'palmwind',
     music: 'home',
     rows: [
       '#########',
@@ -244,6 +255,7 @@ export const MAPS: Record<string, MapDef> = {
   center: {
     id: 'center',
     name: 'Puki Center',
+    region: 'palmwind',
     music: 'center',
     rows: [
       '###########',
@@ -283,6 +295,10 @@ export const MAPS: Record<string, MapDef> = {
   },
 };
 
+MAPS.mosswood = generateMosswood();
+MAPS.ember = generateEmber();
+MAPS.tidal = generateTidal();
+
 export function getMap(id: string): MapDef {
   const m = MAPS[id];
   if (!m) throw new Error('Unknown map: ' + id);
@@ -296,4 +312,4 @@ export function tileAt(map: MapDef, x: number, z: number): string {
   return row[x];
 }
 
-export const BLOCKED = new Set(['T', '#', 'H', 'o', '~', 'f', 'S']);
+export const BLOCKED = new Set(['T', '#', 'H', 'o', '~', 'f', 'S', 'L']);

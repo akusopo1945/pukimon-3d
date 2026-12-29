@@ -92,3 +92,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1520; col
   .battle-menu { flex: 1 1 100%; grid-template-columns: repeat(2, 1fr); }
   .battle-msg { min-height: 76px; font-size: 15px; }
 }
+
+/* Cinematics: region transition + loading */
+.cine-black { position: absolute; inset: 0; z-index: 40; background: #000; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .45s ease; pointer-events: auto; }
+.cine-black.fade-in { opacity: 1; }
+.cine-black.fade-out { opacity: 0; }
+.cine-title { text-align: center; padding: 20px; animation: cineRise .7s ease-out; }
+.cine-title .cine-kicker { color: #ffcf4a; letter-spacing: 6px; font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+.cine-title h1 { margin: 0; font-size: clamp(36px, 8vw, 88px); letter-spacing: 6px; color: #f4f1e8; text-shadow: 0 6px 0 rgba(255,207,74,.35); }
+.cine-title p { margin: 14px 0 0; color: #b8c7d8; font-size: 17px; letter-spacing: 1px; }
+.cine-title .cine-skip { margin-top: 34px; color: #6f8094; font-size: 12px; letter-spacing: 1px; }
+@keyframes cineRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.cine-loading { width: min(460px, 86vw); text-align: center; }
+.cine-load-title { color: #f4f1e8; font-size: 20px; font-weight: 700; letter-spacing: 2px; margin-bottom: 16px; }
+.cine-bar { height: 12px; border-radius: 999px; background: #1f2d3b; border: 2px solid #33475c; overflow: hidden; }
+.cine-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffcf4a, #ff9a4a); transition: width .12s linear; }
+.cine-pct { margin-top: 10px; color: #ffcf4a; font-weight: 700; font-size: 14px; }
+.cine-tip { margin-top: 8px; color: #6f8094; font-size: 12px; }
