@@ -61,6 +61,7 @@ export interface GameState {
   garden?: Record<string, GardenPlot>;
   outfit?: number;
   rematches?: Record<string, number>;
+  towerBest?: number;
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -135,6 +136,17 @@ export function learnMove(p: PukiInst, moveId: string, replaceIdx?: number): boo
     return true;
   }
   return false;
+}
+
+export function teachLearnedMoves(p: PukiInst): void {
+  ensurePuki(p);
+  const learn = (SPECIES[p.species].learnset ?? []).filter((e) => e.level <= p.level).map((e) => e.move);
+  for (const mv of learn) {
+    if (p.moves.includes(mv) || !SPECIES[p.species]) continue;
+    if (p.moves.length < 4) learnMove(p, mv);
+    else learnMove(p, mv, p.moves.length - 1);
+  }
+  ensurePuki(p);
 }
 
 export function xpNeed(level: number): number {
@@ -264,6 +276,7 @@ function normalizeState(raw: unknown): GameState | null {
   if (!data.garden || typeof data.garden !== 'object') data.garden = {};
   if (typeof data.outfit !== 'number') data.outfit = 0;
   if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
+  if (typeof data.towerBest !== 'number') data.towerBest = 0;
   return data;
 }
 

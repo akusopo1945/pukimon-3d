@@ -32,9 +32,10 @@ export function stageMultiplier(stage: number): number {
   return s >= 0 ? (2 + s) / 2 : 2 / (2 - s);
 }
 
-export function effectiveSpeed(p: PukiInst): number {
+export function effectiveSpeed(p: PukiInst, weather: BattleWeather = 'clear'): number {
   const stage = stageMultiplier(p.stages?.spd ?? 0);
-  return p.spd * stage * (p.status === 'para' ? 0.5 : 1);
+  const swim = weather === 'rain' && SPECIES[p.species]?.ability === 'swiftswim' ? 2 : 1;
+  return p.spd * stage * swim * (p.status === 'para' ? 0.5 : 1);
 }
 
 export function typeHint(moveType: string, defType: string): number {
@@ -50,7 +51,7 @@ export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: strin
   const acc = Math.min(100, move.accuracy + (atkSpecies?.ability === 'keeneye' ? 10 : 0));
   if (rng() * 100 >= acc) return { dmg: 0, eff: 1, missed: true, crit: false, stab: false };
   const eff = effectiveness(move.type, defSpecies.type);
-  const crit = rng() < 1 / 16;
+  const crit = rng() < (move.highCrit ? 1 / 8 : 1 / 16);
   const weatherBoost = (weather === 'rain' && move.type === 'water') || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire') ? 1.25 : 1;
   const stab = atkSpecies.type === move.type ? 1.5 : 1;
   const lowHp = attacker.hp <= attacker.maxHp / 3;
@@ -126,6 +127,9 @@ export function chooseEnemyMove(enemy: PukiInst, rng: () => number = Math.random
       const stab = SPECIES[enemy.species].type === move.type ? 1.5 : 1;
       score = move.power * eff * stab + (move.priority ? 6 : 0);
       if (move.statusChance && !target.status) score += move.statusChance * 0.12;
+      if (move.highCrit) score += 4;
+      if (move.drain) score += 4;
+      if (move.recoil) score -= 3;
     }
     score += rng() * 4;
     if (score > bestScore) { bestScore = score; best = m; }

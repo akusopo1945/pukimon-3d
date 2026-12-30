@@ -26,6 +26,7 @@ export interface KeyMap {
   sound: string;
   menu: string;
   pet: string;
+  hint: string;
 }
 
 export const DEFAULT_KEYS: KeyMap = {
@@ -36,6 +37,7 @@ export const DEFAULT_KEYS: KeyMap = {
   sound: 'KeyN',
   menu: 'KeyM',
   pet: 'KeyB',
+  hint: 'KeyH',
 };
 
 export const KEY_OPTIONS: { code: string; label: string }[] = [
@@ -96,6 +98,7 @@ export function loadKeys(): KeyMap {
         sound: valid(d.sound, DEFAULT_KEYS.sound),
         menu: valid(d.menu, DEFAULT_KEYS.menu),
         pet: valid(d.pet, DEFAULT_KEYS.pet),
+        hint: valid(d.hint, DEFAULT_KEYS.hint),
       };
     }
   } catch { /* ignore */ }
@@ -120,4 +123,12 @@ export function loadPetHidden(): boolean {
 
 export function savePetHidden(v: boolean): void {
   try { localStorage.setItem('pukimon3d_pet_hidden', v ? '1' : '0'); } catch { /* ignore */ }
+}
+
+export function loadHintHidden(): boolean {
+  try { return localStorage.getItem('pukimon3d_hint_hidden') === '1'; } catch { return false; }
+}
+
+export function saveHintHidden(v: boolean): void {
+  try { localStorage.setItem('pukimon3d_hint_hidden', v ? '1' : '0'); } catch { /* ignore */ }
 }

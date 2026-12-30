@@ -70,7 +70,7 @@ tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
 
 ## 6. Save data
 
-- Keys: active slots `pukimon3d_save_slot_1..3`, legacy `pukimon3d_save_v1`, settings `pukimon3d_a11y`, `pukimon3d_keys`, `pukimon3d_sound`, `pukimon3d_gfx`, `pukimon3d_fast`, `pukimon3d_pet_hidden`.
+- Keys: active slots `pukimon3d_save_slot_1..3`, legacy `pukimon3d_save_v1`, settings `pukimon3d_a11y`, `pukimon3d_keys`, `pukimon3d_sound`, `pukimon3d_gfx`, `pukimon3d_fast`, `pukimon3d_pet_hidden`, `pukimon3d_hint_hidden`.
 - Shape: `{ party, bag, box, coins, map, px, pz, camYaw, timeOfDay, flags, dex }`; optional fields defaulted on load.
 - Broken/blocked positions are reset to `town (13.5, 16.5)`; unknown maps reject the save.
 - Big maps are generated deterministically in `src/data/worldgen.ts`; after editing generators re-run map validation (row widths, warps/arrivals, NPC/sign reachability) before committing.

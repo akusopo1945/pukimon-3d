@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.9.2
+- **Version:** 1.0.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -26,11 +26,12 @@ npm run preview  # serve dist/
 | `E` | Talk / read sign / collect hidden sparkle / advance dialog (remappable in Menu → Settings) |
 | `F` | Fish when standing next to water (timing minigame) |
 | `B` | Tuck follower into / pop out of your bag (remappable in Menu → Settings) |
+| `H` | Hide / show the on-screen hint bar (remappable) |
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
 | Menu | Music/SFX toggles + volume, Outfit, graphics quality, fast text, hide follower (Pukimon in bag), accessibility, key remap, 3 save slots, Export/Import, Medals |
-| Touch | Virtual joystick + E/F/M buttons on coarse-pointer devices |
+| Touch | Virtual joystick + E/F/B/H/M buttons on coarse-pointer devices |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save, accessibility & key remap) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
@@ -50,15 +51,16 @@ npm run preview  # serve dist/
 12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, JSON export/import, separate music/SFX mute + volume, accessibility options (reduce motion, large text, high contrast) and key remapping, and the game is installable as an offline PWA.
 13. Challenge trainers by walking into their sightline, rematch them for scaling levels and rewards, and claim side quests from Quest Clerk Rani in Palmwind Town. Explore the two cave dungeons — **Mossy Cave** (Mosswood) and **Ember Mine** (Ember Ridge) — each with a keeper boss, guide NPC, signs, and hidden items.
 14. Hold **Power Band** (+15% attack) or **Guard Shell** (+15% defense) on a party Pukimon, or use an **Evolution Stone** from the party menu to evolve it immediately.
-15. Battle depth: moves have **PP**, STAB (+50%), priority, multi-hit, status conditions (burn/poison/para/sleep), stat stages (Atk/Def/Spd ±6) and species **abilities** (Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye). Enemy AI scores moves by effectiveness. Pukimon learn new moves on level-up (pick a move to replace when the 4 slots are full); the move menu shows PP and effectiveness hints.
-16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (or press `B`) — the follower shrinks, spins into your bag and pops back out with a bounce; Puki Box supports sorting by level/name/type.
+15. Battle depth: moves have **PP**, STAB (+50%), priority, multi-hit, status conditions (burn/poison/para/sleep), stat stages (Atk/Def/Spd ±6) and species **abilities** (Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye, Intimidate, Regenerator, Pickup, Swift Swim). Enemy AI scores moves by effectiveness and utility. Pukimon learn new moves on level-up (pick a move to replace when the 4 slots are full); the move menu shows PP and effectiveness hints. Drain, recoil and high-crit signature moves give each species a distinct role.
+16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (or press `B`) — the follower shrinks, spins into your bag and pops back out with a bounce; press `H` to hide the hint bar; Puki Box supports sorting by level/name/type.
+17. **Battle Tower:** talk to Tower Ace Vex in Palmwind Town to challenge 3 back-to-back battles with no healing between rounds. Win streaks award coins, Puki Orbs and an Evolution Stone. Best streak is saved and tracked in the Journal. Three new Guardian quests (one per region) and a Tower Conqueror medal round out the endgame.
 
 ## Content
 
 - **Species (18):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, Cindercub → Flamemane, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk, Zapbun, Duneworm, Tidebub.
 - **Types:** Normal, Fire, Water, Grass, Spark, Rock with a simple effectiveness chart.
-- **Moves (29):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`, `emberbite`, `aquajet`, `thornwhip`, `zapzap`, `rockroll`, `comettail`, plus `growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`.
-- **Abilities (7):** Blaze, Torrent, Overgrow (1.5× same-type move below 1/3 HP), Static (30% para on contact), Sturdy (survive lethal hit at full HP with 1 HP), Thick Fat (−25% Fire/Rock damage), Keen Eye (+10% accuracy). Every species has a learnset for level-up moves.
+- **Moves (42):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`, `emberbite`, `aquajet`, `thornwhip`, `zapzap`, `rockroll`, `comettail`, plus `growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`, and signature moves `flarefang`, `riptide`, `drainbloom`, `staticburst`, `ironhide`, `shadowpounce`, `bubbleburst`, `rootdrain`, `magmacharge`, `tidalwave`, `voltcrash`, `sandtomb`, `manecyclone`.
+- **Abilities (11):** Blaze, Torrent, Overgrow (1.5× same-type move below 1/3 HP), Static (30% para on contact), Sturdy (survive lethal hit at full HP with 1 HP), Thick Fat (−25% Fire/Rock damage), Keen Eye (+10% accuracy), Intimidate (−1 foe Atk on entry), Regenerator (heal 25% on switch-out), Pickup (bonus coins after wins), Swift Swim (2× Speed in rain). Every species has a unique learnset and 4 distinct moves.
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (10):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables + 2 cave dungeons (Mossy Cave, Ember Mine).
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.

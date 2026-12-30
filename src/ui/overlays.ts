@@ -30,7 +30,7 @@ export interface MenuCallbacks {
 }
 
 const hintText = (k: KeyMap) =>
-  `WASD move · Shift run · Drag orbit · ${keyLabel(k.interact)} interact · ${keyLabel(k.fish)} fish · ${keyLabel(k.pet)} bag · ${keyLabel(k.journal)} journal · ${keyLabel(k.map)} map · ${keyLabel(k.sound)} sound · ${keyLabel(k.menu)} menu`;
+  `WASD move · Shift run · Drag orbit · ${keyLabel(k.interact)} interact · ${keyLabel(k.fish)} fish · ${keyLabel(k.pet)} bag · ${keyLabel(k.journal)} journal · ${keyLabel(k.map)} map · ${keyLabel(k.sound)} sound · ${keyLabel(k.hint)} hide hint · ${keyLabel(k.menu)} menu`;
 
 export class Overlays {
   private toastWrap: HTMLElement;
@@ -40,6 +40,7 @@ export class Overlays {
   private emoteEl: HTMLElement | null = null;
   private emoteTimer = 0;
   private fast = false;
+  private hintHidden = false;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = '';
@@ -111,6 +112,12 @@ export class Overlays {
     this.fast = v;
   }
 
+  setHintHidden(v: boolean): void {
+    this.hintHidden = v;
+    const h = this.hud?.querySelector<HTMLElement>('[data-hint]');
+    if (h) h.style.display = v ? 'none' : '';
+  }
+
   setKeyHints(keys: KeyMap): void {
     const h = this.root.querySelector('[data-hint]');
     if (h) h.textContent = hintText(keys);
@@ -124,9 +131,11 @@ export class Overlays {
     onFish?: () => void,
     onMove?: (x: number, y: number) => void,
     keys?: KeyMap,
+    onPet?: () => void,
+    onHint?: () => void,
   ): void {
     this.hideHud();
-    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM' };
+    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM', hint: 'KeyH' };
     const hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
@@ -144,6 +153,8 @@ export class Overlays {
         <div class="touch-btns">
           <button class="touch-btn" data-touch-e>E</button>
           <button class="touch-btn small" data-touch-f>F</button>
+          <button class="touch-btn small" data-touch-b>B</button>
+          <button class="touch-btn small" data-touch-h>H</button>
           <button class="touch-btn small" data-touch-m>M</button>
         </div>
       </div>
@@ -152,6 +163,8 @@ export class Overlays {
     hud.querySelector<HTMLButtonElement>('[data-touch-m]')!.onclick = onMenu;
     hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => onInteract?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onPet?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-h]')!.onclick = () => onHint?.();
     const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
     const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
     let joyId: number | null = null;
@@ -183,6 +196,7 @@ export class Overlays {
     this.root.append(hud);
     this.hud = hud;
     this.promptEl = hud.querySelector<HTMLElement>('[data-prompt]');
+    if (this.hintHidden) this.setHintHidden(true);
   }
 
   hideHud(): void {
@@ -393,7 +407,7 @@ export class Overlays {
             </select>
           </div>
           <div class="key-grid">
-            ${([['interact', 'Interact'], ['fish', 'Fish'], ['pet', 'Pet bag'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+            ${([['interact', 'Interact'], ['fish', 'Fish'], ['pet', 'Pet bag'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
               <label class="key-row">${label}
                 <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
               </label>`).join('')}
@@ -578,6 +592,7 @@ export class Overlays {
       { title: 'Visit Tidal Shore', done: !!state.flags['visited_tidal'], hint: 'South from Ember Ridge, or south from Stillwater Pond.' },
       { title: 'Defeat Warden Coral of Tidal Shore', done: !!state.flags['defeated_warden_tidal'], hint: 'Near the pier on the beach.' },
       { title: 'Catch 3 Pukimon', done: caught >= 3, hint: `Caught so far: ${caught}` },
+      { title: `Battle Tower best streak: ${state.towerBest ?? 0}/3`, done: (state.towerBest ?? 0) >= 3, hint: 'Talk to Tower Ace Vex in Palmwind Town.' },
       { title: 'Win a daily minigame', done: (state.stats?.minigames ?? 0) >= 1, hint: 'Talk to Game Host Pip in Palmwind Town.' },
       { title: 'Harvest berries at home', done: (state.stats?.harvests ?? 0) >= 1, hint: 'Plant, water, then harvest a garden plot in Your Home.' },
       { title: 'Collect 3 hidden sparkles', done: (state.stats?.hidden ?? 0) >= 3, hint: `Found so far: ${state.stats?.hidden ?? 0}` },

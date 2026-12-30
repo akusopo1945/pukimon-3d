@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.0 — Species identity & endgame
+
+- **Species differentiation:** every species now has 4 unique moves (no shared generic pools), a distinct per-species `learnset`, and 4 new signature moves with drain, recoil, high-crit, and stat-changing effects (`flarefang`, `riptide`, `drainbloom`, `staticburst`, `ironhide`, `shadowpounce`, `bubbleburst`, `rootdrain`, `magmacharge`, `tidalwave`, `voltcrash`, `sandtomb`, `manecyclone`). Total moves 42.
+- **New abilities (11 total):** added Intimidate (−1 foe Atk on entry/switch-in), Regenerator (heal 25% HP on switch-out), Pickup (bonus coins after wins), Swift Swim (2× Speed in rain). Abilities reassigned so every species feels distinct.
+- **Battle mechanics:** high-crit moves use 1/8 crit chance; drain heals attacker, recoil hurts attacker; stat-change moves (e.g. Bubble Burst lowers Speed, Sand Tomb lowers Speed, Iron Hide raises Def +2) animate with stage messages; Swift Swim doubles Speed during rain via `effectiveSpeed(p, weather)`.
+- **Battle Tower:** Tower Ace Vex NPC in Palmwind Town runs a 3-round gauntlet (no healing between rounds). Teams scale with streak and best streak; rewards coins + Puki Orbs + Evolution Stone. `towerBest` saved on `GameState`; `runTower()` in `main.ts`, `src/game/tower.ts`.
+- **New quests & medal:** 4 new quests (Guardian of Mosswood/Ember/Tidal + Tower Conqueror) and a Tower Conqueror medal. Journal shows tower best streak.
+- **QoL:** `H` key (remappable "Hide hints") toggles the on-screen hint bar; touch controls gain B and H buttons; tower NPC dialog and banner ("BATTLE TOWER").
+- **Docs/PWA:** service worker cache `pukimon3d-v9`; README/PRD/changelog/workflow updated; package version 1.0.0.
+- **Verified:** `npm run build` passes; validate/runtime2/3/4/5/6/models tests pass (42 moves, 11 abilities, 18 species/394 meshes); live URL serves new asset hash and `sw.js` v9.
+
 ## v0.9.2 — Bag shortcut & follower animation
 
 - **Bag shortcut:** `B` (remappable as "Pet bag" in key settings, default `KeyB`) toggles follower hidden state from the world; hint bar updated.

@@ -18,6 +18,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'green_thumb', title: 'Green Thumb', desc: 'Harvest berries from your home garden.', done: (s) => (s.stats?.harvests ?? 0) >= 1 },
   { id: 'daily_star', title: 'Daily Star', desc: 'Win the daily minigame.', done: (s) => (s.stats?.minigames ?? 0) >= 1 },
   { id: 'evolver', title: 'Evolver', desc: 'Evolve a Pukimon.', done: (s) => !!s.flags['evolved_once'] },
+  { id: 'tower', title: 'Tower Conqueror', desc: 'Win 3 straight Battle Tower battles.', done: (s) => (s.towerBest ?? 0) >= 3 },
 ];
 
 export function achievementCount(s: GameState): number {

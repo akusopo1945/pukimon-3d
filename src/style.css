@@ -218,7 +218,7 @@ html, body { font-family: 'Fredoka', 'Trebuchet MS', 'Segoe UI', system-ui, sans
 .touch-controls { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 12; }
 .joy { position: absolute; left: 22px; bottom: 26px; width: 124px; height: 124px; border-radius: 50%; background: rgba(18,29,41,.55); border: 3px solid rgba(244,241,232,.5); pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
 .joy i { display: block; width: 48px; height: 48px; border-radius: 50%; background: #ffcf4a; border: 3px solid #16202b; box-shadow: 0 4px 0 rgba(0,0,0,.3); pointer-events: none; transition: transform .05s; }
-.touch-btns { position: absolute; right: 22px; bottom: 30px; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.touch-btns { position: absolute; right: 22px; bottom: 30px; display: flex; align-items: flex-end; justify-content: flex-end; flex-wrap: wrap; gap: 10px; max-width: 190px; pointer-events: none; }
 .touch-btn { pointer-events: auto; touch-action: manipulation; width: 62px; height: 62px; border-radius: 50%; border: 3px solid #16202b; background: #ffcf4a; color: #16202b; font: 700 22px 'Fredoka', sans-serif; box-shadow: 0 5px 0 #b8891e; }
 .touch-btn.small { width: 48px; height: 48px; font-size: 16px; background: #e8f1ff; box-shadow: 0 4px 0 #9fb2cc; }
 .touch-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #b8891e; }

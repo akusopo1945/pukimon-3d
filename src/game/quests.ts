@@ -58,6 +58,34 @@ export const QUESTS: QuestDef[] = [
     reward: { evostone: 1, shell: 1, coins: 400 },
     done: (s) => !!s.flags['defeated_cavekeeper_moss'] && !!s.flags['defeated_cavekeeper_ember'],
   },
+  {
+    id: 'guardian_moss',
+    title: 'Guardian of Mosswood',
+    desc: 'Defeat Warden Fern and the Mossy Cave keeper.',
+    reward: { evostone: 1, greatorb: 2, coins: 300 },
+    done: (s) => !!s.flags['defeated_warden_mosswood'] && !!s.flags['defeated_cavekeeper_moss'],
+  },
+  {
+    id: 'guardian_ember',
+    title: 'Guardian of Ember Ridge',
+    desc: 'Defeat Warden Ignis and the Ember Mine keeper.',
+    reward: { band: 1, shell: 1, coins: 300 },
+    done: (s) => !!s.flags['defeated_warden_ember'] && !!s.flags['defeated_cavekeeper_ember'],
+  },
+  {
+    id: 'guardian_tidal',
+    title: 'Guardian of Tidal Shore',
+    desc: 'Defeat Warden Coral and catch a Water-type Pukimon.',
+    reward: { greatorb: 2, potion: 3, coins: 300 },
+    done: (s) => !!s.flags['defeated_warden_tidal'] && caughtTypes(s, 'water'),
+  },
+  {
+    id: 'tower_conqueror',
+    title: 'Tower Conqueror',
+    desc: 'Win 3 straight battles at the Battle Tower.',
+    reward: { evostone: 1, greatorb: 3, coins: 500 },
+    done: (s) => (s.towerBest ?? 0) >= 3,
+  },
 ];
 
 export function rewardText(r: QuestReward): string {

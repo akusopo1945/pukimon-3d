@@ -21,7 +21,8 @@ import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
-import { applyA11y, loadA11y, loadFast, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
+import { TOWER_ROUNDS, towerReward, towerTeam } from './game/tower';
+import { applyA11y, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
 import {
   SAVE_SLOTS,
   createPuki,
@@ -38,6 +39,7 @@ import {
   newGame,
   resetStages,
   saveGame,
+  teachLearnedMoves,
   slotInfo,
   type GameState,
   type PukiInst,
@@ -123,6 +125,7 @@ class Game {
   private quality: GraphicsQuality = loadQuality();
   private fast = loadFast();
   private petHidden = loadPetHidden();
+  private hintHidden = loadHintHidden();
   private follower: THREE.Group | null = null;
   private followerSpecies = '';
   private followerAnim: { mode: 'in' | 'out'; t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
@@ -205,6 +208,7 @@ class Game {
 
     this.overlays = new Overlays(uiRoot);
     this.overlays.setFast(this.fast);
+    this.overlays.setHintHidden(this.hintHidden);
     this.battleUI = new BattleUI(uiRoot);
     this.battleUI.setFast(this.fast);
     this.cinematics = new Cinematics(uiRoot);
@@ -313,6 +317,14 @@ class Game {
     this.overlays.showToast(hidden ? 'Pukimon tucked into your bag.' : 'Pukimon hopped back out!');
   }
 
+  private toggleHint(): void {
+    this.hintHidden = !this.hintHidden;
+    saveHintHidden(this.hintHidden);
+    this.overlays.setHintHidden(this.hintHidden);
+    this.audio.sfx.click();
+    this.overlays.showToast(this.hintHidden ? `Hints hidden (press ${keyLabel(this.keyMap.hint)} to show).` : 'Hints shown.');
+  }
+
   private updateFollowerFrame(dt: number): void {
     const s = this.state;
     const f = this.follower;
@@ -415,6 +427,7 @@ class Game {
         else if (e.code === km.map) this.openMap();
         else if (e.code === km.sound) this.toggleSound();
         else if (e.code === km.pet) this.setPetHidden(!this.petHidden);
+        else if (e.code === km.hint) this.toggleHint();
         else if (e.code === km.menu || e.code === 'Escape') this.openMenu();
       } else if (this.mode === 'menu' && (e.code === km.menu || e.code === 'Escape')) {
         this.closeMenu();
@@ -577,7 +590,7 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.dragging = false;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap);
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.snapCamera();
@@ -1050,7 +1063,13 @@ class Game {
     let lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
     const wasDefeated = !!s.flags[defeatedFlag];
     if (npc.team && wasDefeated) lines = [...(npc.dialogAfter ?? ['That was a great battle!']), 'Rematch? My team trained hard for you!'];
+    if (npc.kind === 'tower') lines = ['Welcome to Palmwind Battle Tower!', `Win ${TOWER_ROUNDS} battles in a row with no healing between rounds. Best streak: ${s.towerBest ?? 0}.`, 'Beat it for coins, orbs and an Evolution Stone!'];
     await this.overlays.showDialog(npc.name, lines);
+    if (npc.kind === 'tower') {
+      this.mode = 'world';
+      await this.runTower();
+      return;
+    }
     if (npc.kind === 'minigame') {
       await this.playDailyMinigame();
       return;
@@ -1342,7 +1361,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap);
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.updateFollower(true);
@@ -1365,14 +1384,14 @@ class Game {
     if (!this.a11y.reduceMotion) this.battleScene.cameraShake(amount);
   }
 
-  private async startBattle(npc?: NpcDef, forcedEnemy?: PukiInst, rematch = 0): Promise<void> {
+  private async startBattle(npc?: NpcDef, forcedEnemy?: PukiInst, rematch = 0): Promise<{ blackout: boolean }> {
     const s = this.state;
-    if (!s || !this.world) return;
-    if (!npc && this.mode !== 'world') return;
+    if (!s || !this.world) return { blackout: false };
+    if (!npc && this.mode !== 'world') return { blackout: false };
     const mapId = this.world.map.id;
-    if (!npc && !forcedEnemy && !mapHasEncounters(mapId)) return;
+    if (!npc && !forcedEnemy && !mapHasEncounters(mapId)) return { blackout: false };
     const activeIdx = firstAliveIndex(s.party);
-    if (activeIdx < 0) return;
+    if (activeIdx < 0) return { blackout: false };
     this.mode = 'battle';
     this.keys.clear();
     this.dragging = false;
@@ -1385,7 +1404,11 @@ class Game {
     let enemy: PukiInst;
     let team: PukiInst[] | null = null;
     if (npc?.team) {
-      team = npc.team.map((m) => createPuki(m.species, Math.min(40, m.level + rematch * 2)));
+      team = npc.team.map((m) => {
+        const t = createPuki(m.species, Math.min(45, m.level + rematch * 2));
+        if (rematch > 0 || npc.id.startsWith('tower_')) teachLearnedMoves(t);
+        return t;
+      });
       for (const t of team) { ensurePuki(t); resetStages(t); }
       enemy = team[0];
     } else if (forcedEnemy) {
@@ -1416,8 +1439,9 @@ class Game {
     this.battleUI.setInfo('player', p);
     this.battleScene.setCombatants(p.species, enemy.species, !!p.shiny, !!enemy.shiny);
     const wardenBattle = !!npc?.id.startsWith('warden_');
+    const towerBattle = !!npc?.id.startsWith('tower_');
     this.battleUI.banner(
-      rematch > 0 ? (wardenBattle ? 'WARDEN REMATCH' : 'REMATCH') : wardenBattle ? 'WARDEN BATTLE' : npc?.team ? 'TRAINER BATTLE' : 'WILD PUKIMON',
+      rematch > 0 ? (wardenBattle ? 'WARDEN REMATCH' : 'REMATCH') : wardenBattle ? 'WARDEN BATTLE' : towerBattle ? 'BATTLE TOWER' : npc?.team ? 'TRAINER BATTLE' : 'WILD PUKIMON',
       npc?.name ?? `${enemy.shiny ? '★ ' : ''}${SPECIES[enemy.species].name}`,
     );
     if (wardenBattle) {
@@ -1467,7 +1491,7 @@ class Game {
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.sightCooldown = 4;
-      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap);
+      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
@@ -1475,6 +1499,46 @@ class Game {
       this.showEmote('♪');
     }
     saveGame(s, this.activeSlot);
+    return { blackout: res.blackout };
+  }
+
+  private async runTower(): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    let streak = 0;
+    while (streak < TOWER_ROUNDS) {
+      const npc: NpcDef = {
+        id: `tower_${streak}`,
+        name: `Tower Challenger ${streak + 1}/${TOWER_ROUNDS}`,
+        x: 0,
+        z: 0,
+        color: 0xff6a3d,
+        dialog: [],
+        team: towerTeam(streak, s.towerBest ?? 0),
+      };
+      const res = await this.startBattle(npc);
+      if (res.blackout) {
+        this.overlays.showToast(`Tower run ended at ${streak} win${streak === 1 ? '' : 's'}.`);
+        return;
+      }
+      streak += 1;
+      s.towerBest = Math.max(s.towerBest ?? 0, streak);
+      saveGame(s, this.activeSlot);
+      if (streak >= TOWER_ROUNDS) {
+        const rw = towerReward(streak);
+        s.coins += rw.coins;
+        s.bag.orb += rw.orbs;
+        s.bag.evostone += rw.evostone;
+        this.overlays.showToast(`Tower cleared! +${rw.coins} coins, ${rw.orbs} Puki Orbs${rw.evostone ? ', Evolution Stone' : ''}!`);
+        this.overlays.confetti();
+        this.audio.sfx.confirm();
+        this.checkMedals(s);
+        this.overlays.updateHud(s);
+        saveGame(s, this.activeSlot);
+      } else {
+        this.overlays.showToast(`Round ${streak} cleared! Next: Round ${streak + 1}.`);
+      }
+    }
   }
 
   private async handleLevelMoves(p: PukiInst, level: number): Promise<void> {
@@ -1544,6 +1608,20 @@ class Game {
       s.flags['shiny_' + enemy.species] = true;
     }
     if (opts.weatherLabel) await bui.message(opts.weatherLabel);
+    if (SPECIES[enemy.species].ability === 'intimidate') {
+      if (changeStage(p, 'atk', -1) !== 0) {
+        this.audio.sfx.boing();
+        await bui.message(`${enemyLabel()}'s Intimidate lowered ${pName()}'s Attack!`);
+      }
+    }
+    if (SPECIES[p.species].ability === 'intimidate') {
+      if (changeStage(enemy, 'atk', -1) !== 0) {
+        this.audio.sfx.boing();
+        await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
+      }
+    }
+    bui.setInfo('enemy', enemy);
+    bui.setInfo('player', p);
 
     const handleEnemyFaint = async (): Promise<boolean> => {
       if (s.stats) s.stats.battles += 1;
@@ -1561,7 +1639,8 @@ class Game {
         await this.handleLevelMoves(p, lv);
         bui.setInfo('player', p);
       }
-      const coins = enemy.level * 10;
+      let coins = enemy.level * 10;
+      if (s.party.some((m) => m.hp > 0 && SPECIES[m.species].ability === 'pickup')) coins += 15;
       s.coins += coins;
       await bui.message(`Picked up ${coins} coins!`);
       const evoFrom = evolveCheck(p);
@@ -1598,6 +1677,12 @@ class Game {
           await bui.message(`★ A shiny ${enemyName()} appeared!`);
           s.flags['shiny_' + enemy.species] = true;
         }
+        if (SPECIES[enemy.species].ability === 'intimidate' && changeStage(p, 'atk', -1) !== 0) {
+          this.audio.sfx.boing();
+          await bui.message(`${enemyName()}'s Intimidate lowered ${pName()}'s Attack!`);
+          bui.setInfo('player', p);
+          bui.setInfo('enemy', enemy);
+        }
         return false;
       }
       if (isTrainer) {
@@ -1626,6 +1711,12 @@ class Game {
       bui.setInfo('player', p);
       await bs.sendOut('player');
       await bui.message(`Go, ${pName()}!`);
+      if (SPECIES[p.species].ability === 'intimidate' && changeStage(enemy, 'atk', -1) !== 0) {
+        this.audio.sfx.boing();
+        await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
+        bui.setInfo('enemy', enemy);
+        bui.setInfo('player', p);
+      }
       return false;
     };
 
@@ -1751,6 +1842,30 @@ class Game {
           bui.setInfo(targetSide, targetObj, 'hurt');
           await bui.message(`${dLabel} was ${statusVerb(move.status)}!`);
         }
+      }
+      if (move.drain && attacker.hp > 0 && total > 0) {
+        const heal = Math.min(attacker.maxHp - attacker.hp, Math.max(1, Math.floor(total * move.drain)));
+        if (heal > 0) {
+          attacker.hp += heal;
+          bui.setInfo(isPlayer ? 'player' : 'enemy', attacker, 'happy');
+          await bui.message(`${aLabel} drained ${heal} HP!`);
+        }
+      }
+      if (move.recoil && attacker.hp > 1 && total > 0) {
+        const rec = Math.max(1, Math.floor(total * move.recoil));
+        attacker.hp = Math.max(1, attacker.hp - rec);
+        bui.setInfo(isPlayer ? 'player' : 'enemy', attacker, 'hurt');
+        await bui.message(`${aLabel} is hurt by recoil!`);
+      }
+      if (move.statChanges && defender.hp > 0) {
+        for (const [stat, delta] of Object.entries(move.statChanges) as [StatKey, number][]) {
+          const actual = changeStage(defender, stat, delta);
+          if (actual !== 0) {
+            this.audio.sfx.boing();
+            await bui.message(`${dLabel}'s ${stat.toUpperCase()} ${delta > 0 ? 'rose' : 'fell'}!`);
+          }
+        }
+        bui.setInfo(targetSide, targetObj);
       }
       const defAbility = SPECIES[defender.species].ability;
       if (defAbility === 'static' && defender.hp > 0 && attacker.hp > 0 && !attacker.status && (move.type === 'normal' || move.type === 'rock') && Math.random() < 0.3) {
@@ -1879,6 +1994,14 @@ class Game {
         const pi = await bui.chooseParty(s.party, curIdx);
         if (pi === null) continue;
         if (s.party[pi].hp <= 0 || pi === curIdx) continue;
+        if (p.hp > 0 && SPECIES[p.species].ability === 'regenerator') {
+          const heal = Math.min(Math.floor(p.maxHp / 4), p.maxHp - p.hp);
+          if (heal > 0) {
+            p.hp += heal;
+            this.audio.sfx.heal();
+            await bui.message(`${pName()} regenerated ${heal} HP!`);
+          }
+        }
         curIdx = pi;
         p = s.party[curIdx];
         ensurePuki(p);
@@ -1888,13 +2011,19 @@ class Game {
         this.audio.sfx.boing();
         await bs.sendOut('player');
         await bui.message(`Go, ${pName()}!`);
+        if (SPECIES[p.species].ability === 'intimidate' && changeStage(enemy, 'atk', -1) !== 0) {
+          this.audio.sfx.boing();
+          await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
+          bui.setInfo('enemy', enemy);
+          bui.setInfo('player', p);
+        }
         switched = true;
       }
 
       const enemyMoveId = chooseEnemyMove(enemy, Math.random, p);
       const pPrio = moveId ? MOVES[moveId]?.priority ?? 0 : 0;
       const ePrio = MOVES[enemyMoveId]?.priority ?? 0;
-      const playerFirst = switched ? false : pPrio !== ePrio ? pPrio > ePrio : effectiveSpeed(p) >= effectiveSpeed(enemy);
+      const playerFirst = switched ? false : pPrio !== ePrio ? pPrio > ePrio : effectiveSpeed(p, weather) >= effectiveSpeed(enemy, weather);
 
       const playerAct = async (): Promise<{ enemyFainted: boolean; ended: boolean }> => {
         if (!moveId) return { enemyFainted: false, ended: false };

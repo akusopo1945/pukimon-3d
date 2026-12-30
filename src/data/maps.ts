@@ -8,7 +8,7 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest';
+  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest' | 'tower';
   giftFlag?: string;
   facing?: number;
   team?: { species: string; level: number }[];
@@ -104,6 +104,7 @@ export const MAPS: Record<string, MapDef> = {
       { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
       { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 150 coins — and maybe a silly dance!'] },
       { id: 'quest_rani', name: 'Quest Clerk Rani', x: 22, z: 8, color: 0x4ad8ff, kind: 'quest', dialog: ['Got proof of your adventures? I hand out rewards for side quests!', 'Come back when you have finished a quest.'] },
+      { id: 'tower_vex', name: 'Tower Ace Vex', x: 21, z: 14, color: 0xff6a3d, kind: 'tower', dialog: ['Welcome to Palmwind Battle Tower!', 'Win 3 battles in a row with no healing between rounds.', 'Beat it for coins, orbs and an Evolution Stone!'] },
     ],
     signs: [
       { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },

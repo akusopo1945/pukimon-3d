@@ -1,7 +1,7 @@
 export type PukiType = 'normal' | 'fire' | 'water' | 'grass' | 'electric' | 'rock';
 export type StatusKind = 'burn' | 'poison' | 'para' | 'sleep';
 export type StatKey = 'atk' | 'def' | 'spd';
-export type AbilityId = 'blaze' | 'torrent' | 'overgrow' | 'static' | 'sturdy' | 'thickfat' | 'keeneye';
+export type AbilityId = 'blaze' | 'torrent' | 'overgrow' | 'static' | 'sturdy' | 'thickfat' | 'keeneye' | 'intimidate' | 'regenerator' | 'pickup' | 'swiftswim';
 
 export interface MoveDef {
   id: string;
@@ -17,6 +17,9 @@ export interface MoveDef {
   statusChance?: number;
   statChanges?: Partial<Record<StatKey, number>>;
   multi?: [number, number];
+  drain?: number;
+  recoil?: number;
+  highCrit?: boolean;
 }
 
 export interface SpeciesDef {
@@ -43,6 +46,10 @@ export const ABILITY_NAMES: Record<AbilityId, string> = {
   sturdy: 'Sturdy',
   thickfat: 'Thick Fat',
   keeneye: 'Keen Eye',
+  intimidate: 'Intimidate',
+  regenerator: 'Regenerator',
+  pickup: 'Pickup',
+  swiftswim: 'Swift Swim',
 };
 
 export const ABILITY_DESC: Record<AbilityId, string> = {
@@ -53,6 +60,10 @@ export const ABILITY_DESC: Record<AbilityId, string> = {
   sturdy: 'Survives a lethal hit with 1 HP when at full HP.',
   thickfat: 'Takes 25% less damage from Fire and Rock moves.',
   keeneye: 'Never misses due to accuracy checks (+10% accuracy).',
+  intimidate: 'Lowers the foe Attack by 1 stage when entering battle.',
+  regenerator: 'Heals 25% HP when switching out.',
+  pickup: 'Earns bonus coins after winning battles.',
+  swiftswim: 'Doubles Speed during rain.',
 };
 
 export const STATUS_NAMES: Record<StatusKind, string> = {
@@ -110,6 +121,19 @@ export const MOVES: Record<string, MoveDef> = {
   toxicspores: { id: 'toxicspores', name: 'Toxic Spores', type: 'grass', power: 0, accuracy: 85, pp: 15, target: 'foe', status: 'poison', desc: 'Spores that badly poison the foe.' },
   quickpounce: { id: 'quickpounce', name: 'Quick Pounce', type: 'normal', power: 40, accuracy: 100, pp: 20, priority: 1, desc: 'A lightning-fast pounce that always goes first.' },
   doubletap: { id: 'doubletap', name: 'Double Tap', type: 'normal', power: 24, accuracy: 95, pp: 15, multi: [2, 3], desc: 'Taps the foe 2-3 times in a row.' },
+  flarefang: { id: 'flarefang', name: 'Flare Fang', type: 'fire', power: 82, accuracy: 95, pp: 10, highCrit: true, statusChance: 20, status: 'burn', desc: 'A blazing bite with a high critical-hit chance. May burn.' },
+  riptide: { id: 'riptide', name: 'Riptide', type: 'water', power: 82, accuracy: 95, pp: 10, highCrit: true, desc: 'A slicing current with a high critical-hit chance.' },
+  drainbloom: { id: 'drainbloom', name: 'Drain Bloom', type: 'grass', power: 76, accuracy: 100, pp: 10, drain: 0.5, statusChance: 20, status: 'poison', desc: 'Drains HP from the foe. May poison.' },
+  staticburst: { id: 'staticburst', name: 'Static Burst', type: 'electric', power: 76, accuracy: 100, pp: 10, statusChance: 30, status: 'para', desc: 'A crackling burst. Often paralyzes.' },
+  ironhide: { id: 'ironhide', name: 'Iron Hide', type: 'rock', power: 0, accuracy: 100, pp: 10, target: 'self', statChanges: { def: 2 }, desc: 'Hardens the body sharply, raising Defense by 2.' },
+  shadowpounce: { id: 'shadowpounce', name: 'Shadow Pounce', type: 'normal', power: 72, accuracy: 100, pp: 10, highCrit: true, desc: 'A sneaky pounce with a high critical-hit chance.' },
+  bubbleburst: { id: 'bubbleburst', name: 'Bubble Burst', type: 'water', power: 74, accuracy: 100, pp: 10, statChanges: { spd: -1 }, desc: 'Bursting bubbles that lower the foe Speed.' },
+  rootdrain: { id: 'rootdrain', name: 'Root Drain', type: 'grass', power: 72, accuracy: 100, pp: 10, drain: 0.5, desc: 'Roots siphon HP from the foe.' },
+  magmacharge: { id: 'magmacharge', name: 'Magma Charge', type: 'fire', power: 84, accuracy: 95, pp: 10, recoil: 0.25, desc: 'A reckless molten tackle that hurts the user a little.' },
+  tidalwave: { id: 'tidalwave', name: 'Tidal Wave', type: 'water', power: 84, accuracy: 95, pp: 10, desc: 'A towering wave crashes into the foe.' },
+  voltcrash: { id: 'voltcrash', name: 'Volt Crash', type: 'electric', power: 85, accuracy: 90, pp: 10, recoil: 0.25, statusChance: 20, status: 'para', desc: 'A reckless electric crash. May paralyze and causes recoil.' },
+  sandtomb: { id: 'sandtomb', name: 'Sand Tomb', type: 'rock', power: 78, accuracy: 90, pp: 10, statChanges: { spd: -1 }, desc: 'Traps the foe in sand, lowering its Speed.' },
+  manecyclone: { id: 'manecyclone', name: 'Mane Cyclone', type: 'fire', power: 86, accuracy: 90, pp: 10, recoil: 0.25, desc: 'A spinning blaze of mane. Causes recoil.' },
 };
 
 export const SPECIES: Record<string, SpeciesDef> = {
@@ -136,7 +160,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 45,
     colors: { body: 0x4aa3ff, accent: 0xbde8ff, belly: 0xe8f6ff },
     shape: 'quad',
-    moves: ['bump', 'swipe', 'splashdash', 'tidalcrash'],
+    moves: ['bump', 'splashdash', 'tidalcrash', 'bubbleburst'],
     dex: 'Its floppy ears store water. It paddles through ponds without making a ripple.',
     evolvesTo: 'tidalon',
     evolveLevel: 7,
@@ -164,7 +188,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 90,
     colors: { body: 0xffd23f, accent: 0xfff3b0, belly: 0xfffbe6 },
     shape: 'blob',
-    moves: ['bump', 'swipe', 'sparknip', 'thunderroll'],
+    moves: ['bump', 'sparknip', 'thunderroll', 'staticburst'],
     dex: 'Static clings to its fluffy cheeks. It races along fence lines for fun.',
   },
   pebblo: {
@@ -176,7 +200,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 100,
     colors: { body: 0xb08968, accent: 0x7f5d43, belly: 0xd9c2a8 },
     shape: 'blob',
-    moves: ['bump', 'pebble', 'boulder'],
+    moves: ['bump', 'pebble', 'boulder', 'ironhide'],
     dex: 'Sleeps half-buried in paths. Its back is covered in smooth skipping stones.',
   },
   wispurr: {
@@ -188,67 +212,67 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 110,
     colors: { body: 0xf1e9dc, accent: 0xd9a066, belly: 0xffffff },
     shape: 'quad',
-    moves: ['bump', 'swipe', 'comettail', 'pebble'],
+    moves: ['bump', 'swipe', 'shadowpounce', 'comettail'],
     dex: 'A stray cloud-cat that follows travelers. Purrs like a tiny engine.',
   },
   dewfin: {
     id: 'dewfin',
     name: 'Dewfin',
     type: 'water',
-    ability: 'torrent',
+    ability: 'swiftswim',
     base: { hp: 48, atk: 52, def: 44, spd: 66 },
     catchRate: 100,
     colors: { body: 0x5fd0d8, accent: 0x2f8fa8, belly: 0xe6fbff },
     shape: 'quad',
-    moves: ['bump', 'swipe', 'splashdash', 'tidalcrash'],
+    moves: ['bump', 'splashdash', 'tidalcrash', 'bubbleburst'],
     dex: 'A sleek pond dweller. It leaps out of the water to play in morning mist.',
   },
   blazefang: {
     id: 'blazefang',
     name: 'Blazefang',
     type: 'fire',
-    ability: 'blaze',
+    ability: 'intimidate',
     base: { hp: 58, atk: 72, def: 55, spd: 82 },
     catchRate: 45,
     colors: { body: 0xd94f1e, accent: 0xffc23f, belly: 0xffe0a8 },
     shape: 'biped',
-    moves: ['swipe', 'cinder', 'blazepounce', 'bump'],
+    moves: ['swipe', 'cinder', 'blazepounce', 'flarefang'],
     dex: "Emberkit's evolved form. Its mane burns brighter when it protects its trainer.",
   },
   tidalon: {
     id: 'tidalon',
     name: 'Tidalon',
     type: 'water',
-    ability: 'torrent',
+    ability: 'thickfat',
     base: { hp: 68, atk: 64, def: 68, spd: 60 },
     catchRate: 45,
     colors: { body: 0x2f7fe0, accent: 0x9fe0ff, belly: 0xdff4ff },
     shape: 'biped',
-    moves: ['swipe', 'splashdash', 'tidalcrash', 'bump'],
+    moves: ['swipe', 'splashdash', 'tidalcrash', 'riptide'],
     dex: "Tidepup's evolved form. It stores a whole pond in its fluffy collar.",
   },
   thornleaf: {
     id: 'thornleaf',
     name: 'Thornleaf',
     type: 'grass',
-    ability: 'overgrow',
+    ability: 'regenerator',
     base: { hp: 64, atk: 64, def: 70, spd: 56 },
     catchRate: 45,
     colors: { body: 0x3fa858, accent: 0x1f7a3f, belly: 0xd9f2b8 },
     shape: 'biped',
-    moves: ['swipe', 'vinelash', 'thornwhip', 'bloom'],
+    moves: ['swipe', 'vinelash', 'thornwhip', 'drainbloom'],
     dex: "Leafling's evolved form. Vines trail behind it like a living cloak.",
   },
   mossling: {
     id: 'mossling',
     name: 'Mossling',
     type: 'grass',
-    ability: 'overgrow',
+    ability: 'regenerator',
     base: { hp: 56, atk: 56, def: 60, spd: 40 },
     catchRate: 90,
     colors: { body: 0x6fae4f, accent: 0x3f7a3a, belly: 0xd7e8b0 },
     shape: 'blob',
-    moves: ['bump', 'vinelash', 'mosspulse', 'thornwhip'],
+    moves: ['bump', 'vinelash', 'mosspulse', 'rootdrain'],
     dex: 'A round moss creature that naps in damp hollows. Its back sprouts tiny ferns.',
   },
   emberhorn: {
@@ -260,7 +284,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 80,
     colors: { body: 0xc75a2a, accent: 0xffb347, belly: 0xffd9a0 },
     shape: 'quad',
-    moves: ['swipe', 'cinder', 'flamehorn', 'bump'],
+    moves: ['swipe', 'cinder', 'flamehorn', 'magmacharge'],
     dex: 'It headbutts warm boulders to sharpen its glowing horn. Sparks trail its hooves.',
   },
   coralisk: {
@@ -272,7 +296,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 80,
     colors: { body: 0x3fa8c8, accent: 0xff8fa8, belly: 0xd9f6ff },
     shape: 'quad',
-    moves: ['swipe', 'splashdash', 'coralcannon', 'bump'],
+    moves: ['swipe', 'splashdash', 'coralcannon', 'tidalwave'],
     dex: 'Coral growths crown its head. It skims tide pools searching for bright shells.',
   },
   cindercub: {
@@ -293,24 +317,24 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'flamemane',
     name: 'Flamemane',
     type: 'fire',
-    ability: 'blaze',
+    ability: 'intimidate',
     base: { hp: 66, atk: 76, def: 58, spd: 74 },
     catchRate: 45,
     colors: { body: 0xe05a2a, accent: 0xffc23f, belly: 0xffd9a0 },
     shape: 'biped',
-    moves: ['emberbite', 'blazepounce', 'flamehorn', 'swipe'],
+    moves: ['emberbite', 'blazepounce', 'flamehorn', 'manecyclone'],
     dex: 'Its blazing mane never stops crackling. It guards cave mouths from cold winds.',
   },
   zapbun: {
     id: 'zapbun',
     name: 'Zapbun',
     type: 'electric',
-    ability: 'static',
+    ability: 'swiftswim',
     base: { hp: 46, atk: 52, def: 44, spd: 78 },
     catchRate: 100,
     colors: { body: 0xffe066, accent: 0xfff3b0, belly: 0xfffbe6 },
     shape: 'blob',
-    moves: ['sparknip', 'zapzap', 'bump', 'swipe'],
+    moves: ['sparknip', 'zapzap', 'voltcrash', 'quickpounce'],
     dex: 'A round static bunny. Its ears pop with tiny sparks whenever it hops.',
   },
   duneworm: {
@@ -322,19 +346,19 @@ export const SPECIES: Record<string, SpeciesDef> = {
     catchRate: 95,
     colors: { body: 0xd9b382, accent: 0xa67c52, belly: 0xf2e0c2 },
     shape: 'quad',
-    moves: ['pebble', 'rockroll', 'bump', 'swipe'],
+    moves: ['pebble', 'rockroll', 'sandtomb', 'harden'],
     dex: 'It tunnels under warm sand and leaves little rock piles as trail markers.',
   },
   tidebub: {
     id: 'tidebub',
     name: 'Tidebub',
     type: 'water',
-    ability: 'torrent',
+    ability: 'pickup',
     base: { hp: 54, atk: 46, def: 56, spd: 42 },
     catchRate: 100,
     colors: { body: 0x5fc8e8, accent: 0xbde8ff, belly: 0xe8f6ff },
     shape: 'blob',
-    moves: ['splashdash', 'aquajet', 'bump', 'swipe'],
+    moves: ['splashdash', 'aquajet', 'bubbleburst', 'harden'],
     dex: 'A bubbly tide pool dweller. It blows rings of foam to greet passing trainers.',
   },
 };
@@ -342,24 +366,24 @@ export const SPECIES: Record<string, SpeciesDef> = {
 export const STARTERS = ['emberkit', 'tidepup', 'leafling'];
 
 const LEARNSETS: Record<string, { level: number; move: string }[]> = {
-  emberkit: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'willowisp' }, { level: 13, move: 'emberbite' }, { level: 16, move: 'doubletap' }],
-  tidepup: [{ level: 8, move: 'aquajet' }, { level: 10, move: 'harden' }, { level: 13, move: 'doubletap' }, { level: 16, move: 'growl' }],
-  leafling: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'toxicspores' }, { level: 13, move: 'thornwhip' }, { level: 16, move: 'harden' }],
-  blazefang: [{ level: 10, move: 'willowisp' }, { level: 14, move: 'growl' }, { level: 18, move: 'doubletap' }],
-  tidalon: [{ level: 10, move: 'harden' }, { level: 14, move: 'agility' }, { level: 18, move: 'aquajet' }],
-  thornleaf: [{ level: 10, move: 'toxicspores' }, { level: 14, move: 'agility' }, { level: 18, move: 'doubletap' }],
-  sparkit: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'quickpounce' }],
-  pebblo: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'rockroll' }],
-  wispurr: [{ level: 9, move: 'growl' }, { level: 12, move: 'quickpounce' }, { level: 15, move: 'doubletap' }],
-  dewfin: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'agility' }],
-  mossling: [{ level: 9, move: 'toxicspores' }, { level: 12, move: 'harden' }, { level: 15, move: 'growl' }],
-  emberhorn: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'emberbite' }],
-  coralisk: [{ level: 9, move: 'harden' }, { level: 12, move: 'aquajet' }, { level: 15, move: 'growl' }],
-  cindercub: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'emberbite' }],
-  flamemane: [{ level: 10, move: 'growl' }, { level: 14, move: 'doubletap' }, { level: 18, move: 'willowisp' }],
-  zapbun: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'quickpounce' }],
-  duneworm: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'rockroll' }],
-  tidebub: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'agility' }],
+  emberkit: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'willowisp' }, { level: 13, move: 'emberbite' }, { level: 16, move: 'flarefang' }],
+  tidepup: [{ level: 8, move: 'aquajet' }, { level: 10, move: 'harden' }, { level: 13, move: 'bubbleburst' }, { level: 16, move: 'riptide' }],
+  leafling: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'toxicspores' }, { level: 13, move: 'thornwhip' }, { level: 16, move: 'drainbloom' }],
+  sparkit: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'doubletap' }, { level: 18, move: 'voltcrash' }],
+  pebblo: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'rockroll' }, { level: 18, move: 'sandtomb' }],
+  wispurr: [{ level: 9, move: 'growl' }, { level: 12, move: 'quickpounce' }, { level: 15, move: 'doubletap' }, { level: 18, move: 'agility' }],
+  dewfin: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'agility' }, { level: 18, move: 'tidalwave' }],
+  blazefang: [{ level: 10, move: 'willowisp' }, { level: 13, move: 'flarefang' }, { level: 16, move: 'growl' }, { level: 18, move: 'doubletap' }],
+  tidalon: [{ level: 10, move: 'harden' }, { level: 13, move: 'riptide' }, { level: 16, move: 'agility' }, { level: 18, move: 'aquajet' }],
+  thornleaf: [{ level: 10, move: 'toxicspores' }, { level: 13, move: 'drainbloom' }, { level: 16, move: 'growl' }, { level: 18, move: 'agility' }],
+  mossling: [{ level: 9, move: 'toxicspores' }, { level: 12, move: 'harden' }, { level: 15, move: 'rootdrain' }, { level: 18, move: 'growl' }],
+  emberhorn: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'magmacharge' }, { level: 18, move: 'doubletap' }],
+  coralisk: [{ level: 9, move: 'harden' }, { level: 12, move: 'aquajet' }, { level: 15, move: 'tidalwave' }, { level: 18, move: 'growl' }],
+  cindercub: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'doubletap' }, { level: 18, move: 'magmacharge' }],
+  flamemane: [{ level: 10, move: 'growl' }, { level: 14, move: 'doubletap' }, { level: 18, move: 'manecyclone' }, { level: 20, move: 'willowisp' }],
+  zapbun: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'voltcrash' }, { level: 18, move: 'quickpounce' }],
+  duneworm: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'sandtomb' }, { level: 18, move: 'rockroll' }],
+  tidebub: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'bubbleburst' }, { level: 18, move: 'agility' }],
 };
 for (const [id, ls] of Object.entries(LEARNSETS)) {
   if (SPECIES[id]) SPECIES[id].learnset = ls;
