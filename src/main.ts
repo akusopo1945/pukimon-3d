@@ -21,7 +21,7 @@ import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
-import { applyA11y, loadA11y, loadFast, loadKeys, loadQuality, saveA11y, saveFast, saveKeys, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
+import { applyA11y, loadA11y, loadFast, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
 import {
   SAVE_SLOTS,
   createPuki,
@@ -122,6 +122,7 @@ class Game {
   private gradePass: ShaderPass;
   private quality: GraphicsQuality = loadQuality();
   private fast = loadFast();
+  private petHidden = loadPetHidden();
   private follower: THREE.Group | null = null;
   private followerSpecies = '';
   private friendshipSteps = 0;
@@ -273,14 +274,14 @@ class Game {
       this.follower = f;
       this.followerSpecies = want;
     }
-    this.follower.visible = this.mode === 'world' || this.mode === 'dialog';
+    this.follower.visible = !this.petHidden && (this.mode === 'world' || this.mode === 'dialog');
   }
 
   private updateFollowerFrame(dt: number): void {
     const s = this.state;
     const f = this.follower;
     if (!s || !f) return;
-    f.visible = this.mode === 'world' || this.mode === 'dialog';
+    f.visible = !this.petHidden && (this.mode === 'world' || this.mode === 'dialog');
     if (!f.visible) return;
     const tx = s.px - Math.sin(this.player.rotation.y) * 1.25;
     const tz = s.pz - Math.cos(this.player.rotation.y) * 1.25;
@@ -680,6 +681,13 @@ class Game {
           this.battleUI.setFast(v);
           this.overlays.setFast(v);
         },
+        onPetHidden: (hidden) => {
+          this.petHidden = hidden;
+          savePetHidden(hidden);
+          this.audio.sfx.click();
+          this.updateFollower();
+          this.overlays.showToast(hidden ? 'Pukimon tucked into your bag.' : 'Pukimon hopped back out!');
+        },
       },
       this.audio.getSettings(),
       this.activeSlot,
@@ -687,6 +695,7 @@ class Game {
       this.keyMap,
       this.quality,
       this.fast,
+      this.petHidden,
     );
   }
 

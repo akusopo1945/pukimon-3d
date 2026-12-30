@@ -109,3 +109,11 @@ export function loadFast(): boolean {
 export function saveFast(v: boolean): void {
   try { localStorage.setItem('pukimon3d_fast', v ? '1' : '0'); } catch { /* ignore */ }
 }
+
+export function loadPetHidden(): boolean {
+  try { return localStorage.getItem('pukimon3d_pet_hidden') === '1'; } catch { return false; }
+}
+
+export function savePetHidden(v: boolean): void {
+  try { localStorage.setItem('pukimon3d_pet_hidden', v ? '1' : '0'); } catch { /* ignore */ }
+}

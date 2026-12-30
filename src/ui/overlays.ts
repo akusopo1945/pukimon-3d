@@ -26,6 +26,7 @@ export interface MenuCallbacks {
   onKeys: (keys: KeyMap) => void;
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
+  onPetHidden: (hidden: boolean) => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -332,7 +333,7 @@ export class Overlays {
     });
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high', fast = false): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high', fast = false, petHidden = false): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -372,6 +373,8 @@ export class Overlays {
           <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
           <label class="setting-row"><input type="checkbox" data-fast ${fast ? 'checked' : ''}> Fast text</label>
           <span class="sub">Battle & dialog text appears quickly</span>
+          <label class="setting-row"><input type="checkbox" data-pet-hidden ${petHidden ? 'checked' : ''}> Pukimon in bag</label>
+          <span class="sub">Hide your follower as if tucked into your bag</span>
         </div>
         <details class="adv-settings">
           <summary>Accessibility & Controls</summary>
@@ -451,6 +454,10 @@ export class Overlays {
       panel.querySelector<HTMLInputElement>('[data-fast]')!.onchange = (e) => {
         fast = (e.target as HTMLInputElement).checked;
         cb.onFast(fast);
+      };
+      panel.querySelector<HTMLInputElement>('[data-pet-hidden]')!.onchange = (e) => {
+        petHidden = (e.target as HTMLInputElement).checked;
+        cb.onPetHidden(petHidden);
       };
       panel.querySelectorAll<HTMLSelectElement>('[data-key]').forEach((sel) => {
         sel.onchange = () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.1 — Hide follower
+
+- **Pukimon in bag:** pause menu checkbox hides/shows the follower as if tucked into the bag, persisted in `pukimon3d_pet_hidden`; toast feedback and click SFX.
+- **Docs/PWA:** service worker cache `pukimon3d-v7`; README/PRD/changelog/workflow updated; package version 0.9.1.
+- **Verified:** `npm run build` passes; runtime tests pass (including pet-hidden persistence); live URL serves new asset hash and `sw.js` v7.
+
 ## v0.9.0 — Battle depth & companion
 
 - **Battle depth:** PP per move with 0-PP lockout and restore on heal/evolve; STAB ×1.5; move priority (`aquajet`, `quickpounce`); multi-hit (`doubletap` 2–3 hits); status conditions burn/poison/para/sleep with end-of-turn chip damage (max HP/16), burn attack halving, paralysis speed halving and 25% action fail, sleep turn counter; stat stages Atk/Def/Spd ±6 with battle UI arrows; 8 new moves (`growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`).
