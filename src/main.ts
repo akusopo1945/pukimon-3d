@@ -8,6 +8,12 @@ import { buildTrainer, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
 import { Weather } from './engine/weather';
 import { Sky } from './engine/sky';
+import { TitleScene } from './engine/title-scene';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
@@ -15,7 +21,7 @@ import { GameAudio } from './audio';
 import { battleWeatherForMap, calcDamage, chooseEnemyMove, makeWild, mapHasEncounters, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
-import { applyA11y, loadA11y, loadKeys, saveA11y, saveKeys, type A11ySettings, type KeyMap } from './ui/settings';
+import { applyA11y, loadA11y, loadKeys, loadQuality, saveA11y, saveKeys, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
 import {
   SAVE_SLOTS,
   createPuki,
@@ -49,6 +55,29 @@ function typeHex(type: string): number {
 
 const OUTFITS = [0x2f6fdc, 0xe0566f, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
 
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uVignette: { value: 0.42 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
+  },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uVignette;
+    uniform vec3 uTint;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      c.rgb *= uTint;
+      float d = distance(vUv, vec2(0.5));
+      float v = smoothstep(0.78, 0.28, d);
+      c.rgb *= mix(1.0 - uVignette, 1.0, v);
+      c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(1.045));
+      gl_FragColor = c;
+    }`,
+};
+
 class Game {
   private renderer: THREE.WebGLRenderer;
   private worldScene = new THREE.Scene();
@@ -78,12 +107,18 @@ class Game {
   private walkT = 0;
   private stepAccum = 0;
   private encounterCooldown = 0;
-  private titleAngle = 0;
   private activeSlot = 1;
   private hat: THREE.Group;
   private hatBlade: THREE.Group;
   private emoteCooldown = 9;
   private sky: Sky;
+  private titleScene = new TitleScene();
+  private composer: EffectComposer;
+  private renderPass: RenderPass;
+  private bloomPass: UnrealBloomPass;
+  private gradePass: ShaderPass;
+  private quality: GraphicsQuality = loadQuality();
+  private fovTarget = 52;
   private touchMove = { x: 0, y: 0 };
   private footFx: { mesh: THREE.Mesh; life: number; vel: THREE.Vector3 }[] = [];
   private footAccum = 0;
@@ -104,6 +139,15 @@ class Game {
     this.renderer.toneMappingExposure = 1.05;
 
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.worldScene, this.camera);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.86);
+    this.gradePass = new ShaderPass(GradeShader);
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.gradePass);
+    this.composer.addPass(new OutputPass());
+    this.applyQuality(this.quality);
     this.camera.position.set(12, 9, 25);
     this.camera.lookAt(12, 1.6, 10);
 
@@ -176,6 +220,27 @@ class Game {
     }
   }
 
+  private applyQuality(q: GraphicsQuality): void {
+    this.quality = q;
+    saveQuality(q);
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.needsUpdate = true;
+    this.bloomPass.enabled = q === 'high';
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  private renderFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    if (this.quality === 'low') {
+      this.renderer.render(scene, camera);
+      return;
+    }
+    this.renderPass.scene = scene;
+    this.renderPass.camera = camera;
+    this.composer.render();
+  }
+
   private updateHat(): void {
     const s = this.state;
     this.hat.visible = !!s && isHatUnlocked(s) && !!s.flags['hat_equipped'];
@@ -193,6 +258,7 @@ class Game {
       this.overlays.showToast(`Medal earned: ${title}!`);
       this.audio.sfx.confirm();
     }
+    if (newly.length) this.overlays.confetti();
     this.updateHat();
   }
 
@@ -247,11 +313,14 @@ class Game {
 
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.battleScene.resize(window.innerWidth / window.innerHeight);
+      this.titleScene.resize(window.innerWidth / window.innerHeight);
     });
     this.battleScene.resize(window.innerWidth / window.innerHeight);
+    this.titleScene.resize(window.innerWidth / window.innerHeight);
   }
 
   private loadWorld(mapId: string): void {
@@ -291,6 +360,7 @@ class Game {
       this.hemi.intensity = cave ? 0.72 : 1.0;
       this.hemi.color.setHex(cave ? 0x9fb4c8 : 0xdff1ff);
       this.hemi.groundColor.setHex(cave ? 0x2a2622 : 0x4a6b3f);
+      w.setDay(cave ? 0 : 1);
       return;
     }
     const p = w.palette;
@@ -305,6 +375,7 @@ class Game {
     this.hemi.intensity = 0.5 + 0.95 * b;
     this.hemi.color.setHex(p.hemiSky);
     this.hemi.groundColor.setHex(p.hemiGround);
+    w.setDay(b);
   }
 
   private showTitle(): void {
@@ -528,11 +599,15 @@ class Game {
           saveKeys(keys);
           this.overlays.setKeyHints(keys);
         },
+        onQuality: (q) => {
+          this.applyQuality(q);
+        },
       },
       this.audio.getSettings(),
       this.activeSlot,
       this.a11y,
       this.keyMap,
+      this.quality,
     );
   }
 
@@ -696,6 +771,7 @@ class Game {
       this.audio.sfx.confirm();
       this.audio.sfx.giggle();
       this.overlays.showToast('Daily win! +150 coins, +2 Berries');
+      this.overlays.confetti(30);
     } else {
       this.audio.sfx.sadTrombone();
       this.overlays.showToast('So close! Come back tomorrow.');
@@ -836,6 +912,7 @@ class Game {
         await this.overlays.showDialog('Quest Clerk Rani', claimed.map((c) => `${c.title} complete! Received ${c.reward}.`));
         this.audio.sfx.confirm();
         this.overlays.showToast(`Claimed ${claimed.length} quest reward${claimed.length > 1 ? 's' : ''}!`);
+        this.overlays.confetti();
         this.checkMedals(s);
       } else {
         const next = QUESTS.find((q) => !s.flags[`quest_${q.id}`]);
@@ -931,16 +1008,23 @@ class Game {
       this.player.rotation.y = Math.atan2(mx, mz);
       this.walkT += dt * speed * 1.6;
       const sw = Math.sin(this.walkT);
-      this.legs[0].rotation.x = sw * 0.7;
-      this.legs[1].rotation.x = -sw * 0.7;
-      this.arms[0].rotation.x = -sw * 0.55;
-      this.arms[1].rotation.x = sw * 0.55;
+      const amp = running ? 1.15 : 0.75;
+      this.legs[0].rotation.x = sw * 0.7 * amp;
+      this.legs[1].rotation.x = -sw * 0.7 * amp;
+      this.arms[0].rotation.x = -sw * 0.55 * amp;
+      this.arms[1].rotation.x = sw * 0.55 * amp;
+      this.player.rotation.x = running ? 0.07 : 0.02;
     } else {
       const damp = Math.exp(-dt * 12);
       for (const limb of [...this.legs, ...this.arms]) limb.rotation.x *= damp;
+      this.player.rotation.x *= damp;
+      const idle = Math.sin(this.clock.elapsedTime * 2) * 0.035;
+      this.arms[0].rotation.z = 0.05 + idle;
+      this.arms[1].rotation.z = -0.05 - idle;
     }
+    this.fovTarget = running && moved > 0 ? 56 : 52;
 
-    this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * 0.04 : 0, s.pz);
+    this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * (running ? 0.07 : 0.04) : 0, s.pz);
     if (moved > 0) {
       this.footAccum += moved;
       if (this.footAccum > 0.34) {
@@ -1110,6 +1194,11 @@ class Game {
     const k = 1 - Math.exp(-dt * 10);
     this.camera.position.lerp(pos, k);
     this.camera.lookAt(target);
+    const wantFov = this.a11y.reduceMotion ? 52 : this.fovTarget;
+    if (Math.abs(this.camera.fov - wantFov) > 0.05) {
+      this.camera.fov += (wantFov - this.camera.fov) * Math.min(1, dt * 6);
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private shake(amount: number): void {
@@ -1148,6 +1237,11 @@ class Game {
     }
     const p = s.party[activeIdx];
     const bw = battleWeatherForMap(mapId);
+    const curMap = this.world.map;
+    this.battleScene.setArena(curMap.region, !!curMap.cave);
+    this.battleScene.setWeather(bw.weather);
+    this.battleScene.setReduceMotion(this.a11y.reduceMotion);
+    this.battleScene.setTrainerBattle(!!npc?.team);
     this.battleUI.show();
     this.battleUI.setWeather(bw.weather === 'clear' ? null : bw.weather.toUpperCase());
     this.battleUI.setInfo('enemy', enemy);
@@ -1276,10 +1370,13 @@ class Game {
           }
           const itemName = choice === 'orb' ? 'Puki Orb' : 'Great Orb';
           this.audio.sfx.orbThrow();
+          bs.throwOrb('player');
           await bui.message(`You tossed a ${itemName} at ${enemyName()}...`);
+          await sleep(240);
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
             this.audio.sfx.catchOk();
             this.audio.sfx.giggle();
+            this.overlays.confetti();
             if (s.stats) s.stats.catches += 1;
             markDex(enemy.species, 'caught');
             if (s.party.length < 6) {
@@ -1305,7 +1402,7 @@ class Game {
           s.bag.potion -= 1;
           const heal = Math.min(30, p.maxHp - p.hp);
           p.hp += heal;
-          bui.setInfo('player', p);
+          bui.setInfo('player', p, 'happy');
           this.audio.sfx.heal();
           await bui.message(`${pName()} recovered ${heal} HP!`);
         } else if (choice === 'berry') {
@@ -1317,7 +1414,7 @@ class Game {
           s.bag.berry -= 1;
           const heal = Math.min(20, p.maxHp - p.hp);
           p.hp += heal;
-          bui.setInfo('player', p);
+          bui.setInfo('player', p, 'happy');
           this.audio.sfx.heal();
           await bui.message(`${pName()} ate a Berry and recovered ${heal} HP!`);
         }
@@ -1355,6 +1452,7 @@ class Game {
           await bui.message('...but it missed!');
           return { enemyFainted: false, ended: false };
         }
+        if (res.crit) bs.critZoom();
         await bs.lunge('player');
         enemy.hp = Math.max(0, enemy.hp - res.dmg);
         bui.damageNumber('enemy', res.dmg, res.eff, res.crit);
@@ -1365,7 +1463,8 @@ class Game {
         if (res.eff > 1) this.audio.sfx.bonk();
         if (res.crit) this.audio.sfx.giggle();
         await bs.hurt('enemy');
-        bui.setInfo('enemy', enemy);
+        bui.setInfo('enemy', enemy, enemy.hp <= 0 ? 'faint' : 'hurt');
+        if (res.crit) await sleep(70);
         if (res.crit) await bui.message('A critical hit!');
         if (res.eff > 1) await bui.message("It's super effective!");
         else if (res.eff < 1) await bui.message("It's not very effective...");
@@ -1436,6 +1535,7 @@ class Game {
           await bui.message('...but it missed!');
           return false;
         }
+        if (res.crit) bs.critZoom();
         await bs.lunge('enemy');
         p.hp = Math.max(0, p.hp - res.dmg);
         bui.damageNumber('player', res.dmg, res.eff, res.crit);
@@ -1446,7 +1546,8 @@ class Game {
         if (res.eff > 1) this.audio.sfx.bonk();
         if (res.crit) this.audio.sfx.giggle();
         await bs.hurt('player');
-        bui.setInfo('player', p);
+        bui.setInfo('player', p, p.hp <= 0 ? 'faint' : 'hurt');
+        if (res.crit) await sleep(70);
         if (res.crit) await bui.message('A critical hit!');
         if (res.eff > 1) await bui.message("It's super effective!");
         else if (res.eff < 1) await bui.message("It's not very effective...");
@@ -1541,18 +1642,15 @@ class Game {
     this.updateFootFx(dt);
     if (this.hat.visible) this.hatBlade.rotation.y += dt * 9;
     if (this.mode === 'title' || this.mode === 'starter') {
-      this.titleAngle += dt * 0.06;
-      this.camera.position.set(12 + Math.sin(this.titleAngle) * 15, 9, 10 + Math.cos(this.titleAngle) * 15);
-      this.camera.lookAt(12, 1.6, 10);
-      this.world?.update(dt);
-      this.renderer.render(this.worldScene, this.camera);
+      this.titleScene.update(dt, this.a11y.reduceMotion);
+      this.renderFrame(this.titleScene.scene, this.titleScene.camera);
     } else if (this.mode === 'battle') {
       this.battleScene.update(dt);
-      this.renderer.render(this.battleScene.scene, this.battleScene.camera);
+      this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
       if (this.mode === 'world') this.updateWorld(dt);
       this.world?.update(dt);
-      this.renderer.render(this.worldScene, this.camera);
+      this.renderFrame(this.worldScene, this.camera);
     }
   };
 }

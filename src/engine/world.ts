@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { BLOCKED, getMap, tileAt, type MapDef } from '../data/maps';
 import { REGIONS, type RegionPalette } from '../data/regions';
-import { buildTrainer, mat } from './models';
+import { buildCreature, buildTrainer, mat } from './models';
+import { SPECIES } from '../data/species';
+const SPECIES_EXISTS = (id: string) => !!SPECIES[id];
 
 const CHUNK = 32;
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -41,6 +43,19 @@ export class World {
   private dummy = new THREE.Object3D();
   private elapsed = 0;
   private swayUniforms: { value: number }[] = [];
+  private flags: { mesh: THREE.Mesh; phase: number }[] = [];
+  private smokes: { puffs: THREE.Mesh[]; base: THREE.Vector3; phase: number; mat: THREE.MeshBasicMaterial }[] = [];
+  private butterflies: { group: THREE.Group; cx: number; cz: number; r: number; phase: number; speed: number; wings: THREE.Mesh[] }[] = [];
+  private birds: { group: THREE.Group; r: number; phase: number; speed: number; y: number }[] = [];
+  private wilds: { group: THREE.Group; x: number; z: number; tx: number; tz: number; wait: number; phase: number }[] = [];
+  private grassSpots: { x: number; z: number }[] = [];
+  private fireflies: THREE.Points | null = null;
+  private fireflyMat: THREE.PointsMaterial | null = null;
+  private fireflyPos: Float32Array | null = null;
+  private fireflyBase: Float32Array | null = null;
+  private beam: THREE.Group | null = null;
+  private lavaMats: THREE.MeshStandardMaterial[] = [];
+  private torchFlames: { mesh: THREE.Mesh; light: THREE.PointLight | null; phase: number }[] = [];
 
   constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
     this.map = getMap(mapId);
@@ -224,6 +239,10 @@ export class World {
       if (key.includes('|box:') && b.material === mat(this.palette.water, { transparent: true, opacity: 0.82, rough: 0.2 })) {
         this.water.push({ mesh, phase: this.water.length * 1.3 });
       }
+      if (key.includes('|box:') && b.material === mat(this.palette.lava, { emissive: 0xff3a00, rough: 0.4 })) {
+        const m = b.material as THREE.MeshStandardMaterial;
+        if (!this.lavaMats.includes(m)) this.lavaMats.push(m);
+      }
     }
     this.buckets.clear();
   }
@@ -253,6 +272,7 @@ export class World {
       this.npcGroups.push({ group: g, phase: (npc.x * 0.7 + npc.z * 1.3) % 6 });
     }
     this.buildLandmark();
+    this.buildDecor();
     for (const h of this.map.hidden ?? []) {
       if (this.hiddenCollected(h.x, h.z)) continue;
       const mesh = new THREE.Mesh(BOX, mat(0xffcf4a, { emissive: 0xffa000, rough: 0.3 }));
@@ -268,6 +288,148 @@ export class World {
       g.position.set(plot.x + 0.5, 0, plot.z + 0.5);
       this.group.add(g);
       this.gardenMeshes.set(`${plot.x},${plot.z}`, g);
+    }
+  }
+
+  private buildDecor(): void {
+    const map = this.map;
+    const rows = map.rows;
+    const cave = !!map.cave;
+    const indoor = map.id === 'center' || map.id === 'home' || cave;
+    const open: { x: number; z: number }[] = [];
+    const grass: { x: number; z: number }[] = [];
+    const roofs: { x: number; z: number; ch: string }[] = [];
+    for (let z = 1; z < rows.length - 1; z++) {
+      for (let x = 1; x < rows[z].length - 1; x++) {
+        const ch = rows[z][x];
+        if (ch === '.') open.push({ x, z });
+        else if (ch === ',') grass.push({ x, z });
+        else if (ch === 'H' || ch === 'o') roofs.push({ x, z, ch });
+      }
+    }
+    const cx0 = rows[0].length / 2;
+    const cz0 = rows.length / 2;
+    const dist = (p: { x: number; z: number }) => Math.hypot(p.x - cx0, p.z - cz0);
+    open.sort((a, b) => dist(a) - dist(b));
+
+    if (!indoor && !cave) {
+      // flags on roofs
+      for (let i = 0; i < roofs.length && this.flags.length < 6; i++) {
+        const r = roofs[i];
+        if ((r.x + r.z) % 2 !== 0) continue;
+        const pole = new THREE.Mesh(BOX, mat(0x6b4a2f));
+        pole.scale.set(0.06, 1.1, 0.06);
+        pole.position.set(0, 0, 0);
+        const flag = new THREE.Mesh(BOX, mat(r.ch === 'o' ? 0xffcf4a : 0xff6f91, { emissive: 0x552200 }));
+        flag.scale.set(0.55, 0.34, 0.04);
+        flag.position.set(0.3, 0, 0);
+        const fg = new THREE.Group();
+        fg.position.set(r.x + 0.5, 2.95, r.z + 0.5);
+        fg.add(pole, flag);
+        flag.position.set(0.3, 0.35, 0);
+        this.group.add(fg);
+        this.flags.push({ mesh: flag, phase: (r.x + r.z) * 0.7 });
+      }
+      // chimney smoke
+      for (let i = 0; i < roofs.length && this.smokes.length < 4; i++) {
+        const r = roofs[i];
+        if (r.ch !== 'H') continue;
+        const sm = new THREE.MeshBasicMaterial({ color: 0xd8dde4, transparent: true, opacity: 0.35, depthWrite: false });
+        const puffs: THREE.Mesh[] = [];
+        for (let j = 0; j < 4; j++) {
+          const puff = new THREE.Mesh(SPHERE, sm);
+          puff.scale.setScalar(0.28 + j * 0.1);
+          puff.visible = false;
+          this.group.add(puff);
+          puffs.push(puff);
+        }
+        this.smokes.push({ puffs, base: new THREE.Vector3(r.x + 0.75, 2.55, r.z + 0.35), phase: this.smokes.length * 1.7, mat: sm });
+      }
+      // butterflies
+      for (let i = 0; i < Math.min(8, open.length); i++) {
+        const spot = open[(i * 5 + 3) % open.length];
+        const g = new THREE.Group();
+        const col = [0xffd6e6, 0xfff2a8, 0xbfe9ff, 0xd9b8ff][i % 4];
+        const wmat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+        const wingGeo = new THREE.PlaneGeometry(0.26, 0.2);
+        const wl = new THREE.Mesh(wingGeo, wmat);
+        const wr = new THREE.Mesh(wingGeo, wmat);
+        wl.position.x = -0.14;
+        wr.position.x = 0.14;
+        g.add(wl, wr);
+        g.position.set(spot.x + 0.5, 1.1 + (i % 3) * 0.25, spot.z + 0.5);
+        this.group.add(g);
+        this.butterflies.push({ group: g, cx: spot.x + 0.5, cz: spot.z + 0.5, r: 1.2 + (i % 3) * 0.6, phase: i * 1.3, speed: 0.7 + (i % 4) * 0.15, wings: [wl, wr] });
+      }
+      // birds
+      for (let i = 0; i < 3; i++) {
+        const g = new THREE.Group();
+        const wm = mat(0x2b3440);
+        const body = new THREE.Mesh(BOX, wm);
+        body.scale.set(0.12, 0.08, 0.38);
+        const wl = new THREE.Mesh(BOX, wm);
+        wl.scale.set(0.7, 0.05, 0.22);
+        wl.position.set(-0.36, 0.05, 0);
+        wl.rotation.z = 0.28;
+        const wr = new THREE.Mesh(BOX, wm);
+        wr.scale.set(0.7, 0.05, 0.22);
+        wr.position.set(0.36, 0.05, 0);
+        wr.rotation.z = -0.28;
+        g.add(body, wl, wr);
+        this.group.add(g);
+        this.birds.push({ group: g, r: 11 + i * 4, phase: i * 2.1, speed: 0.16 + i * 0.03, y: 8.5 + i * 1.2 });
+      }
+      // fireflies
+      const n = 90;
+      const pos = new Float32Array(n * 3);
+      const base = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        base[i * 3] = (Math.random() - 0.5) * Math.min(52, rows[0].length - 4);
+        base[i * 3 + 1] = 0.7 + Math.random() * 2.8;
+        base[i * 3 + 2] = (Math.random() - 0.5) * Math.min(52, rows.length - 4);
+      }
+      pos.set(base);
+      const fg = new THREE.BufferGeometry();
+      fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.fireflyMat = new THREE.PointsMaterial({ color: 0xfff2a8, size: 0.32, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      this.fireflies = new THREE.Points(fg, this.fireflyMat);
+      this.fireflies.position.set(cx0, 0, cz0);
+      this.fireflies.frustumCulled = false;
+      this.group.add(this.fireflies);
+      this.fireflyPos = pos;
+      this.fireflyBase = base;
+    }
+
+    if (cave) {
+      const spots = open.slice(0, 2);
+      for (const sp of spots) {
+        const post = new THREE.Mesh(BOX, mat(0x4a3526));
+        post.scale.set(0.14, 1.5, 0.14);
+        post.position.set(sp.x + 0.5, 0.75, sp.z + 0.5);
+        const flame = new THREE.Mesh(SPHERE, mat(0xffb347, { emissive: 0xff6a2a }));
+        flame.scale.setScalar(0.42);
+        flame.position.set(sp.x + 0.5, 1.65, sp.z + 0.5);
+        const light = new THREE.PointLight(0xff9a4a, 2.2, 7, 2);
+        light.position.set(sp.x + 0.5, 1.8, sp.z + 0.5);
+        this.group.add(post, flame, light);
+        this.torchFlames.push({ mesh: flame, light, phase: sp.x + sp.z });
+      }
+    }
+
+    // wild Pukimon wandering in tall grass
+    if (grass.length > 0) {
+      const species = cave ? ['duneworm', 'mossling', 'zapbun'] : map.region === 'mosswood' ? ['mossling', 'leafling', 'cindercub'] : map.region === 'ember' ? ['emberhorn', 'cindercub', 'duneworm'] : map.region === 'tidal' ? ['dewfin', 'tidebub', 'tidepup'] : ['wispurr', 'sparkit', 'pebblo'];
+      this.grassSpots = grass;
+      for (let i = 0; i < 5; i++) {
+        const spot = grass[(i * 37 + 11) % grass.length];
+        const spId = species[i % species.length];
+        if (!SPECIES_EXISTS(spId)) continue;
+        const g = buildCreature(spId);
+        g.scale.setScalar(0.52);
+        g.position.set(spot.x + 0.5, 0.05, spot.z + 0.5);
+        this.group.add(g);
+        this.wilds.push({ group: g, x: spot.x + 0.5, z: spot.z + 0.5, tx: spot.x + 0.5, tz: spot.z + 0.5, wait: 1 + i * 0.8, phase: i * 1.4 });
+      }
     }
   }
 
@@ -357,6 +519,14 @@ export class World {
       add(CYL, 0x16202b, 0, 5.35, 0, 1.9, 0.4, 1.9);
       add(CYL, 0xffcf4a, 0, 5.85, 0, 1.2, 0.7, 1.2, { emissive: 0xffb000 });
       add(CONE, 0xe0566f, 0, 6.7, 0, 1.8, 1.2, 1.8);
+      const beam = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+      cone.rotation.z = Math.PI / 2;
+      cone.position.x = 4.4;
+      beam.add(cone);
+      beam.position.set(0, 5.9, 0);
+      g.add(beam);
+      this.beam = beam;
     }
     g.position.set(spot.x + 0.5, 0, spot.z + 0.5);
     this.group.add(g);
@@ -397,18 +567,96 @@ export class World {
     onProgress(1);
   }
 
+  setDay(b: number): void {
+    if (this.fireflyMat) this.fireflyMat.opacity = Math.max(0, 1 - b * 1.5) * 0.9;
+    if (this.beam) this.beam.visible = b < 0.45;
+  }
+
   update(dt: number): void {
     this.elapsed += dt;
-    for (const u of this.swayUniforms) u.value = this.elapsed;
+    const t = this.elapsed;
+    for (const u of this.swayUniforms) u.value = t;
     for (const w of this.water) {
-      w.mesh.position.y = Math.sin(this.elapsed * 1.9 + w.phase) * 0.03;
+      w.mesh.position.y = Math.sin(t * 1.9 + w.phase) * 0.045;
     }
     for (const n of this.npcGroups) {
-      n.group.position.y = Math.sin(this.elapsed * 1.8 + n.phase) * 0.025;
+      n.group.position.y = Math.sin(t * 1.8 + n.phase) * 0.025;
     }
     for (const h of this.hiddenMeshes.values()) {
-      h.mesh.rotation.y = this.elapsed * 1.4 + h.phase;
-      h.mesh.position.y = 0.45 + Math.sin(this.elapsed * 3 + h.phase) * 0.1;
+      h.mesh.rotation.y = t * 1.4 + h.phase;
+      h.mesh.position.y = 0.45 + Math.sin(t * 3 + h.phase) * 0.1;
+    }
+    for (const f of this.flags) {
+      f.mesh.rotation.y = Math.sin(t * 3.1 + f.phase) * 0.35;
+      f.mesh.rotation.z = Math.sin(t * 4.2 + f.phase) * 0.08;
+    }
+    for (const s of this.smokes) {
+      for (let i = 0; i < s.puffs.length; i++) {
+        const k = (t * 0.32 + s.phase + i / s.puffs.length) % 1;
+        const p = s.puffs[i];
+        p.visible = true;
+        p.position.set(s.base.x + Math.sin(k * 5 + i) * 0.18, s.base.y + k * 1.8, s.base.z + Math.cos(k * 4 + i) * 0.15);
+        p.scale.setScalar(0.22 + k * 0.65);
+      }
+      s.mat.opacity = 0.32 * Math.max(0, 1 - (t * 0.32 + s.phase) % 1);
+    }
+    for (const b of this.butterflies) {
+      const a = t * b.speed + b.phase;
+      b.group.position.set(b.cx + Math.cos(a) * b.r, 0.95 + Math.sin(t * 2.2 + b.phase) * 0.35, b.cz + Math.sin(a * 1.3) * b.r);
+      b.group.rotation.y = -a;
+      const flap = Math.sin(t * 16 + b.phase) * 0.7;
+      b.wings[0].rotation.y = flap;
+      b.wings[1].rotation.y = -flap;
+    }
+    for (const b of this.birds) {
+      const a = t * b.speed + b.phase;
+      b.group.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * 0.7 + b.phase) * 0.6, Math.sin(a) * b.r);
+      b.group.rotation.y = -a + Math.PI / 2;
+      const flap = Math.sin(t * 6 + b.phase) * 0.25;
+      b.group.children[1].rotation.z = 0.28 + flap;
+      b.group.children[2].rotation.z = -0.28 - flap;
+    }
+    if (this.beam) this.beam.rotation.y = t * 0.7;
+    for (const m of this.lavaMats) m.emissiveIntensity = 0.45 + Math.sin(t * 2.1) * 0.18;
+    for (const f of this.torchFlames) {
+      const fl = 0.75 + Math.sin(t * 11 + f.phase) * 0.18 + Math.sin(t * 23 + f.phase * 2) * 0.08;
+      f.mesh.scale.setScalar(0.42 * fl);
+      if (f.light) f.light.intensity = 2.2 * fl;
+    }
+    if (this.fireflies && this.fireflyPos && this.fireflyBase && this.fireflyMat && this.fireflyMat.opacity > 0.02) {
+      const pos = this.fireflyPos;
+      const base = this.fireflyBase;
+      for (let i = 0; i < pos.length / 3; i++) {
+        const ix = i * 3;
+        pos[ix] = base[ix] + Math.sin(t * 0.8 + i) * 1.1;
+        pos[ix + 1] = base[ix + 1] + Math.sin(t * 1.3 + i * 2.1) * 0.45;
+        pos[ix + 2] = base[ix + 2] + Math.cos(t * 0.7 + i * 0.7) * 1.1;
+      }
+      (this.fireflies.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    }
+    for (const w of this.wilds) {
+      w.wait -= dt;
+      const dx = w.tx - w.x;
+      const dz = w.tz - w.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.08) {
+        if (w.wait <= 0 && this.grassSpots.length) {
+          const sp = this.grassSpots[Math.floor(Math.random() * this.grassSpots.length)];
+          w.tx = sp.x + 0.5;
+          w.tz = sp.z + 0.5;
+          w.wait = 2 + Math.random() * 3;
+        }
+      } else {
+        const sp = 0.7;
+        w.x += (dx / d) * sp * dt;
+        w.z += (dz / d) * sp * dt;
+        w.group.rotation.y = Math.atan2(dx, dz);
+        w.group.position.y = 0.05 + Math.abs(Math.sin(t * 9 + w.phase)) * 0.12;
+      }
+      w.group.position.x = w.x;
+      w.group.position.z = w.z;
+      const tail = w.group.userData.tail as THREE.Group | null | undefined;
+      if (tail) tail.rotation.y = Math.sin(t * 4 + w.phase) * 0.3;
     }
   }
 

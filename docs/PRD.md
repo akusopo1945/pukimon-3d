@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.7.0 · Status: active prototype
+Version 0.8.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -136,6 +136,16 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Accessibility:** `pukimon3d_a11y` stores reduceMotion/largeText/contrast, applied as root classes `a11y-reduce-motion`, `a11y-large-text`, `a11y-contrast`; reduce motion suppresses camera shake; key remap `pukimon3d_keys` for interact/fish/journal/map/sound/menu with validated defaults; HUD hint bar and menu button update live.
 - **PWA:** service worker cache bumped to `pukimon3d-v4`.
 
+## 5.15 Visual & animation overhaul (v0.8.0)
+
+- **Post-processing:** `EffectComposer` + `RenderPass` + `UnrealBloomPass` + custom `GradeShader` (vignette/contrast/tint) + `OutputPass`; graphics quality `low` (direct render, pixelRatio 1, no shadows), `medium` (grade + vignette, no bloom, pixelRatio ≤1.5), `high` (bloom + all effects, pixelRatio ≤2), persisted in `pukimon3d_gfx`.
+- **Title diorama:** `TitleScene` floating island with animated starter, waving trainer, clouds and sparkles behind translucent title/starter overlays.
+- **Living world:** roof flags waving, chimney smoke puffs, flapping butterflies, circling birds, additive night fireflies, pulsing lava emissive, flickering cave torches with point lights, rotating lighthouse beam at night, wandering wild Pukimon in tall grass (visual only); `World.setDay(b)` drives night elements.
+- **Character animation:** creature rigs expose `userData.tail`, `userData.ears`, `userData.eyes` for tail wag, ear twitch, blink and breathing; trainer limbs animate walk/run with speed-scaled swing, idle arm sway and forward lean; battle trainers throw on send-out/capture.
+- **Battle cinematics:** `BattleScene.setArena(region, cave)` builds biome arenas (palmwind, mosswood, ember lava ring, tidal sea ring, cave rocks + torches); `setWeather` drives 3D rain/storm/sun/petal particles; `moveFx` adds arcing projectiles and electric bolts; `burst`/`sparkle`/`sendOut`/`throwOrb` add expanding impact rings; `critZoom()` and hit-stop; dynamic camera sway/cinematics.
+- **UI juice:** SVG portraits with `normal|hurt|happy|faint|blink` expressions used in battle; battle HUD slide-in/hurt-shake; typewriter battle and dialog text (click to complete); iris region transition + animated title card ring; confetti on catch/medal/quest/minigame; HP low pulse; dialog slide-in; dynamic camera FOV on sprint; all motion respects `a11y-reduce-motion`.
+- **PWA/docs:** service worker cache `pukimon3d-v5`; README/PRD/changelog/workflow updated; package version 0.8.0.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -154,4 +164,4 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 9. Roadmap
 
-- **Later:** trading/battle link, leaderboards, more regions/dungeons, manual browser QA pass and economy/level balance tuning.
+- **Later:** trading/battle link, leaderboards, more regions/dungeons, manual browser QA pass and economy/level balance tuning, further animation polish from browser feedback.

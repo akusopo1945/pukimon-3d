@@ -13,6 +13,7 @@ export class Cinematics {
     this.root = document.createElement('div');
     this.root.className = 'cine-black hidden';
     this.root.innerHTML = `
+      <div class="cine-iris"></div>
       <div class="cine-title hidden">
         <div class="cine-kicker">NOW ENTERING</div>
         <h1 data-h></h1>
@@ -49,6 +50,9 @@ export class Cinematics {
     // force reflow so the opacity transition plays
     void this.root.offsetWidth;
     this.root.classList.add('fade-in');
+    this.root.classList.remove('iris-in');
+    void this.root.offsetWidth;
+    this.root.classList.add('iris-in');
     await this.wait(420);
   }
 
@@ -101,7 +105,7 @@ export class Cinematics {
   }
 
   async fadeFromBlack(): Promise<void> {
-    this.root.classList.remove('fade-in');
+    this.root.classList.remove('fade-in', 'iris-in');
     this.root.classList.add('fade-out');
     await this.wait(520);
     this.root.classList.add('hidden');
@@ -110,7 +114,7 @@ export class Cinematics {
 
   hardHide(): void {
     this.root.classList.add('hidden');
-    this.root.classList.remove('fade-in', 'fade-out');
+    this.root.classList.remove('fade-in', 'fade-out', 'iris-in');
     this.titleEl.classList.add('hidden');
     this.loadEl.classList.add('hidden');
   }

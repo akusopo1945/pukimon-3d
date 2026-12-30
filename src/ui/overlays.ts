@@ -6,7 +6,7 @@ import type { AudioSettings } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
 import { QUESTS } from '../game/quests';
-import { KEY_OPTIONS, keyLabel, type A11ySettings, type KeyMap } from './settings';
+import { KEY_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap } from './settings';
 
 export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
@@ -24,6 +24,7 @@ export interface MenuCallbacks {
   onAudio: (settings: AudioSettings) => void;
   onA11y: (settings: A11ySettings) => void;
   onKeys: (keys: KeyMap) => void;
+  onQuality: (q: GraphicsQuality) => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -46,7 +47,7 @@ export class Overlays {
 
   showTitle(slots: { slot: number; exists: boolean; label: string }[], onNew: (slot: number) => void, onContinue: (slot: number) => void): void {
     const el = document.createElement('div');
-    el.className = 'overlay';
+    el.className = 'overlay title-overlay';
     const rows = slots.map((sl) => `
       <div class="menu-row slot-row">
         <div class="info"><b>Slot ${sl.slot}</b><div class="sub">${sl.exists ? sl.label : 'Empty slot'}</div></div>
@@ -75,7 +76,7 @@ export class Overlays {
 
   showStarter(onPick: (id: string) => void): void {
     const el = document.createElement('div');
-    el.className = 'overlay';
+    el.className = 'overlay title-overlay starter-overlay';
     const cards = STARTERS.map((id) => {
       const sp = SPECIES[id];
       const typeColor = TYPE_COLORS[sp.type];
@@ -250,6 +251,23 @@ export class Overlays {
     window.setTimeout(() => t.remove(), 2800);
   }
 
+  confetti(count = 46): void {
+    if (document.documentElement.classList.contains('a11y-reduce-motion')) return;
+    const colors = ['#ffcf4a', '#ff6f91', '#4ad8ff', '#5fe08a', '#c79bff', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('i');
+      p.className = 'confetti';
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = `${Math.random() * 0.25}s`;
+      p.style.animationDuration = `${1.1 + Math.random() * 0.9}s`;
+      p.style.setProperty('--drift', `${(Math.random() - 0.5) * 180}px`);
+      p.style.transform = `rotate(${Math.random() * 360}deg)`;
+      this.root.append(p);
+      window.setTimeout(() => p.remove(), 2300);
+    }
+  }
+
   showDialog(name: string, lines: string[]): Promise<void> {
     if (lines.length === 0) return Promise.resolve();
     return new Promise((resolve) => {
@@ -259,13 +277,36 @@ export class Overlays {
       el.querySelector<HTMLElement>('.dialog-name')!.textContent = name;
       const textEl = el.querySelector<HTMLElement>('.dialog-text')!;
       let idx = 0;
-      const render = () => { textEl.textContent = lines[idx]; };
+      let timer = 0;
+      let typing = false;
+      const reduce = document.documentElement.classList.contains('a11y-reduce-motion');
+      const render = () => {
+        const full = lines[idx];
+        if (timer) window.clearInterval(timer);
+        if (reduce || full.length < 4) { textEl.textContent = full; typing = false; return; }
+        typing = true;
+        let n = 0;
+        textEl.textContent = '';
+        timer = window.setInterval(() => {
+          n += 1;
+          textEl.textContent = full.slice(0, n);
+          if (n >= full.length) { window.clearInterval(timer); timer = 0; typing = false; }
+        }, 20);
+      };
       const cleanup = () => {
+        if (timer) window.clearInterval(timer);
         window.removeEventListener('keydown', onKey, true);
         el.remove();
         resolve();
       };
       const advance = () => {
+        if (typing) {
+          if (timer) window.clearInterval(timer);
+          timer = 0;
+          typing = false;
+          textEl.textContent = lines[idx];
+          return;
+        }
         idx += 1;
         if (idx >= lines.length) cleanup();
         else render();
@@ -284,7 +325,7 @@ export class Overlays {
     });
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high'): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -332,6 +373,12 @@ export class Overlays {
             <span class="sub">Scales UI larger</span>
             <label class="setting-row"><input type="checkbox" data-a11y-contrast ${a11y.contrast ? 'checked' : ''}> High contrast</label>
             <span class="sub">Stronger borders and brighter text</span>
+            <label class="setting-row">Graphics quality</label>
+            <select class="quality-select" data-quality>
+              <option value="low" ${quality === 'low' ? 'selected' : ''}>Low (fastest)</option>
+              <option value="medium" ${quality === 'medium' ? 'selected' : ''}>Medium (grading + vignette)</option>
+              <option value="high" ${quality === 'high' ? 'selected' : ''}>High (bloom + all effects)</option>
+            </select>
           </div>
           <div class="key-grid">
             ${([['interact', 'Interact'], ['fish', 'Fish'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
@@ -389,6 +436,9 @@ export class Overlays {
       panel.querySelectorAll<HTMLInputElement>('[data-a11y-motion],[data-a11y-text],[data-a11y-contrast]').forEach((inp) => {
         inp.onchange = () => cb.onA11y(a11yNow());
       });
+      panel.querySelector<HTMLSelectElement>('[data-quality]')!.onchange = (e) => {
+        cb.onQuality((e.target as HTMLSelectElement).value as GraphicsQuality);
+      };
       panel.querySelectorAll<HTMLSelectElement>('[data-key]').forEach((sel) => {
         sel.onchange = () => {
           const next: KeyMap = { ...keys };

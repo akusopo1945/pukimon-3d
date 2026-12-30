@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.7.0
+- **Version:** 0.8.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -28,7 +28,7 @@ npm run preview  # serve dist/
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
-| Menu | Music/SFX toggles + volume sliders, Outfit, 3 save slots, Export/Import, Medals |
+| Menu | Music/SFX toggles + volume, Outfit, graphics quality, accessibility, key remap, 3 save slots, Export/Import, Medals |
 | Touch | Virtual joystick + E/F/M buttons on coarse-pointer devices |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save, accessibility & key remap) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
@@ -58,6 +58,7 @@ npm run preview  # serve dist/
 - **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
 - **Maps (10):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables + 2 cave dungeons (Mossy Cave, Ember Mine).
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.
+- **Visual & animation overhaul (v0.8.0):** post-processing pipeline (bloom, color grading, vignette) with Low/Medium/High graphics quality; animated 3D title diorama with starter, trainer and clouds; living world (waving flags, chimney smoke, butterflies, circling birds, night fireflies, pulsing lava, flickering cave torches, rotating lighthouse beam, wild Pukimon wandering in tall grass); procedural character animation (tail wag, ear twitch, breathing, blinking, trainer arm swing/run lean, throw pose); battle cinematics (per-biome 3D arenas, 3D weather particles, projectile arcs, electric bolts, impact rings, crit zoom, hit-stop, dynamic camera); expressive SVG portraits (hurt/happy/faint), battle HUD slide-ins, typewriter battle/dialog text, iris region transitions, animated title card, confetti, HP low pulse, dynamic FOV on sprint; reduces motion and respects accessibility settings.
 - **Gameplay depth (v0.7.0):** trainer sightline auto-challenges; rematch scaling (+2 levels per rematch, capped 40, scaled rewards); 5 side quests claimed from Quest Clerk Rani; 2 cave dungeons with dark lighting/fog, keeper bosses, and guide NPCs; held items and Evolution Stone; accessibility settings (reduce motion, large text, high contrast) and remappable action keys persisted in localStorage; dynamic HUD key hints.
 - **Visual polish (v0.6.0):** rounded low-poly Pukimon with type-specific ears/tails/crests, blinking eyes, rounded stylized trainers with hair/skin/hat/backpack variety and 5-color outfit switching; SVG species portraits in starter picker, HUD, menu, box, and battle; self-hosted Fredoka font; glassmorphism panels, animated menus, gradient HP/XP bars, SVG item/UI icons, battle intro banners; gradient sky dome with stars and drifting clouds; toon-ish rim light, ACES tone mapping, swaying grass, foamy animated water, per-type move FX (fire/water/grass/spark/rock), evolution sparkles, footstep dust, and region landmarks (giant tree, volcano, lighthouse).
 - **Audio & juice:** procedural chiptune themes per region + battle/center/title, SFX set (including silly cartoon boing/bonk/slide-whistle/giggle), separate music/SFX volume sliders + toggles, damage numbers, critical hits, hit flash, type-colored particle bursts, camera shake, lunge/hurt/faint animations, evolution and Warden battle camera cinematics.
@@ -91,6 +92,7 @@ src/
   engine/
     models.ts             rounded procedural Pukimon + customizable trainer meshes
     sky.ts                gradient sky dome, stars, drifting clouds
+    title-scene.ts        animated 3D title diorama
     world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
     battle-scene.ts       battle arena scene + animations, shake, particle bursts
     weather.ts            region-themed particle weather system
@@ -99,7 +101,7 @@ src/
     battle-ui.ts          battle HUD, banners, portraits, menus, damage numbers, flash
     portraits.ts          procedural SVG species portraits
     icons.ts              inline SVG UI/item icons
-    settings.ts           accessibility + key remap persistence
+    settings.ts           accessibility, key remap, graphics quality persistence
     cinematics.ts         fade-to-black transitions, loading bar, region title cards
 public/                   PWA manifest, service worker, icon, Fredoka font (OFL)
 docs/                     PRD, changelog, workflow, reverse-engineering notes

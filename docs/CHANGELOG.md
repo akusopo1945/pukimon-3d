@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.0 — Visual & animation overhaul
+
+- **Post-processing & quality:** EffectComposer pipeline with UnrealBloom, custom color-grade/vignette shader and OutputPass; Low/Medium/High graphics quality selector in pause menu persisted in `pukimon3d_gfx` (controls bloom, shadows, pixel ratio).
+- **Title diorama:** new `TitleScene` floating island with animated starter, waving trainer, clouds and sparkles behind translucent title/starter overlays.
+- **Living world:** waving roof flags, chimney smoke, butterflies, circling birds, night fireflies, pulsing lava, flickering cave torches with lights, rotating lighthouse beam, wild Pukimon wandering tall grass.
+- **Character & battle animation:** creature tail/ear/breath/blink rigs; trainer run swing, idle sway, lean and throw pose; biome battle arenas (palmwind/mosswood/ember/tidal/cave) with torches and sea/lava rings; 3D battle weather particles; projectile arcs, electric bolts, impact rings, crit zoom, hit-stop; capture orb throw.
+- **UI & transitions:** expressive SVG portraits (hurt/happy/faint), battle HUD slide-ins and hurt shake, typewriter battle/dialog text, iris transition + animated title card, confetti on catch/medal/quest/minigame, HP low pulse, sprint FOV kick; reduce-motion respected.
+- **Docs/PWA:** service worker cache `pukimon3d-v5`; README/PRD/changelog/workflow updated; package version 0.8.0.
+- **Verified:** build passes; runtime tests pass for all 10 World builds with decor, TitleScene, BattleScene arena/weather/FX/animations, portrait expressions, quality persistence; prior map BFS and v0.7 runtime tests still pass.
+
 ## v0.7.0 — Gameplay depth & accessibility
 
 - **Trainer sightline:** trainers with teams spot the player within 4.2 tiles and auto-challenge (4s cooldown); post-battle dialog reflects rematches.

@@ -4,6 +4,20 @@ export interface A11ySettings {
   contrast: boolean;
 }
 
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+export function loadQuality(): GraphicsQuality {
+  try {
+    const q = localStorage.getItem('pukimon3d_gfx');
+    if (q === 'low' || q === 'medium' || q === 'high') return q;
+  } catch { /* ignore */ }
+  return 'high';
+}
+
+export function saveQuality(q: GraphicsQuality): void {
+  try { localStorage.setItem('pukimon3d_gfx', q); } catch { /* ignore */ }
+}
+
 export interface KeyMap {
   interact: string;
   fish: string;

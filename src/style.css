@@ -271,3 +271,79 @@ html.a11y-contrast .sub, html.a11y-contrast .hint-bar, html.a11y-contrast .dex {
 html.a11y-contrast .battle-msg { color: #ffffff !important; }
 html.a11y-contrast .battle-msg .more { color: #ffcf4a !important; }
 html.a11y-contrast .interact-prompt, html.a11y-contrast .toast { background: #000 !important; color: #fff !important; border-color: #fff !important; }
+
+/* ===== v0.8.0 Visual & Animation Overhaul ===== */
+/* Title diorama overlay */
+.overlay.title-overlay {
+  background: radial-gradient(circle at 50% 42%, rgba(8,16,28,.10) 0%, rgba(8,16,28,.42) 55%, rgba(4,8,14,.86) 100%);
+  backdrop-filter: none;
+  justify-content: space-between;
+  padding: 34px 20px 20px;
+}
+.title-overlay .title-logo { animation: titleFloat 4.5s ease-in-out infinite; }
+.title-overlay .title-logo h1 {
+  background: linear-gradient(180deg, #fff3b8 0%, #ffcf4a 48%, #ff9a3a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; filter: drop-shadow(0 6px 0 rgba(140,86,10,.9)) drop-shadow(0 14px 24px rgba(0,0,0,.55));
+  letter-spacing: 5px;
+}
+.title-overlay .title-logo h1 span { background: linear-gradient(180deg, #d8f4ff, #7fd3ff 55%, #3f9fe0); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 0 rgba(26,84,128,.9)) drop-shadow(0 14px 24px rgba(0,0,0,.55)); text-shadow: none; }
+.title-overlay .title-logo p { text-shadow: 0 2px 10px rgba(0,0,0,.8); letter-spacing: 2px; }
+.title-overlay .panel { max-width: 620px; box-shadow: 0 16px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18), 0 0 44px rgba(255,207,74,.16); }
+.title-overlay .title-foot { text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+@keyframes titleFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+/* Battle entrance & expression animations */
+.battle-ui.enter .battle-info.enemy { animation: slideInLeft .45s cubic-bezier(.2,1.1,.3,1) both; }
+.battle-ui.enter .battle-info.player { animation: slideInRight .45s cubic-bezier(.2,1.1,.3,1) both; }
+.battle-ui.enter .battle-bottom { animation: slideInUp .45s cubic-bezier(.2,1.1,.3,1) both; }
+@keyframes slideInLeft { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+@keyframes slideInRight { from { opacity: 0; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+@keyframes slideInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+.battle-info.hurt-shake { animation: hurtShake .34s ease-out; }
+@keyframes hurtShake { 0% { transform: translateX(0); } 20% { transform: translateX(-7px) rotate(-1deg); } 45% { transform: translateX(6px) rotate(1deg); } 70% { transform: translateX(-3px); } 100% { transform: translateX(0); } }
+.battle-info .portrait-sm { transition: transform .15s; }
+.battle-info .portrait-sm.expr-hurt { transform: scale(1.08) rotate(-3deg); }
+.battle-info .portrait-sm.expr-faint { filter: grayscale(.7) brightness(.85); transform: rotate(8deg) scale(.94); }
+.battle-info .portrait-sm.expr-happy { transform: scale(1.08) translateY(-2px); }
+.battle-menu { animation: menuPop .18s ease-out; }
+@keyframes menuPop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.battle-msg span:first-child { min-height: 1.35em; display: inline-block; }
+.hpbar.low > i { animation: hpPulse .9s ease-in-out infinite; }
+@keyframes hpPulse { 50% { filter: brightness(1.35); box-shadow: 0 0 14px rgba(255,107,94,.9); } }
+
+/* Cinematics iris + title card silhouette */
+.cine-iris { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0 42%, rgba(255,207,74,.16) 43%, rgba(0,0,0,0) 44%); opacity: 0; }
+.cine-black.iris-in .cine-iris { animation: irisRing .55s ease-out both; }
+@keyframes irisRing { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(2.4); } }
+.cine-title { position: relative; overflow: hidden; }
+.cine-title::before { content: ''; position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; margin: -190px 0 0 -170px; border-radius: 50%; border: 2px solid rgba(255,207,74,.22); box-shadow: 0 0 0 28px rgba(255,207,74,.06), 0 0 0 70px rgba(255,207,74,.035); animation: cineRing 3.5s ease-in-out infinite; pointer-events: none; }
+@keyframes cineRing { 0%,100% { transform: scale(.94); opacity: .55; } 50% { transform: scale(1.06); opacity: .95; } }
+.cine-title h1 { position: relative; animation: cineTitleIn .8s cubic-bezier(.2,1.1,.3,1) both; }
+.cine-title p, .cine-title .cine-kicker, .cine-title .cine-skip { position: relative; }
+@keyframes cineTitleIn { from { opacity: 0; letter-spacing: 18px; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+.cine-title::after { content: ''; position: absolute; left: 50%; bottom: -30px; width: 520px; height: 120px; transform: translateX(-50%); background: radial-gradient(ellipse at 50% 100%, rgba(255,207,74,.18), transparent 68%); pointer-events: none; }
+
+/* Dialog polish */
+.dialog-box { animation: dialogIn .22s cubic-bezier(.2,1.15,.3,1); }
+@keyframes dialogIn { from { opacity: 0; transform: translateX(-50%) translateY(14px); } to { opacity: 1; transform: translateX(-50%); } }
+.dialog-text { letter-spacing: .2px; }
+
+/* Confetti */
+.confetti { position: fixed; top: -16px; width: 9px; height: 14px; border-radius: 2px; z-index: 90; pointer-events: none; animation: confettiFall linear forwards; }
+@keyframes confettiFall { 0% { opacity: 1; transform: translate(0,0) rotate(0); } 100% { opacity: 0; transform: translate(var(--drift, 0px), 108vh) rotate(680deg); } }
+
+/* Quality select + subtle UI polish */
+.quality-select { background: #16202b; color: #f4f1e8; border: 2px solid #3a5168; border-radius: 8px; padding: 5px 8px; font: 700 13px 'Fredoka', sans-serif; }
+.toast { animation: toastIn .22s ease-out, toastOut .3s ease-in 2.5s forwards; }
+@keyframes toastOut { to { opacity: 0; transform: translateY(-8px); } }
+.party-chip { transition: transform .15s, border-color .15s; }
+.party-chip:hover { transform: translateX(3px); border-color: #ffcf4a; }
+.map-chip { animation: chipGlow 3.2s ease-in-out infinite; }
+@keyframes chipGlow { 50% { box-shadow: 0 4px 0 rgba(0,0,0,.25), 0 0 16px rgba(255,207,74,.22); } }
+html.a11y-reduce-motion .title-overlay .title-logo,
+html.a11y-reduce-motion .cine-title::before,
+html.a11y-reduce-motion .map-chip,
+html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
+
+.overlay.title-overlay.starter-overlay { justify-content: center; }

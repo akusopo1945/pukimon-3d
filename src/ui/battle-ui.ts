@@ -1,6 +1,6 @@
 import { MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES } from '../data/species';
 import type { Bag, PukiInst } from '../game/state';
-import { portraitUrl } from './portraits';
+import { portraitUrl, type PortraitExpr } from './portraits';
 import { icon } from './icons';
 
 type Side = 'player' | 'enemy';
@@ -82,6 +82,9 @@ export class BattleUI {
 
   show(): void {
     this.root.classList.remove('hidden');
+    this.root.classList.remove('enter');
+    void this.root.offsetWidth;
+    this.root.classList.add('enter');
   }
 
   hide(): void {
@@ -91,16 +94,17 @@ export class BattleUI {
     this.setWeather(null);
   }
 
-  setInfo(side: Side, p: PukiInst): void {
+  setInfo(side: Side, p: PukiInst, expr: PortraitExpr = 'normal'): void {
     const sp = SPECIES[p.species];
     const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
     const el = side === 'enemy' ? this.infoEnemy : this.infoPlayer;
     const xpNeed = p.level * p.level * 6;
     const xpPct = side === 'player' ? Math.max(0, Math.min(100, (p.xp / xpNeed) * 100)) : 0;
+    el.classList.toggle('hurt-shake', expr === 'hurt');
     el.innerHTML = `
       <div class="name-row">
-        <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
+        <img class="portrait-sm expr-${expr}" src="${portraitUrl(p.species, expr)}" alt="">
         <span>${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
         <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
       </div>
@@ -126,17 +130,50 @@ export class BattleUI {
     return new Promise((resolve) => {
       this.clearMenu();
       this.msg.classList.remove('hidden');
-      this.msg.innerHTML = `<span>${text}</span><span class="more">▼</span>`;
+      const span = document.createElement('span');
+      const more = document.createElement('span');
+      more.className = 'more';
+      more.textContent = '▼';
+      this.msg.replaceChildren(span, more);
+      let idx = 0;
+      let timer = 0;
+      let finished = false;
+      const finishTyping = () => {
+        if (finished) return;
+        finished = true;
+        if (timer) window.clearInterval(timer);
+        span.textContent = text;
+      };
+      const cleanup = () => {
+        if (timer) window.clearInterval(timer);
+        this.msg.removeEventListener('click', done);
+        window.removeEventListener('keydown', onKey);
+      };
       const done = (e?: Event) => {
         e?.preventDefault();
         e?.stopPropagation();
-        this.msg.removeEventListener('click', done);
-        window.removeEventListener('keydown', onKey);
+        if (!finished) {
+          finishTyping();
+          return;
+        }
+        cleanup();
         resolve();
       };
       const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E') done(e);
       };
+      const reduce = document.documentElement.classList.contains('a11y-reduce-motion');
+      if (reduce || text.length < 4) {
+        span.textContent = text;
+        finished = true;
+      } else {
+        span.textContent = '';
+        timer = window.setInterval(() => {
+          idx += 1;
+          span.textContent = text.slice(0, idx);
+          if (idx >= text.length) finishTyping();
+        }, 22);
+      }
       this.msg.addEventListener('click', done);
       window.addEventListener('keydown', onKey);
     });

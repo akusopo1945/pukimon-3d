@@ -27,8 +27,8 @@ Before committing:
 
 1. `npm run build` — strict TypeScript + Vite production build.
 2. Map validation script (esbuild bundle + node): every map row width matches, all warp tiles are walkable and reachable, arrival tiles are walkable and not warps, NPCs/signs are reachable and not on blocked tiles, hidden items are walkable and reachable.
-3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit/held-item smoke test, quests claim, `evolveNow`, a11y/key settings persistence, audio settings persistence, `World.buildAsync` for all regions + caves, garden plots update, hidden meshes exist.
-4. Model test (esbuild bundle + node): `buildCreature` for all 18 species (mesh count + eyes) and `buildTrainer` userData (shirtMats/eyes).
+3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit/held-item smoke test, quests claim, `evolveNow`, a11y/key/quality settings persistence, audio settings persistence, `World.buildSync` for all 10 maps (incl. decor/lava/torches/wilds), `TitleScene` update, `BattleScene` arena/weather/FX/animation stepping, portrait expressions, garden plots update, hidden meshes exist.
+4. Model test (esbuild bundle + node): `buildCreature` for all 18 species (mesh count + eyes/tail/ears) and `buildTrainer` userData (shirtMats/eyes/arms/legs).
 5. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
 6. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue, cave entry, sightline challenge, rematch, quest claim, a11y/key remap.
 7. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200 (service worker cache is versioned; hard refresh if stale).

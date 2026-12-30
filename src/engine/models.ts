@@ -72,49 +72,52 @@ function mouth(g: THREE.Group, y: number, z: number, w = 0.16, color = 0x16202b)
   return m;
 }
 
-function addEars(g: THREE.Group, type: PukiType, accent: number, body: number, x: number, y: number, z: number): void {
-  if (type === 'water') {
-    for (const s of [-1, 1]) {
-      const ear = ellip(0.14, accent, s * x, y - 0.04, z, 0.7, 1.35, 0.55);
+function addEars(g: THREE.Group, type: PukiType, accent: number, body: number, x: number, y: number, z: number): THREE.Group[] {
+  const pivots: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const p = new THREE.Group();
+    p.position.set(s * x, y, z);
+    if (type === 'water') {
+      const ear = ellip(0.14, accent, 0, -0.04, 0, 0.7, 1.35, 0.55);
       ear.rotation.z = s * 0.5;
-      g.add(ear);
-    }
-  } else if (type === 'grass') {
-    for (const s of [-1, 1]) {
-      const leaf = ellip(0.13, accent, s * x, y, z, 0.55, 1.5, 0.4);
+      p.add(ear);
+    } else if (type === 'grass') {
+      const leaf = ellip(0.13, accent, 0, 0, 0, 0.55, 1.5, 0.4);
       leaf.rotation.z = s * 0.55;
-      g.add(leaf);
+      p.add(leaf);
+    } else if (type === 'rock') {
+      p.add(cone(0.12, 0.28, accent, 0, 0, 0, 0, s * -0.2));
+    } else {
+      p.add(cone(0.16, type === 'electric' ? 0.46 : 0.36, type === 'normal' ? body : accent, 0, 0, 0, 0, s * -0.18));
     }
-  } else if (type === 'rock') {
-    for (const s of [-1, 1]) g.add(cone(0.12, 0.28, accent, s * x, y, z, 0, s * -0.2));
-  } else {
-    for (const s of [-1, 1]) {
-      const ear = cone(0.16, type === 'electric' ? 0.46 : 0.36, type === 'normal' ? body : accent, s * x, y, z, 0, s * -0.18);
-      g.add(ear);
-    }
+    g.add(p);
+    pivots.push(p);
   }
+  return pivots;
 }
 
-function addTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: number, z: number): void {
+function addTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: number, z: number): THREE.Group {
+  const p = new THREE.Group();
+  p.position.set(x, y, z);
   if (type === 'fire') {
-    const t = cone(0.16, 0.55, 0xff7a3d, x, y + 0.08, z, -1.0);
-    g.add(t, ellip(0.11, 0xffd166, x, y + 0.3, z - 0.28, 1, 1.25, 1));
+    p.add(cone(0.16, 0.55, 0xff7a3d, 0, 0.08, 0, -1.0), ellip(0.11, 0xffd166, 0, 0.3, -0.28, 1, 1.25, 1));
   } else if (type === 'water') {
-    const t = cone(0.22, 0.5, accent, x, y, z, -1.1);
-    g.add(t);
+    p.add(cone(0.22, 0.5, accent, 0, 0, 0, -1.1));
   } else if (type === 'grass') {
-    const t = ellip(0.16, accent, x, y, z, 0.7, 1.6, 0.5);
+    const t = ellip(0.16, accent, 0, 0, 0, 0.7, 1.6, 0.5);
     t.rotation.x = -0.8;
-    g.add(t);
+    p.add(t);
   } else if (type === 'electric') {
-    g.add(box(0.14, 0.16, 0.36, accent, x, y, z - 0.12));
-    g.add(box(0.14, 0.16, 0.3, accent, x + 0.1, y + 0.12, z - 0.36));
-    g.add(cone(0.1, 0.26, 0xffcf4a, x + 0.16, y + 0.2, z - 0.52, -0.9));
+    p.add(box(0.14, 0.16, 0.36, accent, 0, 0, -0.12));
+    p.add(box(0.14, 0.16, 0.3, accent, 0.1, 0.12, -0.36));
+    p.add(cone(0.1, 0.26, 0xffcf4a, 0.16, 0.2, -0.52, -0.9));
   } else if (type === 'rock') {
-    g.add(ellip(0.2, accent, x, y, z, 1, 0.9, 1));
+    p.add(ellip(0.2, accent, 0, 0, 0, 1, 0.9, 1));
   } else {
-    g.add(ellip(0.16, accent, x, y, z, 1, 1, 1));
+    p.add(ellip(0.16, accent, 0, 0, 0, 1, 1, 1));
   }
+  g.add(p);
+  return p;
 }
 
 /** Builds an original rounded low-poly Pukimon facing +Z. */
@@ -125,6 +128,8 @@ export function buildCreature(speciesId: string): THREE.Group {
   const { body, accent, belly } = sp.colors;
   const type = sp.type;
   let eyeGroups: THREE.Group[] = [];
+  let earGroups: THREE.Group[] = [];
+  let tail: THREE.Group | null = null;
 
   if (sp.shape === 'quad') {
     g.add(ellip(0.46, body, 0, 0.58, 0, 0.95, 0.78, 1.15));
@@ -132,7 +137,7 @@ export function buildCreature(speciesId: string): THREE.Group {
     g.add(ellip(0.36, body, 0, 0.98, 0.46, 1, 0.95, 0.95));
     g.add(ellip(0.22, belly, 0, 0.9, 0.74, 1, 0.75, 0.75));
     g.add(ellip(0.07, 0x16202b, 0, 0.94, 0.9, 1, 0.8, 0.8));
-    addEars(g, type, accent, body, 0.22, 1.32, 0.42);
+    earGroups = addEars(g, type, accent, body, 0.22, 1.32, 0.42);
     eyeGroups = makeEyes(g, 0.17, 1.04, 0.78, 0.115);
     mouth(g, 0.84, 0.87, 0.14);
     for (const sx of [-1, 1]) {
@@ -141,7 +146,7 @@ export function buildCreature(speciesId: string): THREE.Group {
         g.add(ellip(0.15, body, sx * 0.26, 0.14, sz * 0.36, 0.85, 0.5, 0.9));
       }
     }
-    addTail(g, type, accent, 0, 0.8, -0.56);
+    tail = addTail(g, type, accent, 0, 0.8, -0.56);
     if (type === 'rock') {
       for (let i = 0; i < 3; i++) g.add(cone(0.11, 0.24, accent, 0, 0.98 - i * 0.14, -0.22 - i * 0.22, -0.5));
     }
@@ -154,7 +159,7 @@ export function buildCreature(speciesId: string): THREE.Group {
     g.add(ellip(0.24, belly, 0, 0.68, 0.2, 0.95, 0.95, 0.6));
     g.add(ellip(0.31, body, 0, 1.3, 0.04, 1, 0.96, 0.95));
     g.add(ellip(0.18, belly, 0, 1.2, 0.24, 1, 0.65, 0.55));
-    addEars(g, type, accent, body, 0.2, 1.64, 0.02);
+    earGroups = addEars(g, type, accent, body, 0.2, 1.64, 0.02);
     eyeGroups = makeEyes(g, 0.15, 1.36, 0.28, 0.105);
     mouth(g, 1.16, 0.34, 0.13);
     for (const s of [-1, 1]) {
@@ -162,7 +167,7 @@ export function buildCreature(speciesId: string): THREE.Group {
       arm.rotation.z = s * -0.18;
       g.add(arm, ellip(0.11, body, s * 0.48, 0.62, 0.04, 0.95, 0.75, 0.95));
     }
-    addTail(g, type, accent, 0, 0.72, -0.34);
+    tail = addTail(g, type, accent, 0, 0.72, -0.34);
     if (type === 'grass') {
       g.add(ellip(0.12, accent, 0, 1.68, 0.02, 0.55, 1.7, 0.4));
       g.add(ellip(0.1, 0x7ed957, 0.1, 1.82, 0.04, 1.1, 0.55, 0.5));
@@ -170,14 +175,14 @@ export function buildCreature(speciesId: string): THREE.Group {
   } else {
     g.add(ellip(0.5, body, 0, 0.58, 0, 1, 0.92, 0.95));
     g.add(ellip(0.32, belly, 0, 0.46, 0.3, 1, 0.82, 0.55));
-    addEars(g, type, accent, body, 0.28, 1.06, 0);
+    earGroups = addEars(g, type, accent, body, 0.28, 1.06, 0);
     eyeGroups = makeEyes(g, 0.19, 0.72, 0.45, 0.12);
     mouth(g, 0.52, 0.5, 0.15);
     for (const s of [-1, 1]) {
       g.add(ellip(0.17, accent, s * 0.32, 0.5, 0.38, 0.7, 0.5, 0.5));
       g.add(ellip(0.17, accent, s * 0.24, 0.1, 0.1, 1, 0.55, 1.1));
     }
-    addTail(g, type, accent, 0, 0.46, -0.46);
+    tail = addTail(g, type, accent, 0, 0.46, -0.46);
     if (type === 'electric') {
       g.add(cone(0.1, 0.3, accent, -0.14, 1.3, 0, 0, 0.25));
       g.add(cone(0.1, 0.3, accent, 0.14, 1.3, 0, 0, -0.25));
@@ -185,6 +190,8 @@ export function buildCreature(speciesId: string): THREE.Group {
   }
   g.userData.speciesId = speciesId;
   g.userData.eyes = eyeGroups;
+  g.userData.ears = earGroups;
+  g.userData.tail = tail;
   return g;
 }
 
