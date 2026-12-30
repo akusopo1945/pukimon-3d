@@ -30,7 +30,7 @@ export interface MenuCallbacks {
 }
 
 const hintText = (k: KeyMap) =>
-  `WASD move · Shift run · Drag orbit · ${keyLabel(k.interact)} interact · ${keyLabel(k.fish)} fish · ${keyLabel(k.journal)} journal · ${keyLabel(k.map)} map · ${keyLabel(k.sound)} sound · ${keyLabel(k.menu)} menu`;
+  `WASD move · Shift run · Drag orbit · ${keyLabel(k.interact)} interact · ${keyLabel(k.fish)} fish · ${keyLabel(k.pet)} bag · ${keyLabel(k.journal)} journal · ${keyLabel(k.map)} map · ${keyLabel(k.sound)} sound · ${keyLabel(k.menu)} menu`;
 
 export class Overlays {
   private toastWrap: HTMLElement;
@@ -126,7 +126,7 @@ export class Overlays {
     keys?: KeyMap,
   ): void {
     this.hideHud();
-    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM' };
+    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM' };
     const hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
@@ -393,7 +393,7 @@ export class Overlays {
             </select>
           </div>
           <div class="key-grid">
-            ${([['interact', 'Interact'], ['fish', 'Fish'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+            ${([['interact', 'Interact'], ['fish', 'Fish'], ['pet', 'Pet bag'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
               <label class="key-row">${label}
                 <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
               </label>`).join('')}

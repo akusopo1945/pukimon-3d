@@ -125,6 +125,7 @@ class Game {
   private petHidden = loadPetHidden();
   private follower: THREE.Group | null = null;
   private followerSpecies = '';
+  private followerAnim: { mode: 'in' | 'out'; t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   private friendshipSteps = 0;
   private fovTarget = 52;
   private touchMove = { x: 0, y: 0 };
@@ -266,6 +267,7 @@ class Game {
     }
     const want = lead.species + (lead.shiny ? '*' : '');
     if (force || want !== this.followerSpecies || !this.follower) {
+      this.followerAnim = null;
       if (this.follower) this.worldScene.remove(this.follower);
       const f = buildCreature(lead.species, !!lead.shiny);
       f.scale.setScalar(0.8);
@@ -274,13 +276,75 @@ class Game {
       this.follower = f;
       this.followerSpecies = want;
     }
-    this.follower.visible = !this.petHidden && (this.mode === 'world' || this.mode === 'dialog');
+    const inWorld = this.mode === 'world' || this.mode === 'dialog';
+    if (this.followerAnim && !inWorld) {
+      this.followerAnim = null;
+      this.follower.scale.setScalar(0.8);
+    }
+    this.follower.visible = inWorld && (!!this.followerAnim || !this.petHidden);
+  }
+
+  private bagPos(): THREE.Vector3 {
+    const s = this.state!;
+    return new THREE.Vector3(s.px - Math.sin(this.player.rotation.y) * 0.34, 0.95, s.pz - Math.cos(this.player.rotation.y) * 0.34);
+  }
+
+  private setPetHidden(hidden: boolean): void {
+    if (this.petHidden === hidden) return;
+    this.petHidden = hidden;
+    savePetHidden(hidden);
+    this.audio.sfx.click();
+    const f = this.follower;
+    const inWorld = this.mode === 'world' || this.mode === 'dialog';
+    if (f && inWorld && this.state) {
+      if (hidden) {
+        this.followerAnim = { mode: 'in', t: 0, from: f.position.clone(), to: this.bagPos() };
+      } else {
+        const s = this.state;
+        const to = new THREE.Vector3(s.px - Math.sin(this.player.rotation.y) * 1.25, 0, s.pz - Math.cos(this.player.rotation.y) * 1.25);
+        f.position.copy(this.bagPos());
+        f.scale.setScalar(0.05);
+        f.visible = true;
+        this.followerAnim = { mode: 'out', t: 0, from: this.bagPos(), to };
+      }
+      this.audio.sfx.boing();
+    }
+    this.updateFollower();
+    this.overlays.showToast(hidden ? 'Pukimon tucked into your bag.' : 'Pukimon hopped back out!');
   }
 
   private updateFollowerFrame(dt: number): void {
     const s = this.state;
     const f = this.follower;
     if (!s || !f) return;
+    const anim = this.followerAnim;
+    if (anim) {
+      const dur = anim.mode === 'in' ? 0.42 : 0.45;
+      anim.t = Math.min(1, anim.t + dt / dur);
+      const k = anim.t;
+      const e = anim.mode === 'in' ? k * k : 1 - Math.pow(1 - k, 3);
+      f.visible = true;
+      f.position.lerpVectors(anim.from, anim.to, e);
+      f.position.y += Math.sin(k * Math.PI) * (anim.mode === 'in' ? 0.35 : 0.45);
+      if (anim.mode === 'in') {
+        f.scale.setScalar(0.8 * (1 - e) + 0.02);
+        f.rotation.y += dt * 16;
+      } else {
+        f.scale.setScalar(0.8 * Math.min(1.2, 0.06 + 1.2 * e));
+        f.rotation.y += dt * 14;
+      }
+      if (anim.t >= 1) {
+        this.followerAnim = null;
+        f.scale.setScalar(0.8);
+        if (anim.mode === 'in') {
+          f.visible = false;
+        } else {
+          f.position.y = 0;
+          f.visible = !this.petHidden && (this.mode === 'world' || this.mode === 'dialog');
+        }
+      }
+      return;
+    }
     f.visible = !this.petHidden && (this.mode === 'world' || this.mode === 'dialog');
     if (!f.visible) return;
     const tx = s.px - Math.sin(this.player.rotation.y) * 1.25;
@@ -350,6 +414,7 @@ class Game {
         else if (e.code === km.journal) this.openJournal();
         else if (e.code === km.map) this.openMap();
         else if (e.code === km.sound) this.toggleSound();
+        else if (e.code === km.pet) this.setPetHidden(!this.petHidden);
         else if (e.code === km.menu || e.code === 'Escape') this.openMenu();
       } else if (this.mode === 'menu' && (e.code === km.menu || e.code === 'Escape')) {
         this.closeMenu();
@@ -682,11 +747,7 @@ class Game {
           this.overlays.setFast(v);
         },
         onPetHidden: (hidden) => {
-          this.petHidden = hidden;
-          savePetHidden(hidden);
-          this.audio.sfx.click();
-          this.updateFollower();
-          this.overlays.showToast(hidden ? 'Pukimon tucked into your bag.' : 'Pukimon hopped back out!');
+          this.setPetHidden(hidden);
         },
       },
       this.audio.getSettings(),

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.2 — Bag shortcut & follower animation
+
+- **Bag shortcut:** `B` (remappable as "Pet bag" in key settings, default `KeyB`) toggles follower hidden state from the world; hint bar updated.
+- **Bag animation:** hiding makes the follower spin, arc and shrink into the player's bag; showing pops it out from the bag with a bounce/overshoot and scale-in; click + boing SFX and toast feedback; reduce-motion still works (short animation, no camera shake).
+- **Docs/PWA:** service worker cache `pukimon3d-v8`; README/PRD/changelog/workflow updated; package version 0.9.2.
+- **Verified:** `npm run build` passes; runtime/validate/model tests pass; live URL serves new asset hash and `sw.js` v8.
+
 ## v0.9.1 — Hide follower
 
 - **Pukimon in bag:** pause menu checkbox hides/shows the follower as if tucked into the bag, persisted in `pukimon3d_pet_hidden`; toast feedback and click SFX.

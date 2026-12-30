@@ -25,6 +25,7 @@ export interface KeyMap {
   map: string;
   sound: string;
   menu: string;
+  pet: string;
 }
 
 export const DEFAULT_KEYS: KeyMap = {
@@ -34,9 +35,11 @@ export const DEFAULT_KEYS: KeyMap = {
   map: 'Tab',
   sound: 'KeyN',
   menu: 'KeyM',
+  pet: 'KeyB',
 };
 
 export const KEY_OPTIONS: { code: string; label: string }[] = [
+  { code: 'KeyB', label: 'B' },
   { code: 'KeyE', label: 'E' },
   { code: 'KeyF', label: 'F' },
   { code: 'KeyJ', label: 'J' },
@@ -92,6 +95,7 @@ export function loadKeys(): KeyMap {
         map: valid(d.map, DEFAULT_KEYS.map),
         sound: valid(d.sound, DEFAULT_KEYS.sound),
         menu: valid(d.menu, DEFAULT_KEYS.menu),
+        pet: valid(d.pet, DEFAULT_KEYS.pet),
       };
     }
   } catch { /* ignore */ }

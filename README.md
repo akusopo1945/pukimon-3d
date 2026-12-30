@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 0.9.1
+- **Version:** 0.9.2
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -25,6 +25,7 @@ npm run preview  # serve dist/
 | Mouse wheel | Zoom |
 | `E` | Talk / read sign / collect hidden sparkle / advance dialog (remappable in Menu → Settings) |
 | `F` | Fish when standing next to water (timing minigame) |
+| `B` | Tuck follower into / pop out of your bag (remappable in Menu → Settings) |
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
@@ -50,7 +51,7 @@ npm run preview  # serve dist/
 13. Challenge trainers by walking into their sightline, rematch them for scaling levels and rewards, and claim side quests from Quest Clerk Rani in Palmwind Town. Explore the two cave dungeons — **Mossy Cave** (Mosswood) and **Ember Mine** (Ember Ridge) — each with a keeper boss, guide NPC, signs, and hidden items.
 14. Hold **Power Band** (+15% attack) or **Guard Shell** (+15% defense) on a party Pukimon, or use an **Evolution Stone** from the party menu to evolve it immediately.
 15. Battle depth: moves have **PP**, STAB (+50%), priority, multi-hit, status conditions (burn/poison/para/sleep), stat stages (Atk/Def/Spd ±6) and species **abilities** (Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye). Enemy AI scores moves by effectiveness. Pukimon learn new moves on level-up (pick a move to replace when the 4 slots are full); the move menu shows PP and effectiveness hints.
-16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (hides the follower); Puki Box supports sorting by level/name/type.
+16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (or press `B`) — the follower shrinks, spins into your bag and pops back out with a bounce; Puki Box supports sorting by level/name/type.
 
 ## Content
 
