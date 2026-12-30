@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.9.0 — Battle depth & companion
+
+- **Battle depth:** PP per move with 0-PP lockout and restore on heal/evolve; STAB ×1.5; move priority (`aquajet`, `quickpounce`); multi-hit (`doubletap` 2–3 hits); status conditions burn/poison/para/sleep with end-of-turn chip damage (max HP/16), burn attack halving, paralysis speed halving and 25% action fail, sleep turn counter; stat stages Atk/Def/Spd ±6 with battle UI arrows; 8 new moves (`growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`).
+- **Abilities:** Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye assigned to all 18 species, displayed in battle HUD and party menu.
+- **AI & moves:** `chooseEnemyMove` scores damage by power × effectiveness × STAB, values priority/status/stat moves, and skips 0-PP moves; level-up learnsets (`movesAtLevel`) with auto-learn or replace prompt (`chooseReplaceMove`); move menu shows PP and type hints; capture chance boosted by status (sleep ×1.5, others ×1.2).
+- **Companion & collection:** lead party Pukimon follows the player; friendship (start 70, +1 per 120 moved steps for lead, +2 per win, +2 per level-up, cap 255) shown in HUD/party; shiny wild Pukimon 1/120 with shifted colors, ★ marker and dex flag; night encounter pools per region; Puki Box sorting by level/name/type; fast-text toggle persisted in `pukimon3d_fast`.
+- **Docs/PWA:** service worker cache `pukimon3d-v6`; README/PRD/changelog/workflow updated; package version 0.9.0.
+- **Verified:** `npm run build` passes; runtime test covers PP/friendship init, legacy save normalize, learn/replace moves, STAB/stages/burn/abilities, Sturdy, status ticks, para speed, AI move scoring, type hints, status capture bonus, night/shiny wild spawns, heal reset, fast-text persistence, shiny creature colors; prior map BFS, v0.7/v0.8 runtime and model tests still pass.
+
 ## v0.8.0 — Visual & animation overhaul
 
 - **Post-processing & quality:** EffectComposer pipeline with UnrealBloom, custom color-grade/vignette shader and OutputPass; Low/Medium/High graphics quality selector in pause menu persisted in `pukimon3d_gfx` (controls bloom, shadows, pixel ratio).

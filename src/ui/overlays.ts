@@ -1,7 +1,7 @@
-import { SPECIES, STARTERS, TYPE_COLORS, TYPE_NAMES } from '../data/species';
+import { ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, maxPp } from '../data/species';
 import { getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
-import type { GameState } from '../game/state';
+import type { GameState, PukiInst } from '../game/state';
 import type { AudioSettings } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
@@ -25,6 +25,7 @@ export interface MenuCallbacks {
   onA11y: (settings: A11ySettings) => void;
   onKeys: (keys: KeyMap) => void;
   onQuality: (q: GraphicsQuality) => void;
+  onFast: (fast: boolean) => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -37,6 +38,7 @@ export class Overlays {
   private modal: HTMLElement | null = null;
   private emoteEl: HTMLElement | null = null;
   private emoteTimer = 0;
+  private fast = false;
 
   constructor(private root: HTMLElement) {
     root.innerHTML = '';
@@ -102,6 +104,10 @@ export class Overlays {
       };
     });
     this.root.append(el);
+  }
+
+  setFast(v: boolean): void {
+    this.fast = v;
   }
 
   setKeyHints(keys: KeyMap): void {
@@ -222,12 +228,13 @@ export class Overlays {
       const sp = SPECIES[p.species];
       const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
+      const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
       return `<div class="party-chip">
-        <img class="portrait-xs" src="${portraitUrl(p.species)}" alt="">
+        <img class="portrait-xs${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
         <div class="party-body">
-          <div class="row"><span>${sp.name}</span><span>Lv.${p.level}</span></div>
+          <div class="row"><span>${p.shiny ? '★ ' : ''}${sp.name} ${status}</span><span>Lv.${p.level}</span></div>
           <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
-          <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP</span><span>${TYPE_NAMES[sp.type]}</span></div>
+          <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span><span>${TYPE_NAMES[sp.type]}</span></div>
         </div>
       </div>`;
     }).join('');
@@ -291,7 +298,7 @@ export class Overlays {
           n += 1;
           textEl.textContent = full.slice(0, n);
           if (n >= full.length) { window.clearInterval(timer); timer = 0; typing = false; }
-        }, 20);
+        }, this.fast ? 4 : 20);
       };
       const cleanup = () => {
         if (timer) window.clearInterval(timer);
@@ -325,7 +332,7 @@ export class Overlays {
     });
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high'): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high', fast = false): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -341,7 +348,7 @@ export class Overlays {
         return `<div class="menu-row">
           <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
           <div class="info">
-            <b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP</span>
+            <b>${p.shiny ? '★ ' : ''}${sp.name}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP · ♥${p.friendship ?? 70} · ${ABILITY_NAMES[sp.ability]}</span>
             <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           </div>
           <div class="row-actions">
@@ -363,6 +370,8 @@ export class Overlays {
           <input type="range" min="0" max="100" value="${Math.round(audio.musicVol * 100)}" data-music-vol>
           <label class="setting-row"><input type="checkbox" data-sfx-on ${audio.sfxOn ? 'checked' : ''}> SFX</label>
           <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
+          <label class="setting-row"><input type="checkbox" data-fast ${fast ? 'checked' : ''}> Fast text</label>
+          <span class="sub">Battle & dialog text appears quickly</span>
         </div>
         <details class="adv-settings">
           <summary>Accessibility & Controls</summary>
@@ -439,6 +448,10 @@ export class Overlays {
       panel.querySelector<HTMLSelectElement>('[data-quality]')!.onchange = (e) => {
         cb.onQuality((e.target as HTMLSelectElement).value as GraphicsQuality);
       };
+      panel.querySelector<HTMLInputElement>('[data-fast]')!.onchange = (e) => {
+        fast = (e.target as HTMLInputElement).checked;
+        cb.onFast(fast);
+      };
       panel.querySelectorAll<HTMLSelectElement>('[data-key]').forEach((sel) => {
         sel.onchange = () => {
           const next: KeyMap = { ...keys };
@@ -489,6 +502,31 @@ export class Overlays {
     this.modal = el;
     this.root.append(el);
     return panel;
+  }
+
+  chooseReplaceMove(p: PukiInst, moveId: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      const nm = MOVES[moveId];
+      const rows = p.moves.map((id, i) => {
+        const m = MOVES[id];
+        const pp = p.pp?.[i] ?? maxPp(id);
+        return `<button class="btn alt" data-rep="${i}" style="width:100%;justify-content:space-between">${m.name} <span class="sub">${TYPE_NAMES[m.type]} · PWR ${m.power || '—'} · PP ${pp}/${m.pp}</span></button>`;
+      }).join('');
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:520px">
+        <div class="menu-head"><h2>Learn ${nm.name}?</h2></div>
+        <p class="sub" style="margin:6px 0 12px">${nm.desc} (${TYPE_NAMES[nm.type]} · ${nm.power > 0 ? `PWR ${nm.power}` : 'STATUS'} · PP ${nm.pp})</p>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-actions"><button class="btn" data-skip>Don't learn</button></div>
+      </div>`;
+      const finish = (idx: number | null) => { el.remove(); resolve(idx); };
+      el.querySelectorAll<HTMLButtonElement>('[data-rep]').forEach((b) => {
+        b.onclick = () => finish(Number(b.dataset.rep));
+      });
+      el.querySelector<HTMLButtonElement>('[data-skip]')!.onclick = () => finish(null);
+      this.root.append(el);
+    });
   }
 
   showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb') => void, onClose: () => void): void {
@@ -584,14 +622,22 @@ export class Overlays {
   }
 
   showBox(state: GameState, onChange: () => void, onClose: () => void): void {
+    let sortMode: 'level' | 'name' | 'type' = 'level';
     const render = () => {
-      const boxRows = state.box.length
-        ? state.box.map((p, i) => {
+      const sorted = [...state.box].sort((a, b) => {
+        const sa = SPECIES[a.species], sb = SPECIES[b.species];
+        if (sortMode === 'level') return b.level - a.level || sa.name.localeCompare(sb.name);
+        if (sortMode === 'name') return sa.name.localeCompare(sb.name);
+        return sa.type.localeCompare(sb.type) || sa.name.localeCompare(sb.name);
+      });
+      const boxRows = sorted.length
+        ? sorted.map((p) => {
             const sp = SPECIES[p.species];
+            const i = state.box.indexOf(p);
             const full = state.party.length >= 6;
             return `<div class="menu-row">
-              <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
-              <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
+              <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
+              <div class="info"><b>${p.shiny ? '★ ' : ''}${sp.name}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${sp.type} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
               <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
             </div>`;
           }).join('')
@@ -600,19 +646,32 @@ export class Overlays {
         const sp = SPECIES[p.species];
         const last = state.party.length <= 1;
         return `<div class="menu-row">
-          <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
-          <div class="info"><b>${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP</span></div>
+          <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
+          <div class="info"><b>${p.shiny ? '★ ' : ''}${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
           <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
         </div>`;
       }).join('');
       const panel = this.openModalPanel(`
         <div class="menu-head"><h2>Puki Box</h2><span class="sub" style="color:#9fb2c8">Party ${state.party.length}/6 · Box ${state.box.length}</span></div>
+        <div class="row-actions" style="justify-content:flex-start;margin:8px 0 0">
+          <button class="btn ${sortMode === 'level' ? '' : 'alt'}" data-sort="level">Sort Lv</button>
+          <button class="btn ${sortMode === 'name' ? '' : 'alt'}" data-sort="name">Sort Name</button>
+          <button class="btn ${sortMode === 'type' ? '' : 'alt'}" data-sort="type">Sort Type</button>
+        </div>
         <h3 style="margin:12px 0 6px;font-size:15px;color:#ffcf4a">Box</h3>
         <div class="menu-list" style="max-height:24vh">${boxRows}</div>
         <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">Party</h3>
         <div class="menu-list" style="max-height:24vh">${partyRows}</div>
         <div class="menu-actions"><button class="btn" data-close>Close</button></div>
       `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) => {
+        b.onclick = () => {
+          sortMode = b.dataset.sort as 'level' | 'name' | 'type';
+          state.box = sorted;
+          onChange();
+          render();
+        };
+      });
       panel.querySelectorAll<HTMLButtonElement>('[data-toparty]').forEach((b) => {
         b.onclick = () => {
           const i = Number(b.dataset.toparty);

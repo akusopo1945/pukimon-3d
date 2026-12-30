@@ -347,3 +347,18 @@ html.a11y-reduce-motion .map-chip,
 html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 
 .overlay.title-overlay.starter-overlay { justify-content: center; }
+
+/* ===== v0.9.0 Battle depth & companion ===== */
+.status-pill { display: inline-block; padding: 1px 6px; border-radius: 6px; font: 700 10px 'Fredoka', sans-serif; letter-spacing: .5px; color: #16202b; margin-left: 4px; vertical-align: middle; }
+.status-burn { background: #ff8a4a; }
+.status-poison { background: #c79bff; }
+.status-para { background: #ffd23f; }
+.status-sleep { background: #9fb2c8; }
+.battle-info .info-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: #9fb2c8; margin-top: 3px; }
+.stage-txt { color: #ffcf4a; font-weight: 700; letter-spacing: .5px; }
+.portrait-sm.shiny, .portrait-xs.shiny { box-shadow: 0 0 0 2px #ffcf4a, 0 0 12px rgba(255,207,74,.75); }
+.battle-btn .eff-up { color: #2f9b55; }
+.battle-btn .eff-down { color: #b04a3d; }
+.battle-btn .eff-mid { color: #6f8094; }
+.battle-btn:disabled .eff-up, .battle-btn:disabled .eff-down, .battle-btn:disabled .eff-mid { color: inherit; }
+.menu-row .sub .status-pill { margin-left: 2px; }

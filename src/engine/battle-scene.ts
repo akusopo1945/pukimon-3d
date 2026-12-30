@@ -233,15 +233,15 @@ export class BattleScene {
     this.playerTrainer.visible = true;
   }
 
-  setCombatants(playerSpecies: string, enemySpecies: string): void {
+  setCombatants(playerSpecies: string, enemySpecies: string, playerShiny = false, enemyShiny = false): void {
     for (const g of [this.playerGroup, this.enemyGroup]) {
       if (g) this.scene.remove(g);
     }
-    const p = buildCreature(playerSpecies);
+    const p = buildCreature(playerSpecies, playerShiny);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
-    const e = buildCreature(enemySpecies);
+    const e = buildCreature(enemySpecies, enemyShiny);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.playerGroup = p;
@@ -249,9 +249,9 @@ export class BattleScene {
     this.scene.add(p, e);
   }
 
-  setPlayerSpecies(species: string): void {
+  setPlayerSpecies(species: string, shiny = false): void {
     if (this.playerGroup) this.scene.remove(this.playerGroup);
-    const p = buildCreature(species);
+    const p = buildCreature(species, shiny);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
@@ -259,9 +259,9 @@ export class BattleScene {
     this.scene.add(p);
   }
 
-  setEnemySpecies(species: string): void {
+  setEnemySpecies(species: string, shiny = false): void {
     if (this.enemyGroup) this.scene.remove(this.enemyGroup);
-    const e = buildCreature(species);
+    const e = buildCreature(species, shiny);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.enemyGroup = e;

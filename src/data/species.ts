@@ -1,4 +1,7 @@
 export type PukiType = 'normal' | 'fire' | 'water' | 'grass' | 'electric' | 'rock';
+export type StatusKind = 'burn' | 'poison' | 'para' | 'sleep';
+export type StatKey = 'atk' | 'def' | 'spd';
+export type AbilityId = 'blaze' | 'torrent' | 'overgrow' | 'static' | 'sturdy' | 'thickfat' | 'keeneye';
 
 export interface MoveDef {
   id: string;
@@ -6,22 +9,58 @@ export interface MoveDef {
   type: PukiType;
   power: number;
   accuracy: number;
+  pp: number;
   desc: string;
+  priority?: number;
+  target?: 'self' | 'foe';
+  status?: StatusKind;
+  statusChance?: number;
+  statChanges?: Partial<Record<StatKey, number>>;
+  multi?: [number, number];
 }
 
 export interface SpeciesDef {
   id: string;
   name: string;
   type: PukiType;
+  ability: AbilityId;
   base: { hp: number; atk: number; def: number; spd: number };
   catchRate: number;
   colors: { body: number; accent: number; belly: number };
   shape: 'quad' | 'biped' | 'blob';
   moves: string[];
+  learnset?: { level: number; move: string }[];
   dex: string;
   evolvesTo?: string;
   evolveLevel?: number;
 }
+
+export const ABILITY_NAMES: Record<AbilityId, string> = {
+  blaze: 'Blaze',
+  torrent: 'Torrent',
+  overgrow: 'Overgrow',
+  static: 'Static',
+  sturdy: 'Sturdy',
+  thickfat: 'Thick Fat',
+  keeneye: 'Keen Eye',
+};
+
+export const ABILITY_DESC: Record<AbilityId, string> = {
+  blaze: 'Fire moves are 1.5x stronger when HP is below 1/3.',
+  torrent: 'Water moves are 1.5x stronger when HP is below 1/3.',
+  overgrow: 'Grass moves are 1.5x stronger when HP is below 1/3.',
+  static: '30% chance to paralyze a foe on contact.',
+  sturdy: 'Survives a lethal hit with 1 HP when at full HP.',
+  thickfat: 'Takes 25% less damage from Fire and Rock moves.',
+  keeneye: 'Never misses due to accuracy checks (+10% accuracy).',
+};
+
+export const STATUS_NAMES: Record<StatusKind, string> = {
+  burn: 'BRN',
+  poison: 'PSN',
+  para: 'PAR',
+  sleep: 'SLP',
+};
 
 export const TYPE_NAMES: Record<PukiType, string> = {
   normal: 'Normal',
@@ -42,27 +81,35 @@ export const TYPE_COLORS: Record<PukiType, string> = {
 };
 
 export const MOVES: Record<string, MoveDef> = {
-  bump: { id: 'bump', name: 'Bump', type: 'normal', power: 40, accuracy: 100, desc: 'A plain body check.' },
-  swipe: { id: 'swipe', name: 'Claw Swipe', type: 'normal', power: 48, accuracy: 100, desc: 'A quick scratch.' },
-  cinder: { id: 'cinder', name: 'Cinder Pop', type: 'fire', power: 46, accuracy: 100, desc: 'A small burst of flame.' },
-  blazepounce: { id: 'blazepounce', name: 'Blaze Pounce', type: 'fire', power: 66, accuracy: 95, desc: 'A leaping fiery tackle.' },
-  splashdash: { id: 'splashdash', name: 'Splash Dash', type: 'water', power: 46, accuracy: 100, desc: 'A charging splash of water.' },
-  tidalcrash: { id: 'tidalcrash', name: 'Tidal Crash', type: 'water', power: 66, accuracy: 95, desc: 'A heavy crashing wave.' },
-  vinelash: { id: 'vinelash', name: 'Vine Lash', type: 'grass', power: 46, accuracy: 100, desc: 'Whips with a sharp vine.' },
-  bloom: { id: 'bloom', name: 'Bloom Burst', type: 'grass', power: 66, accuracy: 95, desc: 'Bursts of biting pollen.' },
-  sparknip: { id: 'sparknip', name: 'Spark Nip', type: 'electric', power: 46, accuracy: 100, desc: 'A static jolt.' },
-  thunderroll: { id: 'thunderroll', name: 'Thunder Roll', type: 'electric', power: 66, accuracy: 95, desc: 'Rolls in a crackling ball.' },
-  pebble: { id: 'pebble', name: 'Pebble Toss', type: 'rock', power: 46, accuracy: 100, desc: 'Hurls a small stone.' },
-  boulder: { id: 'boulder', name: 'Boulder Drop', type: 'rock', power: 70, accuracy: 90, desc: 'Drops a heavy boulder.' },
-  mosspulse: { id: 'mosspulse', name: 'Moss Pulse', type: 'grass', power: 68, accuracy: 95, desc: 'A wave of clinging spores.' },
-  flamehorn: { id: 'flamehorn', name: 'Flame Horn', type: 'fire', power: 74, accuracy: 92, desc: 'A blazing horn charge.' },
-  coralcannon: { id: 'coralcannon', name: 'Coral Cannon', type: 'water', power: 74, accuracy: 92, desc: 'Fires a pressurized jet of seawater.' },
-  emberbite: { id: 'emberbite', name: 'Ember Bite', type: 'fire', power: 52, accuracy: 100, desc: 'A warm nip that leaves a smoky sting.' },
-  aquajet: { id: 'aquajet', name: 'Aqua Jet', type: 'water', power: 58, accuracy: 100, desc: 'A fast jet of pressurized water.' },
-  thornwhip: { id: 'thornwhip', name: 'Thorn Whip', type: 'grass', power: 62, accuracy: 95, desc: 'A snapping thorned vine.' },
-  zapzap: { id: 'zapzap', name: 'Zap Zap', type: 'electric', power: 58, accuracy: 100, desc: 'A quick double static shock.' },
-  rockroll: { id: 'rockroll', name: 'Rock Roll', type: 'rock', power: 60, accuracy: 95, desc: 'Rolls a rough boulder into the foe.' },
-  comettail: { id: 'comettail', name: 'Comet Tail', type: 'normal', power: 72, accuracy: 90, desc: 'A glowing tail slam from above.' },
+  bump: { id: 'bump', name: 'Bump', type: 'normal', power: 40, accuracy: 100, pp: 35, desc: 'A plain body check.' },
+  swipe: { id: 'swipe', name: 'Claw Swipe', type: 'normal', power: 48, accuracy: 100, pp: 30, desc: 'A quick scratch.' },
+  cinder: { id: 'cinder', name: 'Cinder Pop', type: 'fire', power: 46, accuracy: 100, pp: 25, statusChance: 10, status: 'burn', desc: 'A small burst of flame. May burn.' },
+  blazepounce: { id: 'blazepounce', name: 'Blaze Pounce', type: 'fire', power: 66, accuracy: 95, pp: 15, desc: 'A leaping fiery tackle.' },
+  splashdash: { id: 'splashdash', name: 'Splash Dash', type: 'water', power: 46, accuracy: 100, pp: 25, desc: 'A charging splash of water.' },
+  tidalcrash: { id: 'tidalcrash', name: 'Tidal Crash', type: 'water', power: 66, accuracy: 95, pp: 15, desc: 'A heavy crashing wave.' },
+  vinelash: { id: 'vinelash', name: 'Vine Lash', type: 'grass', power: 46, accuracy: 100, pp: 25, desc: 'Whips with a sharp vine.' },
+  bloom: { id: 'bloom', name: 'Bloom Burst', type: 'grass', power: 66, accuracy: 95, pp: 15, statusChance: 15, status: 'poison', desc: 'Bursts of biting pollen. May poison.' },
+  sparknip: { id: 'sparknip', name: 'Spark Nip', type: 'electric', power: 46, accuracy: 100, pp: 25, statusChance: 15, status: 'para', desc: 'A static jolt. May paralyze.' },
+  thunderroll: { id: 'thunderroll', name: 'Thunder Roll', type: 'electric', power: 66, accuracy: 95, pp: 15, statusChance: 20, status: 'para', desc: 'Rolls in a crackling ball. May paralyze.' },
+  pebble: { id: 'pebble', name: 'Pebble Toss', type: 'rock', power: 46, accuracy: 100, pp: 25, desc: 'Hurls a small stone.' },
+  boulder: { id: 'boulder', name: 'Boulder Drop', type: 'rock', power: 70, accuracy: 90, pp: 10, desc: 'Drops a heavy boulder.' },
+  mosspulse: { id: 'mosspulse', name: 'Moss Pulse', type: 'grass', power: 68, accuracy: 95, pp: 15, statusChance: 10, status: 'poison', desc: 'A wave of clinging spores. May poison.' },
+  flamehorn: { id: 'flamehorn', name: 'Flame Horn', type: 'fire', power: 74, accuracy: 92, pp: 10, statusChance: 15, status: 'burn', desc: 'A blazing horn charge. May burn.' },
+  coralcannon: { id: 'coralcannon', name: 'Coral Cannon', type: 'water', power: 74, accuracy: 92, pp: 10, desc: 'Fires a pressurized jet of seawater.' },
+  emberbite: { id: 'emberbite', name: 'Ember Bite', type: 'fire', power: 52, accuracy: 100, pp: 20, statusChance: 20, status: 'burn', desc: 'A warm nip that leaves a smoky sting. May burn.' },
+  aquajet: { id: 'aquajet', name: 'Aqua Jet', type: 'water', power: 58, accuracy: 100, pp: 20, priority: 1, desc: 'A fast jet of pressurized water. Always goes first.' },
+  thornwhip: { id: 'thornwhip', name: 'Thorn Whip', type: 'grass', power: 62, accuracy: 95, pp: 20, desc: 'A snapping thorned vine.' },
+  zapzap: { id: 'zapzap', name: 'Zap Zap', type: 'electric', power: 58, accuracy: 100, pp: 20, statusChance: 10, status: 'para', desc: 'A quick double static shock. May paralyze.' },
+  rockroll: { id: 'rockroll', name: 'Rock Roll', type: 'rock', power: 60, accuracy: 95, pp: 20, desc: 'Rolls a rough boulder into the foe.' },
+  comettail: { id: 'comettail', name: 'Comet Tail', type: 'normal', power: 72, accuracy: 90, pp: 10, desc: 'A glowing tail slam from above.' },
+  growl: { id: 'growl', name: 'Growl', type: 'normal', power: 0, accuracy: 100, pp: 20, target: 'foe', statChanges: { atk: -1 }, desc: 'A cute growl that lowers the foe Attack.' },
+  harden: { id: 'harden', name: 'Harden', type: 'normal', power: 0, accuracy: 100, pp: 20, target: 'self', statChanges: { def: 1 }, desc: 'Tenses up to raise Defense.' },
+  agility: { id: 'agility', name: 'Agility', type: 'normal', power: 0, accuracy: 100, pp: 15, target: 'self', statChanges: { spd: 2 }, desc: 'Relaxes the body to sharply raise Speed.' },
+  willowisp: { id: 'willowisp', name: 'Willowisp', type: 'fire', power: 0, accuracy: 85, pp: 10, target: 'foe', status: 'burn', desc: 'Eerie flames that burn the foe.' },
+  thunderwave: { id: 'thunderwave', name: 'Thunder Wave', type: 'electric', power: 0, accuracy: 90, pp: 15, target: 'foe', status: 'para', desc: 'A weak jolt that paralyzes the foe.' },
+  toxicspores: { id: 'toxicspores', name: 'Toxic Spores', type: 'grass', power: 0, accuracy: 85, pp: 15, target: 'foe', status: 'poison', desc: 'Spores that badly poison the foe.' },
+  quickpounce: { id: 'quickpounce', name: 'Quick Pounce', type: 'normal', power: 40, accuracy: 100, pp: 20, priority: 1, desc: 'A lightning-fast pounce that always goes first.' },
+  doubletap: { id: 'doubletap', name: 'Double Tap', type: 'normal', power: 24, accuracy: 95, pp: 15, multi: [2, 3], desc: 'Taps the foe 2-3 times in a row.' },
 };
 
 export const SPECIES: Record<string, SpeciesDef> = {
@@ -70,6 +117,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'emberkit',
     name: 'Emberkit',
     type: 'fire',
+    ability: 'blaze',
     base: { hp: 45, atk: 54, def: 42, spd: 64 },
     catchRate: 45,
     colors: { body: 0xff7a3d, accent: 0xffd166, belly: 0xffe9c2 },
@@ -83,6 +131,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'tidepup',
     name: 'Tidepup',
     type: 'water',
+    ability: 'torrent',
     base: { hp: 52, atk: 48, def: 52, spd: 48 },
     catchRate: 45,
     colors: { body: 0x4aa3ff, accent: 0xbde8ff, belly: 0xe8f6ff },
@@ -96,6 +145,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'leafling',
     name: 'Leafling',
     type: 'grass',
+    ability: 'overgrow',
     base: { hp: 50, atk: 49, def: 54, spd: 44 },
     catchRate: 45,
     colors: { body: 0x5cc46a, accent: 0x2e8b4f, belly: 0xe4f7c9 },
@@ -109,6 +159,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'sparkit',
     name: 'Sparkit',
     type: 'electric',
+    ability: 'static',
     base: { hp: 40, atk: 55, def: 40, spd: 76 },
     catchRate: 90,
     colors: { body: 0xffd23f, accent: 0xfff3b0, belly: 0xfffbe6 },
@@ -120,6 +171,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'pebblo',
     name: 'Pebblo',
     type: 'rock',
+    ability: 'sturdy',
     base: { hp: 62, atk: 56, def: 72, spd: 24 },
     catchRate: 100,
     colors: { body: 0xb08968, accent: 0x7f5d43, belly: 0xd9c2a8 },
@@ -131,6 +183,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'wispurr',
     name: 'Wispurr',
     type: 'normal',
+    ability: 'keeneye',
     base: { hp: 54, atk: 50, def: 48, spd: 58 },
     catchRate: 110,
     colors: { body: 0xf1e9dc, accent: 0xd9a066, belly: 0xffffff },
@@ -142,6 +195,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'dewfin',
     name: 'Dewfin',
     type: 'water',
+    ability: 'torrent',
     base: { hp: 48, atk: 52, def: 44, spd: 66 },
     catchRate: 100,
     colors: { body: 0x5fd0d8, accent: 0x2f8fa8, belly: 0xe6fbff },
@@ -153,6 +207,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'blazefang',
     name: 'Blazefang',
     type: 'fire',
+    ability: 'blaze',
     base: { hp: 58, atk: 72, def: 55, spd: 82 },
     catchRate: 45,
     colors: { body: 0xd94f1e, accent: 0xffc23f, belly: 0xffe0a8 },
@@ -164,6 +219,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'tidalon',
     name: 'Tidalon',
     type: 'water',
+    ability: 'torrent',
     base: { hp: 68, atk: 64, def: 68, spd: 60 },
     catchRate: 45,
     colors: { body: 0x2f7fe0, accent: 0x9fe0ff, belly: 0xdff4ff },
@@ -175,6 +231,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'thornleaf',
     name: 'Thornleaf',
     type: 'grass',
+    ability: 'overgrow',
     base: { hp: 64, atk: 64, def: 70, spd: 56 },
     catchRate: 45,
     colors: { body: 0x3fa858, accent: 0x1f7a3f, belly: 0xd9f2b8 },
@@ -186,6 +243,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'mossling',
     name: 'Mossling',
     type: 'grass',
+    ability: 'overgrow',
     base: { hp: 56, atk: 56, def: 60, spd: 40 },
     catchRate: 90,
     colors: { body: 0x6fae4f, accent: 0x3f7a3a, belly: 0xd7e8b0 },
@@ -197,6 +255,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'emberhorn',
     name: 'Emberhorn',
     type: 'fire',
+    ability: 'thickfat',
     base: { hp: 60, atk: 66, def: 52, spd: 58 },
     catchRate: 80,
     colors: { body: 0xc75a2a, accent: 0xffb347, belly: 0xffd9a0 },
@@ -208,6 +267,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'coralisk',
     name: 'Coralisk',
     type: 'water',
+    ability: 'thickfat',
     base: { hp: 58, atk: 62, def: 56, spd: 62 },
     catchRate: 80,
     colors: { body: 0x3fa8c8, accent: 0xff8fa8, belly: 0xd9f6ff },
@@ -219,6 +279,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'cindercub',
     name: 'Cindercub',
     type: 'fire',
+    ability: 'blaze',
     base: { hp: 46, atk: 56, def: 44, spd: 60 },
     catchRate: 85,
     colors: { body: 0xff9a4d, accent: 0xffd166, belly: 0xffe9c2 },
@@ -232,6 +293,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'flamemane',
     name: 'Flamemane',
     type: 'fire',
+    ability: 'blaze',
     base: { hp: 66, atk: 76, def: 58, spd: 74 },
     catchRate: 45,
     colors: { body: 0xe05a2a, accent: 0xffc23f, belly: 0xffd9a0 },
@@ -243,6 +305,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'zapbun',
     name: 'Zapbun',
     type: 'electric',
+    ability: 'static',
     base: { hp: 46, atk: 52, def: 44, spd: 78 },
     catchRate: 100,
     colors: { body: 0xffe066, accent: 0xfff3b0, belly: 0xfffbe6 },
@@ -254,6 +317,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'duneworm',
     name: 'Duneworm',
     type: 'rock',
+    ability: 'sturdy',
     base: { hp: 58, atk: 58, def: 66, spd: 34 },
     catchRate: 95,
     colors: { body: 0xd9b382, accent: 0xa67c52, belly: 0xf2e0c2 },
@@ -265,6 +329,7 @@ export const SPECIES: Record<string, SpeciesDef> = {
     id: 'tidebub',
     name: 'Tidebub',
     type: 'water',
+    ability: 'torrent',
     base: { hp: 54, atk: 46, def: 56, spd: 42 },
     catchRate: 100,
     colors: { body: 0x5fc8e8, accent: 0xbde8ff, belly: 0xe8f6ff },
@@ -275,6 +340,39 @@ export const SPECIES: Record<string, SpeciesDef> = {
 };
 
 export const STARTERS = ['emberkit', 'tidepup', 'leafling'];
+
+const LEARNSETS: Record<string, { level: number; move: string }[]> = {
+  emberkit: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'willowisp' }, { level: 13, move: 'emberbite' }, { level: 16, move: 'doubletap' }],
+  tidepup: [{ level: 8, move: 'aquajet' }, { level: 10, move: 'harden' }, { level: 13, move: 'doubletap' }, { level: 16, move: 'growl' }],
+  leafling: [{ level: 8, move: 'quickpounce' }, { level: 10, move: 'toxicspores' }, { level: 13, move: 'thornwhip' }, { level: 16, move: 'harden' }],
+  blazefang: [{ level: 10, move: 'willowisp' }, { level: 14, move: 'growl' }, { level: 18, move: 'doubletap' }],
+  tidalon: [{ level: 10, move: 'harden' }, { level: 14, move: 'agility' }, { level: 18, move: 'aquajet' }],
+  thornleaf: [{ level: 10, move: 'toxicspores' }, { level: 14, move: 'agility' }, { level: 18, move: 'doubletap' }],
+  sparkit: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'quickpounce' }],
+  pebblo: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'rockroll' }],
+  wispurr: [{ level: 9, move: 'growl' }, { level: 12, move: 'quickpounce' }, { level: 15, move: 'doubletap' }],
+  dewfin: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'agility' }],
+  mossling: [{ level: 9, move: 'toxicspores' }, { level: 12, move: 'harden' }, { level: 15, move: 'growl' }],
+  emberhorn: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'emberbite' }],
+  coralisk: [{ level: 9, move: 'harden' }, { level: 12, move: 'aquajet' }, { level: 15, move: 'growl' }],
+  cindercub: [{ level: 9, move: 'willowisp' }, { level: 12, move: 'growl' }, { level: 15, move: 'emberbite' }],
+  flamemane: [{ level: 10, move: 'growl' }, { level: 14, move: 'doubletap' }, { level: 18, move: 'willowisp' }],
+  zapbun: [{ level: 9, move: 'thunderwave' }, { level: 12, move: 'agility' }, { level: 15, move: 'quickpounce' }],
+  duneworm: [{ level: 9, move: 'harden' }, { level: 12, move: 'growl' }, { level: 15, move: 'rockroll' }],
+  tidebub: [{ level: 9, move: 'aquajet' }, { level: 12, move: 'harden' }, { level: 15, move: 'agility' }],
+};
+for (const [id, ls] of Object.entries(LEARNSETS)) {
+  if (SPECIES[id]) SPECIES[id].learnset = ls;
+}
+
+export function movesAtLevel(speciesId: string, level: number): string[] {
+  return (SPECIES[speciesId]?.learnset ?? []).filter((e) => e.level === level).map((e) => e.move).filter((m) => !!MOVES[m]);
+}
+
+export function maxPp(moveId: string): number {
+  return MOVES[moveId]?.pp ?? 15;
+}
+
 
 const CHART: Partial<Record<PukiType, Partial<Record<PukiType, number>>>> = {
   fire: { grass: 2, water: 0.5, rock: 0.5, fire: 0.5 },

@@ -120,12 +120,20 @@ function addTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: n
   return p;
 }
 
+function shiftColor(c: number, hue: number): number {
+  const col = new THREE.Color(c);
+  col.offsetHSL(hue, 0.12, 0.06);
+  return col.getHex();
+}
+
 /** Builds an original rounded low-poly Pukimon facing +Z. */
-export function buildCreature(speciesId: string): THREE.Group {
+export function buildCreature(speciesId: string, shiny = false): THREE.Group {
   const sp = SPECIES[speciesId];
   const g = new THREE.Group();
   if (!sp) return g;
-  const { body, accent, belly } = sp.colors;
+  const body = shiny ? shiftColor(sp.colors.body, 0.45) : sp.colors.body;
+  const accent = shiny ? shiftColor(sp.colors.accent, 0.5) : sp.colors.accent;
+  const belly = shiny ? shiftColor(sp.colors.belly, 0.42) : sp.colors.belly;
   const type = sp.type;
   let eyeGroups: THREE.Group[] = [];
   let earGroups: THREE.Group[] = [];
@@ -189,6 +197,7 @@ export function buildCreature(speciesId: string): THREE.Group {
     }
   }
   g.userData.speciesId = speciesId;
+  g.userData.shiny = shiny;
   g.userData.eyes = eyeGroups;
   g.userData.ears = earGroups;
   g.userData.tail = tail;

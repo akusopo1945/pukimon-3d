@@ -27,7 +27,8 @@ Before committing:
 
 1. `npm run build` — strict TypeScript + Vite production build.
 2. Map validation script (esbuild bundle + node): every map row width matches, all warp tiles are walkable and reachable, arrival tiles are walkable and not warps, NPCs/signs are reachable and not on blocked tiles, hidden items are walkable and reachable.
-3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit/held-item smoke test, quests claim, `evolveNow`, a11y/key/quality settings persistence, audio settings persistence, `World.buildSync` for all 10 maps (incl. decor/lava/torches/wilds), `TitleScene` update, `BattleScene` arena/weather/FX/animation stepping, portrait expressions, garden plots update, hidden meshes exist.
+3. Runtime test (esbuild bundle + node): save/load round-trip, 3 save slots + export/import + legacy normalize, achievements sync, battle weather/crit/held-item smoke test, quests claim, `evolveNow`, a11y/key/quality/fast-text settings persistence, audio settings persistence, `World.buildSync` for all 10 maps (incl. decor/lava/torches/wilds), `TitleScene` update, `BattleScene` arena/weather/FX/animation stepping, portrait expressions, garden plots update, hidden meshes exist.
+3b. v0.9 logic test: PP/friendship/shiny init and legacy normalize, learn/replace moves, STAB/stages/burn/abilities, Sturdy, status ticks, paralysis speed, AI move scoring with PP filtering, type hints, status capture bonus, night/shiny wild spawns, heal reset, fast-text persistence, shiny creature colors.
 4. Model test (esbuild bundle + node): `buildCreature` for all 18 species (mesh count + eyes/tail/ears) and `buildTrainer` userData (shirtMats/eyes/arms/legs).
 5. Logic checks for battle/state changes: damage/effectiveness, capture bounds, XP/level-up, evolution, encounter tables.
 6. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue, cave entry, sightline challenge, rematch, quest claim, a11y/key remap.
@@ -69,7 +70,7 @@ tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
 
 ## 6. Save data
 
-- Keys: active slots `pukimon3d_save_slot_1..3`, legacy `pukimon3d_save_v1`, settings `pukimon3d_a11y`, `pukimon3d_keys`, `pukimon3d_sound`.
+- Keys: active slots `pukimon3d_save_slot_1..3`, legacy `pukimon3d_save_v1`, settings `pukimon3d_a11y`, `pukimon3d_keys`, `pukimon3d_sound`, `pukimon3d_gfx`, `pukimon3d_fast`.
 - Shape: `{ party, bag, box, coins, map, px, pz, camYaw, timeOfDay, flags, dex }`; optional fields defaulted on load.
 - Broken/blocked positions are reset to `town (13.5, 16.5)`; unknown maps reject the save.
 - Big maps are generated deterministically in `src/data/worldgen.ts`; after editing generators re-run map validation (row widths, warps/arrivals, NPC/sign reachability) before committing.

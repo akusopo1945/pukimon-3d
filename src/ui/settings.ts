@@ -101,3 +101,11 @@ export function loadKeys(): KeyMap {
 export function saveKeys(k: KeyMap): void {
   try { localStorage.setItem('pukimon3d_keys', JSON.stringify(k)); } catch { /* ignore */ }
 }
+
+export function loadFast(): boolean {
+  try { return localStorage.getItem('pukimon3d_fast') === '1'; } catch { return false; }
+}
+
+export function saveFast(v: boolean): void {
+  try { localStorage.setItem('pukimon3d_fast', v ? '1' : '0'); } catch { /* ignore */ }
+}

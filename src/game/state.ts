@@ -1,4 +1,4 @@
-import { SPECIES } from '../data/species';
+import { SPECIES, maxPp, type StatKey, type StatusKind } from '../data/species';
 
 export interface PukiInst {
   uid: string;
@@ -11,7 +11,13 @@ export interface PukiInst {
   def: number;
   spd: number;
   moves: string[];
+  pp?: number[];
   held?: 'band' | 'shell';
+  status?: StatusKind;
+  statusTurns?: number;
+  stages?: Partial<Record<StatKey, number>>;
+  friendship?: number;
+  shiny?: boolean;
 }
 
 export interface Bag {
@@ -80,10 +86,11 @@ export function statsFor(speciesId: string, level: number) {
   };
 }
 
-export function createPuki(speciesId: string, level: number): PukiInst {
+export function createPuki(speciesId: string, level: number, shiny = false): PukiInst {
   const s = SPECIES[speciesId];
   if (!s) throw new Error('Unknown species ' + speciesId);
   const st = statsFor(speciesId, level);
+  const moves = [...s.moves];
   return {
     uid: nextUid(),
     species: speciesId,
@@ -94,8 +101,40 @@ export function createPuki(speciesId: string, level: number): PukiInst {
     atk: st.atk,
     def: st.def,
     spd: st.spd,
-    moves: [...s.moves],
+    moves,
+    pp: moves.map((m) => maxPp(m)),
+    friendship: 70,
+    shiny,
   };
+}
+
+export function ensurePuki(p: PukiInst): void {
+  if (!Array.isArray(p.pp) || p.pp.length !== p.moves.length) {
+    p.pp = p.moves.map((m, i) => (Array.isArray(p.pp) && typeof p.pp[i] === 'number' ? p.pp[i] : maxPp(m)));
+  }
+  if (typeof p.friendship !== 'number') p.friendship = 70;
+  if (typeof p.shiny !== 'boolean') p.shiny = false;
+  if (p.status && !['burn', 'poison', 'para', 'sleep'].includes(p.status)) delete p.status;
+}
+
+export function resetStages(p: PukiInst): void {
+  delete p.stages;
+}
+
+export function learnMove(p: PukiInst, moveId: string, replaceIdx?: number): boolean {
+  if (!SPECIES[p.species] || p.moves.includes(moveId)) return false;
+  if (!Array.isArray(p.pp)) p.pp = p.moves.map((m) => maxPp(m));
+  if (replaceIdx !== undefined && replaceIdx >= 0 && replaceIdx < p.moves.length) {
+    p.moves[replaceIdx] = moveId;
+    p.pp[replaceIdx] = maxPp(moveId);
+    return true;
+  }
+  if (p.moves.length < 4) {
+    p.moves.push(moveId);
+    p.pp.push(maxPp(moveId));
+    return true;
+  }
+  return false;
 }
 
 export function xpNeed(level: number): number {
@@ -121,7 +160,14 @@ export function gainXp(p: PukiInst, amount: number): number[] {
 }
 
 export function healParty(state: GameState): void {
-  for (const p of state.party) p.hp = p.maxHp;
+  for (const p of state.party) {
+    ensurePuki(p);
+    p.hp = p.maxHp;
+    delete p.status;
+    delete p.statusTurns;
+    delete p.stages;
+    p.pp = p.moves.map((m) => maxPp(m));
+  }
 }
 
 export function evolveCheck(p: PukiInst): string | null {
@@ -137,6 +183,7 @@ export function evolveCheck(p: PukiInst): string | null {
   p.spd = st.spd;
   p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpGain));
   p.moves = [...SPECIES[p.species].moves];
+  p.pp = p.moves.map((m) => maxPp(m));
   return from;
 }
 
@@ -153,6 +200,7 @@ export function evolveNow(p: PukiInst): string | null {
   p.spd = st.spd;
   p.hp = Math.min(p.maxHp, p.hp + Math.max(0, hpGain));
   p.moves = [...SPECIES[p.species].moves];
+  p.pp = p.moves.map((m) => maxPp(m));
   return from;
 }
 
@@ -185,12 +233,16 @@ function normalizeState(raw: unknown): GameState | null {
   if (!data || !Array.isArray(data.party) || data.party.length === 0 || !data.bag) return null;
   for (const p of data.party) {
     if (!SPECIES[p.species] || typeof p.hp !== 'number' || typeof p.level !== 'number') return null;
+    ensurePuki(p);
+  }
+  if (!Array.isArray(data.box)) data.box = [];
+  for (const p of data.box) {
+    if (p && SPECIES[p.species]) ensurePuki(p);
   }
   if (typeof data.px !== 'number' || typeof data.pz !== 'number') return null;
   if (!data.flags || typeof data.flags !== 'object') data.flags = {};
   if (!data.dex || typeof data.dex !== 'object') data.dex = {};
   if (typeof data.camYaw !== 'number') data.camYaw = 0;
-  if (!Array.isArray(data.box)) data.box = [];
   if (typeof data.coins !== 'number') data.coins = 200;
   if (typeof data.timeOfDay !== 'number') data.timeOfDay = 0.3;
   if (typeof data.bag.orb !== 'number') data.bag.orb = 5;

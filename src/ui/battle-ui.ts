@@ -1,5 +1,5 @@
-import { MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES } from '../data/species';
-import type { Bag, PukiInst } from '../game/state';
+import { ABILITY_NAMES, MOVES, SPECIES, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, effectiveness } from '../data/species';
+import { ensurePuki, type Bag, type PukiInst } from '../game/state';
 import { portraitUrl, type PortraitExpr } from './portraits';
 import { icon } from './icons';
 
@@ -15,6 +15,7 @@ export class BattleUI {
   private flashEl: HTMLElement;
   private weatherEl: HTMLElement;
   private bannerEl: HTMLElement;
+  private fast = false;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -38,6 +39,10 @@ export class BattleUI {
     this.flashEl = this.root.querySelector<HTMLElement>('[data-flash]')!;
     this.weatherEl = this.root.querySelector<HTMLElement>('[data-weather]')!;
     this.bannerEl = this.root.querySelector<HTMLElement>('[data-banner]')!;
+  }
+
+  setFast(v: boolean): void {
+    this.fast = v;
   }
 
   banner(title: string, sub: string): void {
@@ -101,14 +106,21 @@ export class BattleUI {
     const el = side === 'enemy' ? this.infoEnemy : this.infoPlayer;
     const xpNeed = p.level * p.level * 6;
     const xpPct = side === 'player' ? Math.max(0, Math.min(100, (p.xp / xpNeed) * 100)) : 0;
+    const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
+    const stages = p.stages ?? {};
+    const stageTxt = (['atk', 'def', 'spd'] as const)
+      .filter((k) => (stages[k] ?? 0) !== 0)
+      .map((k) => `${k.toUpperCase()}${(stages[k] ?? 0) > 0 ? '▲'.repeat(stages[k]!) : '▼'.repeat(-(stages[k]!))}`)
+      .join(' ');
     el.classList.toggle('hurt-shake', expr === 'hurt');
     el.innerHTML = `
       <div class="name-row">
-        <img class="portrait-sm expr-${expr}" src="${portraitUrl(p.species, expr)}" alt="">
-        <span>${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
+        <img class="portrait-sm expr-${expr}${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species, expr)}" alt="">
+        <span>${p.shiny ? '★ ' : ''}${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
         <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
       </div>
-      <div class="hpbar ${cls}" style="height:10px;margin-top:8px"><i style="width:${pct}%"></i></div>
+      <div class="info-sub">${ABILITY_NAMES[sp.ability]}${status}${stageTxt ? `<span class="stage-txt">${stageTxt}</span>` : ''}</div>
+      <div class="hpbar ${cls}" style="height:10px;margin-top:6px"><i style="width:${pct}%"></i></div>
       <div class="hp-num">${p.hp}/${p.maxHp} HP</div>
       ${side === 'player' ? `<div class="xpbar"><i style="width:${xpPct}%"></i></div><div class="hp-num">${p.xp}/${xpNeed} XP</div>` : ''}
     `;
@@ -172,7 +184,7 @@ export class BattleUI {
           idx += 1;
           span.textContent = text.slice(0, idx);
           if (idx >= text.length) finishTyping();
-        }, 22);
+        }, this.fast ? 4 : 22);
       }
       this.msg.addEventListener('click', done);
       window.addEventListener('keydown', onKey);
@@ -197,16 +209,24 @@ export class BattleUI {
     });
   }
 
-  chooseMove(p: PukiInst): Promise<number | null> {
+  chooseMove(p: PukiInst, defType?: string): Promise<number | null> {
     return new Promise((resolve) => {
+      ensurePuki(p);
       const buttons = p.moves.map((id, i) => {
         const m = MOVES[id];
-        return `<button class="battle-btn move" data-i="${i}">${m.name}<small>${TYPE_NAMES[m.type]} · PWR ${m.power} · ACC ${m.accuracy}</small></button>`;
+        const pp = p.pp?.[i] ?? 0;
+        const eff = defType && m.power > 0 ? effectiveness(m.type, defType as never) : 1;
+        const hint = !defType || m.power <= 0 ? '' : eff > 1 ? ' <b class="eff-up">▲ Super</b>' : eff < 1 ? ' <b class="eff-down">▼ Weak</b>' : ' <b class="eff-mid">• Neutral</b>';
+        const detail = m.power <= 0
+          ? `STATUS · ${TYPE_NAMES[m.type]} · ACC ${m.accuracy}${m.status ? ` · ${m.status.toUpperCase()}` : ''}`
+          : `${TYPE_NAMES[m.type]} · PWR ${m.power}${m.priority ? ' · PRIORITY' : ''}${m.multi ? ` · ${m.multi[0]}-${m.multi[1]} HITS` : ''} · ACC ${m.accuracy}`;
+        return `<button class="battle-btn move" data-i="${i}" ${pp <= 0 ? 'disabled' : ''}>${m.name}<small>${detail} · PP ${pp}/${m.pp}${hint}</small></button>`;
       }).join('');
       this.renderMenu(`${buttons}<button class="battle-btn back" data-i="-1" style="grid-column:1/-1">Back</button>`);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         b.onclick = () => {
           const i = Number(b.dataset.i);
+          if (i >= 0 && (p.pp?.[i] ?? 0) <= 0) return;
           this.clearMenu();
           resolve(i < 0 ? null : i);
         };

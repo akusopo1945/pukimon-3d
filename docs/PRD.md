@@ -146,6 +146,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **UI juice:** SVG portraits with `normal|hurt|happy|faint|blink` expressions used in battle; battle HUD slide-in/hurt-shake; typewriter battle and dialog text (click to complete); iris region transition + animated title card ring; confetti on catch/medal/quest/minigame; HP low pulse; dialog slide-in; dynamic camera FOV on sprint; all motion respects `a11y-reduce-motion`.
 - **PWA/docs:** service worker cache `pukimon3d-v5`; README/PRD/changelog/workflow updated; package version 0.8.0.
 
+## 5.16 Battle depth & companion (v0.9.0)
+
+- **Battle mechanics:** every move has PP (`maxPp`); STAB ×1.5 when move type matches species type; priority moves resolve first; `multi` moves hit 2–3 times; status conditions `burn|poison|para|sleep` (`STATUS_NAMES`) with chip damage `maxHp/16` at end of turn for burn/poison, burn halves attack, paralysis halves speed and has 25% action failure, sleep lasts 1–3 turns; stat stages `atk|def|spd` from −6 to +6 (`stageMultiplier`, `changeStage`).
+- **Abilities:** `blaze|torrent|overgrow` (×1.5 matching type under 1/3 HP), `static` (30% para on contact with normal/rock moves), `sturdy` (full-HP lethal hit leaves 1 HP via `applyDamage`), `thickfat` (×0.75 Fire/Rock damage taken), `keeneye` (+10% accuracy); assigned to all species and shown in HUD/party.
+- **Moves & learning:** 8 new moves (Growl, Harden, Agility, Willowisp, Thunder Wave, Toxic Spores, Quick Pounce, Double Tap) with `target` (`self|foe`), `status`, `statusChance`, `statChanges`; per-species `learnset` and `movesAtLevel`; level-up auto-learns under 4 moves else `overlays.chooseReplaceMove`; `learnMove`/`ensurePuki`/`resetStages` in `state.ts`; move menu displays PP, priority/multi tags, and effectiveness hints (`▲ Super`/`▼ Weak`/`• Neutral`).
+- **AI & capture:** `chooseEnemyMove(enemy, rng, target)` scores usable-PP moves by power × effectiveness × STAB with status/stat utility and rng jitter; capture bonus sleep ×1.5, burn/poison/para ×1.2.
+- **Companion & collection:** lead party Pukimon follows player (`updateFollower`); friendship stored on `PukiInst` (start 70, +1 per 120 moved steps lead, +2 per battle win, +2 per level-up, cap 255); wild shiny chance 1/120 with shifted colors, `★` marker, battle intro and `shiny_<species>` flag; `NIGHT_POOL` gives 32% night-specific encounters via `makeWild(mapId, rng, night)`; box sort by level/name/type.
+- **QoL/PWA:** fast text toggle `pukimon3d_fast` (`loadFast`/`saveFast`) for battle and dialog typewriters; service worker cache `pukimon3d-v6`.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
