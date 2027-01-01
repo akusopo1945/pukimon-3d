@@ -19,6 +19,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'daily_star', title: 'Daily Star', desc: 'Win the daily minigame.', done: (s) => (s.stats?.minigames ?? 0) >= 1 },
   { id: 'evolver', title: 'Evolver', desc: 'Evolve a Pukimon.', done: (s) => !!s.flags['evolved_once'] },
   { id: 'tower', title: 'Tower Conqueror', desc: 'Win 3 straight Battle Tower battles.', done: (s) => (s.towerBest ?? 0) >= 3 },
+  { id: 'deep_wardens', title: 'Hollow Heart', desc: 'Defeat all three Deep Wardens.', done: (s) => !!s.flags['defeated_warden_deep_moss'] && !!s.flags['defeated_warden_deep_ember'] && !!s.flags['defeated_warden_deep_frost'] },
 ];
 
 export function achievementCount(s: GameState): number {

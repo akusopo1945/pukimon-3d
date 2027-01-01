@@ -28,7 +28,7 @@ export function towerTeam(streak: number, best: number, rng: () => number = Math
 
 export function towerReward(streak: number): { coins: number; orbs: number; evostone: number } {
   const boss = isTowerBoss(streak - 1);
-  return { coins: 300 + streak * 80 + (boss ? 300 : 0), orbs: 3 + (boss ? 2 : 0), evostone: boss || streak >= TOWER_ROUNDS ? 1 : 0 };
+  return { coins: 350 + streak * 90 + (boss ? 400 : 0), orbs: 2 + (boss ? 3 : 0), evostone: boss || streak >= TOWER_ROUNDS ? 1 : 0 };
 }
 
 export interface TowerBoardEntry {

@@ -7,6 +7,7 @@ import type { AudioSettings } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
 import { QUESTS } from '../game/quests';
+import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
 import { KEY_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
 
@@ -243,7 +244,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.0.1' })}</p>
+              <p>${t('Version {v}', { v: '2.1.0' })}</p>
             </div>
           </div>`;
       }
@@ -1017,7 +1018,7 @@ export class Overlays {
       const el = document.createElement('div');
       el.className = 'overlay';
       el.innerHTML = `<div class="panel" style="max-width:520px">
-        <div class="menu-head"><h2>${t('Relearn a move — {name}', { name: pukiName(p) })}</h2><span class="sub" style="color:#9fb2c8">${t('150 coins')}</span></div>
+        <div class="menu-head"><h2>${t('Relearn a move — {name}', { name: pukiName(p) })}</h2><span class="sub" style="color:#9fb2c8">${t('{n} coins', { n: RELEARN_COST })}</span></div>
         <div class="menu-list">${rows || `<div class="menu-row"><div class="info"><span class="sub">${t('No moves to relearn.')}</span></div></div>`}</div>
         <div class="menu-actions"><button class="btn" data-cancel>${t('Cancel')}</button></div>
       </div>`;
@@ -1069,19 +1070,24 @@ export class Overlays {
     });
   }
 
-  showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb' | 'bike') => void, onClose: () => void): void {
-    const items: { id: 'orb' | 'potion' | 'greatorb' | 'bike'; name: string; price: number; desc: string }[] = [
-      { id: 'orb', name: t('Puki Orb'), price: 100, desc: t('Standard catch orb.') },
-      { id: 'greatorb', name: t('Great Orb'), price: 300, desc: t('Higher catch chance.') },
-      { id: 'potion', name: t('Potion'), price: 150, desc: t('Restores 30 HP.') },
-      { id: 'bike', name: t('Puki Bike'), price: 1500, desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
-    ];
+  showShop(state: GameState, onBuy: (item: ShopItemId) => void, onClose: () => void): void {
+    const meta: Record<ShopItemId, { name: string; desc: string }> = {
+      orb: { name: t('Puki Orb'), desc: t('Standard catch orb.') },
+      greatorb: { name: t('Great Orb'), desc: t('Higher catch chance.') },
+      potion: { name: t('Potion'), desc: t('Restores 30 HP.') },
+      berry: { name: t('Berry'), desc: t('Heals 20 HP') },
+      band: { name: t('Power Band'), desc: t('Boosts Attack while held.') },
+      shell: { name: t('Guard Shell'), desc: t('Boosts Defense while held.') },
+      bike: { name: t('Puki Bike'), desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
+    };
+    const items = SHOP_ITEMS.map((it) => ({ ...it, ...meta[it.id] }));
     const render = () => {
       const rows = items.map((it) => {
-        const owned = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : it.id === 'potion' ? state.bag.potion : (state.flags['has_bike'] ? t('Owned') : '—');
+        const count = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : it.id === 'potion' ? state.bag.potion : it.id === 'berry' ? state.bag.berry : it.id === 'band' ? state.bag.band : it.id === 'shell' ? state.bag.shell : 0;
+        const owned = it.id === 'bike' ? (state.flags['has_bike'] ? t('Owned') : '—') : `×${count}`;
         const disabled = state.coins < it.price || (it.id === 'bike' && !!state.flags['has_bike']);
         return `<div class="menu-row">
-          <div class="info">${icon(it.id === 'bike' ? 'pet' : it.id, 18)} <b>${it.name}</b> <span class="sub">${it.id === 'bike' ? owned : `×${owned}`} · ${it.desc}</span></div>
+          <div class="info">${icon(it.id === 'bike' ? 'pet' : it.id, 18)} <b>${it.name}</b> <span class="sub">${owned} · ${it.desc}</span></div>
           <button class="btn alt" data-buy="${it.id}" ${disabled ? 'disabled' : ''}>${it.price} ${t('coins')}</button>
         </div>`;
       }).join('');
@@ -1092,7 +1098,7 @@ export class Overlays {
       `);
       panel.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
         b.onclick = () => {
-          onBuy(b.dataset.buy as 'orb' | 'potion' | 'greatorb' | 'bike');
+          onBuy(b.dataset.buy as ShopItemId);
           render();
         };
       });
@@ -1114,6 +1120,9 @@ export class Overlays {
       { title: t('Catch {n} Pukimon', { n: 3 }), done: caught >= 3, hint: t('Caught so far: {n}', { n: caught }) },
       { title: tr('Visit Frostpeak'), done: !!state.flags['visited_frostpeak'], hint: tr('Head east from Tidal Shore.') },
       { title: tr('Defeat Warden Bora of Frostpeak'), done: !!state.flags['defeated_warden_frost'], hint: tr('Find her near the frozen peak path.') },
+      { title: tr('Defeat Deep Warden Mire'), done: !!state.flags['defeated_warden_deep_moss'], hint: tr('Descend to the lower floor of Mossy Cave.') },
+      { title: tr('Defeat Deep Warden Cinder'), done: !!state.flags['defeated_warden_deep_ember'], hint: tr('Descend to the lower floor of Ember Mine.') },
+      { title: tr('Defeat Deep Warden Rime'), done: !!state.flags['defeated_warden_deep_frost'], hint: tr('Find Frost Hollow on the east side of Frostpeak.') },
       { title: t('Battle Tower best streak: {n}', { n: state.towerBest ?? 0 }), done: (state.towerBest ?? 0) >= 3, hint: t('Endless mode — boss every 5 rounds. Local board: {board}', { board: loadTowerBoard().map((e) => e.streak).join(', ') || 'empty' }) },
       { title: tr('Legend: Verdantle'), done: !!state.flags['legend_verdantle'], hint: tr('Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.') },
       { title: tr('Legend: Cindrake'), done: !!state.flags['legend_cindrake'], hint: tr('Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.') },

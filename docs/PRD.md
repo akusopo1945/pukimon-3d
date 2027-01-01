@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.0.1 · Status: active prototype
+Version 2.1.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -239,6 +239,22 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Cutscenes (main.ts `cutscene()`):** critical (slow-mo 0.25 + zoom + speed lines + cut-in + gold flash + `CRITICAL!`), super/not-very effective, sturdy, multi-hit KO, drain, recoil, status, weather boost, ability boost, low-HP clutch, priority. Fast mode resolves immediately; reduceMotion skips camera/slow-mo/speed lines but keeps banners.
 - **UI (battle-ui.ts):** `banner(title, sub, variant, dur)`, `speedLines`, `cutIn`, `combo`, `setVignette`, enhanced `damageNumber` options, delayed HP chip via `prevPct`. CSS: `.battle-speedlines`, `.battle-cutin`, `.battle-combo`, `.battle-ui.low-hp`, `.dmg-num.big`, `.hp-chip`, banner variants.
 - **Audio:** `crit`, `whoosh`, `rumble`, `thunder`, `slash`, `splash`, `drain`, `heartbeat`.
+
+## 5.29 Economy & balance pass (v2.1.0)
+
+- **Shared economy constants (`src/game/economy.ts`):** `SHOP_ITEMS`/`shopPrice` (orb 100, greatorb 300, potion 150, berry 80, band 600, shell 600, bike 1500), `RELEARN_COST = 250`, `WILD_COIN_PER_LEVEL = 12`, `PICKUP_BONUS = 25`, `DAILY_MINIGAME_COINS = 200`, `TRAINER_XP_MULT = 1.5`, `REMATCH_COIN_CAP = 3`.
+- **Shop sinks:** `Overlays.showShop` now renders all `SHOP_ITEMS` with counts and icons (`band`/`shell` icons added); `main.ts` increments `bag.berry`/`bag.band`/`bag.shell` and uses `shopPrice`.
+- **Rewards tuning:** wild win coins = level × 12 (+25 Pickup); trainer battles award 1.5× XP; rematch coins scale up to 3× with fixed half orb/potion rewards; Battle Tower `towerReward` = 350 + 90×streak (+400 boss), 2 orbs (+3 boss); daily minigame = 200 coins + 2 Berries; Move Tutor = 250 coins; quest coin rewards raised (200–800) and trainer/warden/cavekeeper coin rewards increased; hidden coin pickups raised.
+- **New side quest/medal:** `deep3` ("Heart of the Hollow", defeat all three Deep Wardens, rewards 3 Great Orbs + 4 Potions + 800 coins) and achievement `deep_wardens` ("Hollow Heart").
+- **UI/i18n:** shop item descriptions, relearn cost, minigame dialog/toast and journal entries updated in English, Indonesian and Javanese.
+
+## 5.30 Multi-floor dungeons & Deep Wardens (v2.1.0)
+
+- **New dungeon floors (`src/data/dungeons.ts`):** `generateMossyCaveB2()`, `generateEmberMineB2()`, `generateFrostHollow()`, `generateFrostHollowB2()` — 24×20 cave maps sharing `DEEP_ROWS`, with exit doors back to the upper floor/region and hidden items.
+- **Warp chain:** Mossy Cave/Ember Mine lower-floor doors at (21,17) warp to B2 at (11,18); B2 exits at (11,19) return to the upper floor at (21,18). Frostpeak gains a carved path to a new warp at (34,54) leading to Frost Hollow; Frost Hollow's lower door leads to Frost Hollow B2.
+- **Deep Wardens:** `warden_deep_moss` (Deep Warden Mire, Lv.15–17), `warden_deep_ember` (Deep Warden Cinder, Lv.17–19), `warden_deep_frost` (Deep Warden Rime, Lv.19–21) with first-win rewards and rematches; floor guides/scouts and Hollow Guard Soren; higher-level encounter tables and hidden evostones/Great Orbs/bands/shells/coins.
+- **Registration:** maps added to `MAPS` and `FAST_TRAVEL_SPOTS`; journal entries, Deep Warden quest/achievement, and ID/JV translations for all map names, NPC names, dialogs, signs, quests and achievements.
+- **Docs/PWA:** service worker cache `pukimon3d-v27`; version 2.1.0.
 
 ## 7. Technical architecture
 

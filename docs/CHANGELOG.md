@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.0 — Economy balance & multi-floor dungeons
+
+- **Economy module (`src/game/economy.ts`):** shared `SHOP_ITEMS`/`shopPrice`, `RELEARN_COST`, `WILD_COIN_PER_LEVEL`, `PICKUP_BONUS`, `DAILY_MINIGAME_COINS`, `TRAINER_XP_MULT`, `REMATCH_COIN_CAP`.
+- **Shop:** adds Berry (80), Power Band (600) and Guard Shell (600) to Puki Orb (100), Great Orb (300), Potion (150) and Puki Bike (1500); new `band`/`shell` icons; purchase logic increments held-item counts.
+- **Balance:** wild win coins level × 12 (+25 Pickup), trainer battles give 1.5× XP, rematch coin multiplier capped at 3× with fixed half orb/potion rewards, Battle Tower rewards 350 + 90×streak (+400 boss) with 2 orbs (+3 boss), daily minigame 200 coins, Move Tutor 250 coins, side quest coins 200–800, increased trainer/warden/cavekeeper rewards and hidden coin pickups.
+- **Dungeons:** new lower floors `mossycave_b2`, `embermine_b2`, `frosthollow`, `frosthollow_b2` with exit/descend warps, hidden items, higher-level encounters and Deep Wardens Mire (Lv.15–17), Cinder (Lv.17–19) and Rime (Lv.19–21); Frostpeak gets a carved path and warp to Frost Hollow; fast-travel spots, journal entries, `deep3` side quest ("Heart of the Hollow") and `deep_wardens` medal ("Hollow Heart").
+- **i18n:** ID/JV translations for all new map names, NPC names, dialogs, signs, quests, achievements and updated economy strings.
+- **Docs/PWA:** service worker cache `pukimon3d-v27`; version 2.1.0.
+
 ## v2.0.1 — Bike respawn & price
 
 - **Bike visibility fix:** `syncParkedBike()` now runs in world/menu/dialog modes and allows the parked bike to render while a menu is open, and `closeMenu()` / region transitions resync it. Previously opening any menu (Bag, Map, Shop, etc.) hid the parked bike and it stayed invisible after closing.

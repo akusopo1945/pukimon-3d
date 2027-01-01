@@ -22,6 +22,7 @@ import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
+import { DAILY_MINIGAME_COINS, PICKUP_BONUS, RELEARN_COST, REMATCH_COIN_CAP, TRAINER_XP_MULT, WILD_COIN_PER_LEVEL, shopPrice, type ShopItemId } from './game/economy';
 import { isTowerBoss, loadTowerBoard, recordTowerStreak, towerReward, towerTeam } from './game/tower';
 import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
 import {
@@ -1406,12 +1407,12 @@ class Game {
     const win = dance ? await this.overlays.danceBeat() : await this.overlays.berryGuess();
     s.flags[`daily_${dateKey}`] = true;
     if (win) {
-      s.coins += 150;
+      s.coins += DAILY_MINIGAME_COINS;
       s.bag.berry += 2;
       if (s.stats) s.stats.minigames += 1;
       this.audio.sfx.confirm();
       this.audio.sfx.giggle();
-      this.overlays.showToast('Daily win! +150 coins, +2 Berries');
+      this.overlays.showToast('Daily win! +200 coins, +2 Berries');
       this.overlays.confetti(30);
     } else {
       this.audio.sfx.sadTrombone();
@@ -1634,7 +1635,7 @@ class Game {
       const p = s.party[idx];
       const opts = relearnOptions(p);
       if (!opts.length) { this.overlays.showToast(i18nT('{name} has no moves to relearn.', { name: pukiName(p) })); this.mode = 'world'; return; }
-      if (s.coins < 150) { this.overlays.showToast('Need 150 coins for a lesson.'); this.mode = 'world'; return; }
+      if (s.coins < RELEARN_COST) { this.overlays.showToast(i18nT('Need {n} coins for a lesson.', { n: RELEARN_COST })); this.mode = 'world'; return; }
       const mv = await this.overlays.chooseRelearnMove(p, opts);
       if (!mv) { this.mode = 'world'; return; }
       let replaceIdx: number | undefined;
@@ -1644,7 +1645,7 @@ class Game {
         replaceIdx = r;
       }
       learnMove(p, mv, replaceIdx);
-      s.coins -= 150;
+      s.coins -= RELEARN_COST;
       this.audio.sfx.confirm();
       this.overlays.showToast(i18nT('{name} relearned {move}!', { name: pukiName(p), move: MOVES[mv].name }));
       this.overlays.updateHud(s);
@@ -1705,20 +1706,23 @@ class Game {
       this.mode = 'menu';
       this.overlays.showShop(
         s,
-        (item) => {
-          const prices = { orb: 100, greatorb: 300, potion: 150, bike: 1500 } as const;
-          const price = prices[item];
+        (item: ShopItemId) => {
+          const price = shopPrice(item);
           if (s.coins < price) return;
           if (item === 'bike' && s.flags['has_bike']) return;
           s.coins -= price;
           if (item === 'orb') s.bag.orb += 1;
           else if (item === 'greatorb') s.bag.greatorb += 1;
           else if (item === 'potion') s.bag.potion += 1;
+          else if (item === 'berry') s.bag.berry += 1;
+          else if (item === 'band') s.bag.band += 1;
+          else if (item === 'shell') s.bag.shell += 1;
           else {
             s.flags['has_bike'] = true;
             if (!s.bikePark) s.bikePark = { ...HOME_BIKE_PARK };
           }
-          const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : item === 'potion' ? 'Potion' : 'Puki Bike';
+          const labels: Record<ShopItemId, string> = { orb: 'Puki Orb', greatorb: 'Great Orb', potion: 'Potion', berry: 'Berry', band: 'Power Band', shell: 'Guard Shell', bike: 'Puki Bike' };
+          const label = labels[item];
           this.audio.sfx.buy();
           this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
           if (item === 'bike') this.overlays.showToast(i18nT('Puki Bike parked beside your Home!'));
@@ -2188,9 +2192,9 @@ class Game {
           s.rematches[npc.id] = rematch;
         }
         if (npc.reward) {
-          const mult = rematch > 0 ? rematch + 1 : 1;
-          const orbs = firstWin ? (npc.reward.orb ?? 0) : Math.max(1, Math.floor((npc.reward.orb ?? 0) * 0.5 * mult));
-          const potions = firstWin ? (npc.reward.potion ?? 0) : Math.max(0, Math.floor((npc.reward.potion ?? 0) * 0.5 * mult));
+          const mult = rematch > 0 ? Math.min(REMATCH_COIN_CAP, rematch + 1) : 1;
+          const orbs = firstWin ? (npc.reward.orb ?? 0) : Math.max(1, Math.floor((npc.reward.orb ?? 0) * 0.5));
+          const potions = firstWin ? (npc.reward.potion ?? 0) : Math.max(0, Math.floor((npc.reward.potion ?? 0) * 0.5));
           const coins = (npc.reward.coins ?? 0) * mult;
           s.bag.orb += orbs;
           s.bag.potion += potions;
@@ -2361,7 +2365,7 @@ class Game {
       const fallen = enemyName();
       await bs.faint('enemy');
       await bui.message(isTrainer ? `${fallen} ${i18nT('fainted!')}` : `Wild ${fallen} ${i18nT('fainted!')}`);
-      const xp = xpReward(enemy);
+      const xp = Math.floor(xpReward(enemy) * (isTrainer ? TRAINER_XP_MULT : 1));
       const ups = gainXp(p, xp);
       bui.setInfo('player', p);
       await bui.message(`${pName()} gained ${xp} XP!`);
@@ -2372,8 +2376,8 @@ class Game {
         await this.handleLevelMoves(p, lv);
         bui.setInfo('player', p);
       }
-      let coins = enemy.level * 10;
-      if (s.party.some((m) => m.hp > 0 && SPECIES[m.species].ability === 'pickup')) coins += 15;
+      let coins = enemy.level * WILD_COIN_PER_LEVEL;
+      if (s.party.some((m) => m.hp > 0 && SPECIES[m.species].ability === 'pickup')) coins += PICKUP_BONUS;
       s.coins += coins;
       await bui.message(`Picked up ${coins} coins!`);
       const evoFrom = evolveCheck(p);

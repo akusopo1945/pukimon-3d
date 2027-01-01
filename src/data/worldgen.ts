@@ -145,7 +145,7 @@ export function generateMosswood(): MapDef {
         { species: 'leafling', level: 11 },
         { species: 'thornleaf', level: 12 },
       ],
-      reward: { orb: 3, potion: 2, coins: 400 },
+      reward: { orb: 3, potion: 2, coins: 550 },
     },
     {
       id: 'botanist',
@@ -236,7 +236,7 @@ export function generateEmber(): MapDef {
         { species: 'emberhorn', level: 12 },
         { species: 'blazefang', level: 13 },
       ],
-      reward: { orb: 4, potion: 2, coins: 500 },
+      reward: { orb: 4, potion: 2, coins: 650 },
     },
     {
       id: 'miner',
@@ -330,7 +330,7 @@ export function generateTidal(): MapDef {
         { species: 'coralisk', level: 13 },
         { species: 'tidalon', level: 13 },
       ],
-      reward: { orb: 4, potion: 3, coins: 600 },
+      reward: { orb: 4, potion: 3, coins: 750 },
     },
     {
       id: 'fisher',
@@ -409,6 +409,7 @@ export function generateFrostpeak(): MapDef {
   const rnd = rng(9090);
   const warps: WarpDef[] = [
     { x: 1, z: 32, to: 'tidal', toX: 61, toZ: 30, label: 'Tidal Shore' },
+    { x: 34, z: 54, to: 'frosthollow', toX: 11, toZ: 18, label: 'Frost Hollow' },
   ];
   const npcs: NpcDef[] = [
     {
@@ -424,7 +425,7 @@ export function generateFrostpeak(): MapDef {
         { species: 'icibird', level: 15 },
         { species: 'glacierox', level: 16 },
       ],
-      reward: { orb: 4, potion: 3, coins: 600 },
+      reward: { orb: 4, potion: 3, coins: 900 },
     },
     {
       id: 'explorer',
@@ -438,10 +439,11 @@ export function generateFrostpeak(): MapDef {
   const signs: SignDef[] = [
     { x: 3, z: 31, text: 'FROSTPEAK — West: Tidal Shore. Cold winds ahead.' },
     { x: 33, z: 61, text: 'FROSTPEAK — Watch for icy rocks and deep snow.' },
+    { x: 35, z: 54, text: 'FROST HOLLOW — Deep caves beneath Frostpeak. Watch your step.' },
   ];
   const hidden = [
     { x: 34, z: 30, item: 'orb' as const, amount: 2 },
-    { x: 43, z: 15, item: 'coins' as const, amount: 200 },
+    { x: 43, z: 15, item: 'coins' as const, amount: 250 },
     { x: 20, z: 40, item: 'potion' as const, amount: 2 },
   ];
   const reserved: Reserved[] = [
@@ -449,12 +451,14 @@ export function generateFrostpeak(): MapDef {
     ...signs.map((s) => ({ x: s.x, z: s.z, r: 1 })),
     ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 1, z: 32, r: 3 },
+    { x: 34, z: 54, r: 2 },
+    { x: 35, z: 54, r: 1 },
   ];
   g.circle(14, 44, 4, '~');
   g.circle(48, 48, 3, '~');
   g.carve([[1, 32], [32, 32], [32, 20], [44, 20]]);
   g.carve([[32, 32], [44, 32], [44, 20]]);
-  g.carve([[32, 32], [32, 52], [34, 52]]);
+  g.carve([[32, 32], [32, 52], [34, 52], [34, 54]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
   for (const h of hidden) g.reserve(h.x, h.z, 1);

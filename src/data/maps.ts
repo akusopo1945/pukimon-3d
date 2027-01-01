@@ -1,5 +1,5 @@
 import { generateEmber, generateFrostpeak, generateMosswood, generateTidal } from './worldgen';
-import { generateEmberMine, generateMossyCave } from './dungeons';
+import { generateEmberMine, generateEmberMineB2, generateFrostHollow, generateFrostHollowB2, generateMossyCave, generateMossyCaveB2 } from './dungeons';
 
 export interface NpcDef {
   id: string;
@@ -103,7 +103,7 @@ export const MAPS: Record<string, MapDef> = {
       { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.'] },
       { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
       { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
-      { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 150 coins — and maybe a silly dance!'] },
+      { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 200 coins — and maybe a silly dance!'] },
       { id: 'quest_rani', name: 'Quest Clerk Rani', x: 22, z: 8, color: 0x4ad8ff, kind: 'quest', dialog: ['Got proof of your adventures? I hand out rewards for side quests!', 'Come back when you have finished a quest.'] },
       { id: 'tower_vex', name: 'Tower Ace Vex', x: 21, z: 14, color: 0xff6a3d, kind: 'tower', dialog: ['Welcome to Palmwind Battle Tower!', 'Win 3 battles in a row with no healing between rounds.', 'Beat it for coins, orbs and an Evolution Stone!'] },
     ],
@@ -117,7 +117,7 @@ export const MAPS: Record<string, MapDef> = {
     ],
     hidden: [
       { x: 18, z: 12, item: 'orb', amount: 2 },
-      { x: 8, z: 15, item: 'coins', amount: 80 },
+      { x: 8, z: 15, item: 'coins', amount: 100 },
     ],
   },
   route: {
@@ -175,7 +175,7 @@ export const MAPS: Record<string, MapDef> = {
           { species: 'wispurr', level: 4 },
           { species: 'sparkit', level: 5 },
         ],
-        reward: { orb: 2, potion: 1 },
+        reward: { orb: 2, potion: 1, coins: 120 },
       },
     ],
     signs: [{ x: 9, z: 28, text: 'ROUTE 29 — Palmwind Town: North.' }],
@@ -232,7 +232,7 @@ export const MAPS: Record<string, MapDef> = {
           { species: 'dewfin', level: 6 },
           { species: 'tidepup', level: 6 },
         ],
-        reward: { orb: 3, potion: 2 },
+        reward: { orb: 3, potion: 2, coins: 180 },
       },
     ],
     signs: [{ x: 9, z: 1, text: 'STILLWATER POND — Quiet water, lively Pukimon.' }],
@@ -327,7 +327,7 @@ export const MAPS: Record<string, MapDef> = {
         z: 2,
         color: 0x7a5bd8,
         kind: 'relearner',
-        dialog: ['Forgotten a move? I can help your Pukimon remember.', 'It costs 150 coins per lesson.'],
+        dialog: ['Forgotten a move? I can help your Pukimon remember.', 'It costs 250 coins per lesson.'],
       },
     ],
     signs: [],
@@ -341,6 +341,10 @@ MAPS.tidal = generateTidal();
 MAPS.frostpeak = generateFrostpeak();
 MAPS.mossycave = generateMossyCave();
 MAPS.embermine = generateEmberMine();
+MAPS.mossycave_b2 = generateMossyCaveB2();
+MAPS.embermine_b2 = generateEmberMineB2();
+MAPS.frosthollow = generateFrostHollow();
+MAPS.frosthollow_b2 = generateFrostHollowB2();
 
 export function getMap(id: string): MapDef {
   const m = MAPS[id];
@@ -360,6 +364,10 @@ export const FAST_TRAVEL_SPOTS: Record<string, { x: number; z: number }> = {
   frostpeak: { x: 2, z: 32 },
   mossycave: { x: 11, z: 18 },
   embermine: { x: 11, z: 18 },
+  mossycave_b2: { x: 11, z: 18 },
+  embermine_b2: { x: 11, z: 18 },
+  frosthollow: { x: 11, z: 18 },
+  frosthollow_b2: { x: 11, z: 18 },
 };
 
 export function tileAt(map: MapDef, x: number, z: number): string {
