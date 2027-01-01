@@ -15,10 +15,12 @@ Bring the feeling of the early-2000s 3D monster-collecting fan game *Pokémon 3D
 
 ## 3. Non-goals (current phase)
 
-- Multiplayer, trading, online accounts, or cloud saves.
-- Mobile touch controls (desktop keyboard/mouse first).
-- Audio, animations beyond simple procedural motion, post-processing.
+- Multiplayer, trading, link battles, online accounts, or cloud saves (saves are local `localStorage` only).
+- Global/online leaderboards (Battle Tower keeps a local top-5 board only).
+- Backend services of any kind; the game is a static PWA.
 - Copying any original Pokémon 3D assets, maps, scripts, or Nintendo IP.
+
+Mobile touch controls, fullscreen, gamepad support, procedural audio, post-processing and advanced battle animations were originally out of scope but are now implemented (see sections 5.31–5.32 and 5.12–5.28). See [AUDIT.md](AUDIT.md) for the current implemented vs. not-yet-realized matrix.
 
 ## 4. Target user
 
@@ -26,25 +28,25 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 ## 5. Core experience
 
-1. **Title** → New Game / Continue (local save).
+1. **Title**: New Game / Continue / Load Game across 3 local save slots, settings, credits, PWA install; auto-fullscreen on start/continue.
 2. **Starter choice** (Emberkit / Tidepup / Leafling, Lv.5).
-3. **Overworld**: third-person camera, WASD/arrow movement relative to camera, Shift to run, drag to orbit, wheel to zoom, `E` to interact, `M`/`Esc` for pause menu.
-4. **Maps**: tile-based (`town`, `route`, `pond`, `center`, `home`) with collision, warps at doors/paths, NPCs, signs, tall grass, water, trees, rocks, houses.
-5. **Encounters**: stepping through tall grass has a 14% roll per 0.55 units walked (1.8s cooldown after battle).
-6. **Battle**: turn-based 1v1 with FIGHT / BAG / PUKI / RUN (RUN hidden vs trainers, Orb disabled vs trainers).
-   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, multiplied by type effectiveness and random 0.85–1.0; accuracy roll first.
-   - Order by speed; switching consumes the player's turn.
-   - Capture chance: `clamp(hpFactor * catchRate/255 * 2.4 + 0.08, 0.05, 0.95)` where `hpFactor = (3*maxHp - 2*hp) / (3*maxHp)`.
-   - XP: `floor(level^2 * 1.2 + level * 6)`; level-up curve `level^2 * 6`.
-   - Evolution: starters evolve at Lv.7 (Blazefang, Tidalon, Thornleaf), stats and moves updated, HP delta carried.
-   - Fainting: player sends next alive Pukimon; blackout heals party and returns to Puki Center.
-7. **Items**: Puki Orb (catch), Potion (+30 HP, in battle or menu).
-8. **Trainers**: multi-Pukimon teams, sequential send-outs, no capture/escape, one-time rewards (orbs/potions), rematch dialog after defeat.
-9. **Persistence**: auto-save after battles and healing; manual save in pause menu; invalid/blocked save positions reset to town spawn.
+3. **Overworld**: third-person camera, WASD/arrow or left stick movement relative to camera, Shift to run, drag or right stick to orbit, wheel/pinch to zoom, `E`/A to interact, `M`/Esc/Start pause menu; full mobile touch controls and standard gamepad support.
+4. **World**: 5 regions / 15 maps (Palmwind hub maps, 4 generated 64×64 regions, 6 cave dungeon floors) with collision, warps, NPCs, signs, tall grass, water, lava, hidden sparkles, garden plots, fast travel (`Tab`), Puki Bike, day/night cycle and night encounter pool.
+5. **Encounters**: tall grass roll (14% per 0.55 units walked, 9% while riding, 1.8s cooldown), plus fishing timing minigame near water and trainer sightlines.
+6. **Battle**: turn-based 1v1 with FIGHT / BAG / PUKI / RUN (RUN hidden vs trainers, Orbs disabled vs trainers).
+   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, STAB ×1.5, type effectiveness, random 0.85–1.0, weather ×1.25, abilities/held items/stat stages; accuracy roll first.
+   - Moves have PP, priority, multi-hit, drain, recoil, high crit, status conditions (`burn|poison|para|sleep`) and stat changes; order by speed.
+   - Capture chance: `clamp(hpFactor * catchRate/255 * 2.4 + 0.08, 0.05, 0.95)` with status bonus (sleep ×1.5, burn/poison/para ×1.2); Great Orb ×1.6.
+   - XP: `floor(level^2 * 1.2 + level * 6)` (trainers ×1.5); level-up curve `level^2 * 6`; evolution at Lv.7 for starters and Cindercub, or via Evolution Stone.
+   - Fainting: next alive Pukimon is sent out; blackout heals party, returns to Puki Center and returns the Puki Bike beside Home.
+7. **Items & shop**: Puki Orb (100), Great Orb (300), Potion (150, +30 HP), Berry (80, +20 HP or held auto-heal), Power Band (600, +15% atk), Guard Shell (600, +15% def), Evolution Stone, Puki Bike (1500).
+8. **Progression & endgame**: 4 region Wardens, cave keepers/guards, 3 Deep Wardens, 3 legendary shrines (Verdantle → Cindrake → Abyssaur), endless Battle Tower with bosses every 5 rounds and local top-5 board, 10 side quests, 10 achievements/medals + Propeller Hat, daily minigame, nursery/eggs, move tutor relearn (250 coins).
+9. **Persistence**: auto-save after battles/healing/actions; manual saves in pause menu; 2 rotating backups per slot; `.puki`/JSON export/import and settings export/import; invalid/blocked positions recover to town spawn.
+10. **Platform**: PWA offline cache, EN/ID/JV localization, accessibility (reduce motion, large text, high contrast), remappable keyboard keys, graphics quality presets, procedural WebAudio music/SFX.
 
 ## 6. Content spec
 
-### Species
+### Species (26)
 
 | ID | Name | Type | Shape | Evolves at | Evolves to |
 | --- | --- | --- | --- | --- | --- |
@@ -58,32 +60,72 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 | blazefang | Blazefang | Fire | biped | — | — |
 | tidalon | Tidalon | Water | biped | — | — |
 | thornleaf | Thornleaf | Grass | biped | — | — |
+| mossling | Mossling | Grass | blob | — | — |
+| emberhorn | Emberhorn | Fire | quad | — | — |
+| coralisk | Coralisk | Water | quad | — | — |
+| cindercub | Cindercub | Fire | quad | 7 | flamemane |
+| flamemane | Flamemane | Fire | biped | — | — |
+| zapbun | Zapbun | Spark | blob | — | — |
+| duneworm | Duneworm | Rock | quad | — | — |
+| tidebub | Tidebub | Water | blob | — | — |
+| frostkit | Frostkit | Water | quad | — | — |
+| snowhare | Snowhare | Normal | blob | — | — |
+| icibird | Icibird | Spark | blob | — | — |
+| glacierox | Glacierox | Rock | quad | — | — |
+| pinewisp | Pinewisp | Grass | blob | — | — |
+| cindrake | Cindrake | Fire | biped | — | — |
+| verdantle | Verdantle | Grass | quad | — | — |
+| abyssaur | Abyssaur | Water | biped | — | — |
+
+**Moves (47), abilities (11), types (6):** see README Content section and `src/data/species.ts`.
 
 ### Type chart (attacker → defender multiplier)
 
 - Fire: Grass ×2; Water, Rock, Fire ×0.5
 - Water: Fire, Rock ×2; Grass, Water ×0.5
 - Grass: Water, Rock ×2; Fire, Grass ×0.5
-- Spark: Water ×2; Grass, Spark ×0.5
+- Spark (`electric` in code): Water ×2; Grass, Spark ×0.5
 - Rock: Fire ×2; Rock, Water, Grass ×0.5
 - Normal: Rock ×0.5
 
-### Maps
+### Maps (15)
 
-| ID | Name | Role | Encounters |
-| --- | --- | --- | --- |
-| town | Palmwind Town | hub, Center/Home doors, grass patch, 3 NPCs, 2 signs | Wispurr, Leafling (Lv.2–4) |
-| route | Route 29 | tall grass, pond-side path, Scout Nela, Camper Bima | Leafling, Sparkit, Wispurr, Pebblo (Lv.3–6) |
-| pond | Stillwater Pond | pond, grass, Angler Sari, sign | Dewfin, Wispurr, Leafling, Tidepup (Lv.4–8) |
-| center | Puki Center | Nurse Lila (heal), Aide Jono (gift 5 orbs) | — |
-| home | Your Home | Mom (heal), flavor | — |
+| ID | Name | Region | Kind | NPCs | Warps |
+| --- | --- | --- | --- | --- | --- |
+| town | Palmwind Town | palmwind | hub | 7 | 5 |
+| route | Route 29 | palmwind | outdoor | 2 | 2 |
+| pond | Stillwater Pond | palmwind | outdoor | 1 | 2 |
+| home | Your Home | palmwind | interior | 2 | 1 |
+| center | Puki Center | palmwind | interior | 3 | 1 |
+| mosswood | Mosswood | mosswood | 64×64 | 3 | 3 |
+| ember | Ember Ridge | ember | 64×64 | 3 | 3 |
+| tidal | Tidal Shore | tidal | 64×64 | 3 | 3 |
+| frostpeak | Frostpeak | frostpeak | 64×64 | 2 | 2 |
+| mossycave | Mossy Cave | mosswood | cave | 2 | 2 |
+| mossycave_b2 | Mossy Cave — Lower Floor | mosswood | cave | 2 | 1 |
+| embermine | Ember Mine | ember | cave | 2 | 2 |
+| embermine_b2 | Ember Mine — Lower Floor | ember | cave | 2 | 1 |
+| frosthollow | Frost Hollow | frostpeak | cave | 2 | 2 |
+| frosthollow_b2 | Frost Hollow — Lower Floor | frostpeak | cave | 1 | 1 |
 
-### Trainers
+### Key trainers & bosses
 
-| NPC | Map | Team | Reward |
-| --- | --- | --- | --- |
-| Camper Bima | route | Wispurr Lv.4, Sparkit Lv.5 | 2 Orbs, 1 Potion |
-| Angler Sari | pond | Dewfin Lv.6, Tidepup Lv.6 | 3 Orbs, 2 Potions |
+| NPC | Map | Role | Team | Reward |
+| --- | --- | --- | --- | --- |
+| Camper Bima | route | trainer | Wispurr Lv.4, Sparkit Lv.5 | 2 Orbs, 1 Potion, 120 coins |
+| Angler Sari | pond | trainer | Dewfin Lv.6, Tidepup Lv.6 | 3 Orbs, 2 Potions, 180 coins |
+| Warden Fern | mosswood | Warden | Mossling Lv.10, Leafling Lv.11, Thornleaf Lv.12 | 3 Orbs, 2 Potions, 550 coins |
+| Warden Ignis | ember | Warden | Pebblo Lv.11, Emberhorn Lv.12, Blazefang Lv.13 | 4 Orbs, 2 Potions, 650 coins |
+| Warden Coral | tidal | Warden | Dewfin Lv.12, Coralisk Lv.13, Tidalon Lv.13 | 4 Orbs, 3 Potions, 750 coins |
+| Warden Bora | frostpeak | Warden | Snowhare Lv.14, Icibird Lv.15, Glacierox Lv.16 | 4 Orbs, 3 Potions, 900 coins |
+| Cave Keeper Burl | mossycave | Keeper | Mossling Lv.12, Cindercub Lv.13, Thornleaf Lv.14 | 4 Orbs, 2 Potions, 600 coins |
+| Mine Boss Druk | embermine | Keeper | Duneworm Lv.13, Cindercub Lv.14, Emberhorn Lv.15 | 5 Orbs, 3 Potions, 750 coins |
+| Hollow Guard Soren | frosthollow | Guard | Snowhare Lv.15, Icibird Lv.16 | 3 Orbs, 2 Potions, 450 coins |
+| Deep Warden Mire | mossycave_b2 | Deep Warden | Mossling Lv.15, Thornleaf Lv.16, Pinewisp Lv.17 | 5 Orbs, 3 Potions, 900 coins |
+| Deep Warden Cinder | embermine_b2 | Deep Warden | Cindercub Lv.17, Emberhorn Lv.18, Flamemane Lv.19 | 5 Orbs, 3 Potions, 1100 coins |
+| Deep Warden Rime | frosthollow_b2 | Deep Warden | Frostkit Lv.19, Icibird Lv.20, Glacierox Lv.21 | 6 Orbs, 4 Potions, 1300 coins |
+
+Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide Jono (one-time gift), Move Tutor Odo (relearn), Shopkeeper Mira, Game Host Pip, Quest Clerk Rani, Tower Ace Vex, shrines (Moss/Ember/Tidal), plus region scouts/guides and wandering NPCs.
 
 ## 5.10 World expansion (v0.3.0)
 
@@ -305,6 +347,8 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - Works over HTTPS static hosting; no backend required.
 - Save data tolerant of missing optional fields; blocked positions recovered.
 
-## 9. Roadmap
+## 9. Roadmap & implementation audit
 
-- **Later:** trading/battle link, leaderboards, more regions/dungeons, manual browser QA pass and economy/level balance tuning, further animation polish from browser feedback.
+- **Not yet realized:** trading/link battles, online accounts/cloud saves, global leaderboards, more regions/dungeons, manual browser QA pass, economy/level balance tuning, further animation polish from browser feedback.
+- **Partial mechanisms:** friendship is tracked and shown but has no gameplay effect yet; Frostpeak is not included in the `explore4` quest or `warden_trio` achievement; PWA manifest ships only an SVG icon (no 192/512/maskable PNGs); gamepad lacks rumble/remapping and supports one pad; 4 browser-prompt fallback strings remain English; automated test scripts are not committed and CI only runs `npm run build`.
+- Full evidence, file references and prioritized gaps: [AUDIT.md](AUDIT.md).

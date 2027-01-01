@@ -1,5 +1,13 @@
 # Changelog
 
+## Docs audit — 2027-01-02 (v2.3.2)
+
+- Added `docs/AUDIT.md`: verified inventory, not-yet-realized roadmap items, partial mechanics, doc mismatches, and prioritized recommendations.
+- README corrected: Puki Bike price (1500), 10 achievements, 10 side quests, 3 caves / 6 floors, 5 regions incl. Frostpeak, controls table (gamepad/touch/fullscreen), night NPC behavior, list numbering, duplicate Content heading, project structure.
+- PRD corrected: non-goals, current core experience, full 26-species / 15-map content spec, trainer/boss table, roadmap linked to audit.
+- WORKFLOW updated: 15 maps, 26 species, note that test scripts are ad-hoc and not in repo/CI.
+
+
 ## v2.3.2 — Cave exit blocked by NPC fix
 
 - **Night schedule:** cave NPCs no longer follow the outdoor night relocation; previously `computeNightSpot()` sent Scout Nela/Scout Fen to the tile in front of the cave exit, blocking it. Night spots now stay near the NPC's base and never pick tiles on or adjacent to a warp.
