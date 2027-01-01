@@ -18,6 +18,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
+import { enterFullscreen } from './ui/fullscreen';
 import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
@@ -475,13 +476,31 @@ class Game {
     window.addEventListener('blur', () => this.keys.clear());
 
     const canvas = this.renderer.domElement;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinchDist = 0;
     canvas.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'world') return;
-      this.dragging = true;
-      this.lastPointer = { x: e.clientX, y: e.clientY };
-      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        this.dragging = true;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
+        canvas.setPointerCapture(e.pointerId);
+      } else if (pointers.size === 2) {
+        this.dragging = false;
+        const [a, b] = [...pointers.values()];
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      }
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDist > 0 && d > 0) this.camDist = Math.min(14, Math.max(5, this.camDist * (pinchDist / d)));
+        pinchDist = d;
+        return;
+      }
       if (!this.dragging) return;
       const dx = e.clientX - this.lastPointer.x;
       const dy = e.clientY - this.lastPointer.y;
@@ -489,7 +508,17 @@ class Game {
       this.camYaw -= dx * 0.006;
       this.camPitch = Math.min(1.15, Math.max(0.22, this.camPitch + dy * 0.004));
     });
-    const endDrag = () => { this.dragging = false; };
+    const endDrag = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchDist = 0;
+      if (pointers.size === 1) {
+        const [p] = [...pointers.values()];
+        this.lastPointer = { x: p.x, y: p.y };
+        this.dragging = true;
+      } else {
+        this.dragging = false;
+      }
+    };
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('wheel', (e) => {
@@ -682,8 +711,10 @@ class Game {
   }
 
   private onNewGame(): void {
+    enterFullscreen();
     this.mode = 'starter';
     this.overlays.showStarter((id) => {
+      enterFullscreen();
       this.state = newGame(id);
       this.dayTime = this.state.timeOfDay;
       this.camYaw = 0;
@@ -696,6 +727,7 @@ class Game {
   }
 
   private onContinue(): void {
+    enterFullscreen();
     const s = loadGame(this.activeSlot);
     if (!s || !MAPS[s.map]) {
       this.overlays.showToast('No save found.');
@@ -749,7 +781,7 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.dragging = false;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.syncParkedBike();
@@ -2076,7 +2108,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.syncParkedBike();
@@ -2212,7 +2244,7 @@ class Game {
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.sightCooldown = 4;
-      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
+      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());

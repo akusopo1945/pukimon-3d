@@ -8,6 +8,7 @@ import { portraitUrl } from './portraits';
 import { icon } from './icons';
 import { QUESTS } from '../game/quests';
 import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
+import { isFullscreen, toggleFullscreen } from './fullscreen';
 import { KEY_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
 
@@ -94,6 +95,17 @@ export class Overlays {
     this.npcTags = document.createElement('div');
     this.npcTags.className = 'npc-tags';
     root.append(this.npcTags);
+    const syncFs = () => {
+      const btn = this.root.querySelector<HTMLElement>('[data-fullscreen]');
+      if (!btn) return;
+      const full = isFullscreen();
+      btn.innerHTML = icon(full ? 'fullscreenExit' : 'fullscreen', 15);
+      const label = t(full ? 'Exit Fullscreen' : 'Fullscreen');
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
   }
 
   setNpcTags(tags: { name: string; x: number; y: number; marker?: string }[]): void {
@@ -244,7 +256,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.1.0' })}</p>
+              <p>${t('Version {v}', { v: '2.2.0' })}</p>
             </div>
           </div>`;
       }
@@ -399,7 +411,7 @@ export class Overlays {
     const h = this.root.querySelector('[data-hint]');
     if (h) h.textContent = hintText(keys);
     const m = this.root.querySelector('[data-menu]');
-    if (m) m.innerHTML = `${icon('journal', 14)} Menu (${keyLabel(keys.menu)})`;
+    if (m) m.innerHTML = `${icon('journal', 14)} <span class="btn-label">${t('Menu')}</span> <span class="key-hint">(${keyLabel(keys.menu)})</span>`;
   }
 
   createHud(
@@ -409,7 +421,6 @@ export class Overlays {
     onMove?: (x: number, y: number) => void,
     keys?: KeyMap,
     onPet?: () => void,
-    onHint?: () => void,
     onBag?: () => void,
   ): void {
     this.hideHud();
@@ -424,29 +435,27 @@ export class Overlays {
       </div>
       <div class="hud-topright">
         <div class="save-chip" data-saved>✓ Saved</div>
-        <button class="icon-btn" data-menu>${icon('journal', 14)} Menu (${keyLabel(k.menu)})</button>
+        <button class="icon-btn icon-only" data-fullscreen aria-label="${t('Fullscreen')}" title="${t('Fullscreen')}">${icon(isFullscreen() ? 'fullscreenExit' : 'fullscreen', 15)}</button>
+        <button class="icon-btn" data-menu>${icon('journal', 14)} <span class="btn-label">${t('Menu')}</span> <span class="key-hint">(${keyLabel(k.menu)})</span></button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
       <div class="hint-bar" data-hint>${hintText(k)}</div>
       <div class="touch-controls">
-        <div class="joy" data-joy><i data-knob></i></div>
+        <div class="joy" data-joy aria-label="${t('Move')}"><i data-knob></i></div>
         <div class="touch-btns">
-          <button class="touch-btn" data-touch-e>E</button>
-          <button class="touch-btn small" data-touch-f>F</button>
-          <button class="touch-btn small" data-touch-b>B</button>
-          <button class="touch-btn small" data-touch-p>P</button>
-          <button class="touch-btn small" data-touch-h>H</button>
-          <button class="touch-btn small" data-touch-m>M</button>
+          <button class="touch-btn primary" data-touch-e aria-label="${t('Interact')}"><span class="tb-key">E</span><span class="tb-lbl">${t('Interact')}</span></button>
+          <button class="touch-btn small fish" data-touch-f aria-label="${t('Fish')}"><span class="tb-key">F</span><span class="tb-lbl">${t('Fish')}</span></button>
+          <button class="touch-btn small bag" data-touch-b aria-label="${t('Bag')}"><span class="tb-key">B</span><span class="tb-lbl">${t('Bag')}</span></button>
+          <button class="touch-btn small pet" data-touch-p aria-label="${t('Pet')}"><span class="tb-key">P</span><span class="tb-lbl">${t('Pet')}</span></button>
         </div>
       </div>
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
-    hud.querySelector<HTMLButtonElement>('[data-touch-m]')!.onclick = onMenu;
+    hud.querySelector<HTMLButtonElement>('[data-fullscreen]')!.onclick = () => toggleFullscreen();
     hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => onInteract?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onBag?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => onPet?.();
-    hud.querySelector<HTMLButtonElement>('[data-touch-h]')!.onclick = () => onHint?.();
     const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
     const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
     let joyId: number | null = null;
@@ -616,6 +625,7 @@ export class Overlays {
       const cleanup = () => {
         if (timer) window.clearInterval(timer);
         window.removeEventListener('keydown', onKey, true);
+        this.hud?.classList.remove('dialog-open');
         el.remove();
         resolve();
       };
@@ -641,6 +651,7 @@ export class Overlays {
       el.addEventListener('click', advance);
       window.addEventListener('keydown', onKey, true);
       render();
+      this.hud?.classList.add('dialog-open');
       this.root.append(el);
     });
   }

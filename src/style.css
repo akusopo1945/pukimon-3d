@@ -433,3 +433,86 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 .hpbar { position: relative; }
 .hpbar > i.hp-chip { position: absolute; left: 0; top: 0; height: 100%; background: #ffcf4a; box-shadow: 0 0 6px rgba(255,207,74,.6); border-radius: 4px; transition: width .55s ease-out .18s; z-index: 1; }
 .hpbar > i.hp-chip + i { position: relative; z-index: 2; }
+
+/* ===== v2.2.0 Mobile fullscreen, HUD & virtual gamepad ===== */
+.icon-btn.icon-only { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; }
+.icon-btn .btn-label { vertical-align: middle; }
+.touch-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
+.touch-btn .tb-key { font-size: 22px; font-weight: 700; }
+.touch-btn .tb-lbl { font-size: 8px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; opacity: .78; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.touch-btn.small .tb-key { font-size: 16px; }
+.touch-btn.small .tb-lbl { font-size: 7px; }
+.touch-btn.primary { background: #ffcf4a; box-shadow: 0 5px 0 #b8891e; }
+.touch-btn.small.fish { background: #c9efff; box-shadow: 0 4px 0 #6fa8c4; }
+.touch-btn.small.bag { background: #ffe6a8; box-shadow: 0 4px 0 #c09a45; }
+.touch-btn.small.pet { background: #d8f5d0; box-shadow: 0 4px 0 #7fb578; }
+.hud.dialog-open .touch-controls, .hud.dialog-open .interact-prompt { display: none !important; }
+
+@media (hover: none), (pointer: coarse) {
+  .touch-controls { display: block; }
+  .hint-bar { display: none; }
+  .save-chip { display: none; }
+  .key-hint { display: none; }
+  .box-chip { display: none; }
+  .hud-topleft { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); gap: 6px; max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .hud-topright { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); gap: 6px; }
+  .hud-topright .icon-btn { height: 38px; padding: 0 10px; }
+  .map-chip { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+  .party-mini { flex-direction: row; flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .party-chip { min-width: 0; padding: 3px 5px; gap: 4px; border-radius: 9px; }
+  .party-chip .portrait-xs { width: 26px; height: 26px; border-radius: 7px; border-width: 1px; }
+  .party-chip .party-body { min-width: 42px; }
+  .party-chip .party-body .row { font-size: 10px; gap: 4px; white-space: nowrap; }
+  .party-chip .party-body .row:last-child { display: none; }
+  .party-chip .party-body .row span:first-child { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+  .party-chip .lead-pill { display: none; }
+  .party-chip .hpbar { height: 5px; margin-top: 2px; }
+  .interact-prompt { bottom: calc(162px + env(safe-area-inset-bottom)); max-width: 74vw; font-size: 12px; padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .joy { left: calc(18px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 132px; height: 132px; }
+  .joy i { width: 54px; height: 54px; }
+  .touch-btns { right: calc(16px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 190px; height: 190px; display: block; max-width: none; }
+  .touch-btns .touch-btn { position: absolute; }
+  .touch-btn.primary { right: 0; bottom: 0; width: 78px; height: 78px; }
+  .touch-btn.small { width: 58px; height: 58px; }
+  .touch-btn.fish { right: 82px; bottom: 8px; }
+  .touch-btn.bag { right: 10px; bottom: 84px; }
+  .touch-btn.pet { right: 78px; bottom: 82px; width: 50px; height: 50px; }
+
+  .battle-info { width: min(46vw, 240px); padding: 6px 8px; border-width: 2px; border-radius: 12px; }
+  .battle-info .name-row { font-size: 13px; }
+  .battle-info .info-sub { font-size: 11px; }
+  .battle-info .portrait-sm { width: 34px; height: 34px; }
+  .battle-info.enemy { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+  .battle-info.player { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); bottom: auto; }
+  .battle-weather { top: calc(94px + env(safe-area-inset-top)); font-size: 11px; padding: 4px 10px; }
+  .battle-bottom { padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; flex-direction: column; align-items: stretch; }
+  .battle-msg { flex: none; min-height: 62px; font-size: 14px; padding: 10px 12px; border-width: 3px; }
+  .battle-menu { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .battle-btn { min-height: 48px; padding: 9px 10px; font-size: 14px; }
+  .battle-btn small { font-size: 10px; }
+
+  .dialog-box { bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); padding: 14px 14px 10px; }
+  .dialog-text { font-size: 15px; min-height: 40px; }
+  .btn { min-height: 44px; }
+  .menu-actions .btn, .row-actions .btn { min-height: 42px; }
+}
+
+@media (max-width: 720px) {
+  .overlay { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .panel { padding: 14px; border-width: 3px; border-radius: 14px; max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .menu-head h2 { font-size: 19px; }
+  .menu-head { flex-wrap: wrap; }
+  .menu-row { flex-wrap: wrap; gap: 8px; padding: 9px 10px; }
+  .menu-row .info { min-width: 150px; }
+  .btn { font-size: 14px; padding: 11px 14px; }
+  .title-menu-list .main-btn { padding: 12px 14px; }
+  .starter-grid { grid-template-columns: 1fr; gap: 10px; }
+  .starter-card { padding: 12px; }
+  .starter-portrait { width: 84px; height: 84px; }
+  .starter-card .dex { min-height: 0; margin: 4px 0; }
+  .key-grid { grid-template-columns: 1fr 1fr; }
+  .title-logo { margin-bottom: 14px; }
+  .title-logo p { font-size: 13px; margin-top: 8px; }
+  .title-foot { margin-top: 14px; }
+}

@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.1.0 · Status: active prototype
+Version 2.2.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -255,6 +255,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Deep Wardens:** `warden_deep_moss` (Deep Warden Mire, Lv.15–17), `warden_deep_ember` (Deep Warden Cinder, Lv.17–19), `warden_deep_frost` (Deep Warden Rime, Lv.19–21) with first-win rewards and rematches; floor guides/scouts and Hollow Guard Soren; higher-level encounter tables and hidden evostones/Great Orbs/bands/shells/coins.
 - **Registration:** maps added to `MAPS` and `FAST_TRAVEL_SPOTS`; journal entries, Deep Warden quest/achievement, and ID/JV translations for all map names, NPC names, dialogs, signs, quests and achievements.
 - **Docs/PWA:** service worker cache `pukimon3d-v27`; version 2.1.0.
+
+## 5.31 Mobile fullscreen, HUD & virtual gamepad (v2.2.0)
+
+- **Fullscreen (`src/ui/fullscreen.ts`):** `enterFullscreen()` uses `requestFullscreen({ navigationUI: 'hide' })` with `webkitRequestFullscreen` fallback and ignores rejections; called from `onNewGame()`, starter pick and `onContinue()`. HUD fullscreen button toggles it and `fullscreenchange`/`webkitfullscreenchange` listeners swap `fullscreen`/`fullscreenExit` icons. Viewport meta adds `viewport-fit=cover`.
+- **Touch controls (`overlays.createHud` + CSS):** left 132px joystick; right 190px cluster with 78px Interact primary, 58px Fish/Bag, 50px Pet, each showing key letter and translated action label; Menu/Hint duplicates removed. `.hud.dialog-open` hides `.touch-controls` and `.interact-prompt` during dialogs.
+- **HUD/mobile layout:** coarse-pointer party chips become compact horizontal wrapping chips (portrait, name/level, HP bar); `.box-chip`, `.save-chip`, `.key-hint`, `.hint-bar` hidden on touch; `env(safe-area-inset-*)` applied to HUD corners, joystick, button cluster, interact prompt and dialog box. Panels get `max-height: calc(100dvh - 20px)`, scrollable lists, wrapping rows, min 42–44px buttons, stacked compact starter cards; battle info cards pinned to top corners, weather badge below them, bottom column message + 2×2 menu with safe-area padding.
+- **Pinch zoom:** canvas tracks active pointers in a `Map`; two-pointer distance scales `camDist` between 5 and 14; single pointer drag still orbits.
+- **i18n:** `Fullscreen`, `Exit Fullscreen`, `Move` in ID/JV.
+- **Docs/PWA:** service worker cache `pukimon3d-v28`; version 2.2.0.
 
 ## 7. Technical architecture
 

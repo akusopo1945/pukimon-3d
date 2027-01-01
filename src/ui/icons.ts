@@ -11,6 +11,8 @@ const ICONS: Record<string, string> = {
   journal: '<rect x="4" y="3" width="16" height="18" rx="2" fill="#4ad8ff" stroke="#16202b" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#16202b" stroke-width="1.8"/>',
   box: '<rect x="3" y="7" width="18" height="13" rx="2" fill="#e0a53a" stroke="#16202b" stroke-width="2"/><path d="M3 11h18M12 7v13" stroke="#16202b" stroke-width="1.8"/>',
   hat: '<path d="M4 16c0-2 3-3 8-3s8 1 8 3-3 3-8 3-8-1-8-3z" fill="#ffcf4a" stroke="#16202b" stroke-width="2"/><path d="M8 14V8c0-2 2-4 4-4s4 2 4 4v6" fill="#ff4d8d" stroke="#16202b" stroke-width="2"/><path d="M12 4v-2M9 5l-2-2M15 5l2-2" stroke="#16202b" stroke-width="1.6"/>',
+  fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#f4f1e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  fullscreenExit: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="#f4f1e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 export function icon(name: string, size = 16): string {

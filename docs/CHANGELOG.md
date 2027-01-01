@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.2.0 — Mobile fullscreen, HUD & virtual gamepad
+
+- **Auto fullscreen:** `src/ui/fullscreen.ts` (`enterFullscreen`, `exitFullscreen`, `toggleFullscreen`, `isFullscreen`) with Fullscreen API + webkit fallback; called when clicking New Game/Continue, confirming a slot, or picking a starter. HUD adds a fullscreen toggle button that syncs its icon on `fullscreenchange`; `viewport-fit=cover` added to the viewport meta.
+- **Virtual gamepad redesign:** left analog stick enlarged (132px); right side becomes a fixed 190px cluster with a 78px primary Interact button, Fish/Bag medium buttons and Pet small button, each with key letter + translated label; duplicate Menu and Hint touch buttons removed (Menu stays top-right, Hint is desktop-only). Touch controls hide while dialogs are open.
+- **Mobile HUD:** compact horizontal wrapping party chips (portrait + name/level + HP bar, secondary row hidden), box chip/save chip/key hints hidden on coarse pointers, safe-area padding on HUD, joystick, buttons, prompts and dialogs; interact prompt moved above touch controls.
+- **Mobile menus & battle:** panels scroll within `100dvh`, smaller padding/typography, wrapping menu rows, 42–44px minimum touch targets, starter cards stack compactly; battle info cards move to top corners with weather badge below them, battle message + 2×2 action grid stack in a bottom column with safe-area padding.
+- **Camera:** pinch-to-zoom on the canvas (two pointers) in addition to drag orbit/wheel zoom.
+- **i18n:** `Fullscreen`, `Exit Fullscreen`, `Move` added in English, Indonesian and Javanese.
+- **Docs/PWA:** service worker cache `pukimon3d-v28`; version 2.2.0.
+
 ## v2.1.0 — Economy balance & multi-floor dungeons
 
 - **Economy module (`src/game/economy.ts`):** shared `SHOP_ITEMS`/`shopPrice`, `RELEARN_COST`, `WILD_COIN_PER_LEVEL`, `PICKUP_BONUS`, `DAILY_MINIGAME_COINS`, `TRAINER_XP_MULT`, `REMATCH_COIN_CAP`.
