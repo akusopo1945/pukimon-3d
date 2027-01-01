@@ -535,8 +535,8 @@ export class Overlays {
     return new Promise((resolve) => {
       const el = document.createElement('div');
       el.className = 'dialog-box';
-      el.innerHTML = `<div class="dialog-name"></div><div class="dialog-text"></div><div class="dialog-next">E / Click to continue ▼</div>`;
-      el.querySelector<HTMLElement>('.dialog-name')!.textContent = name;
+      el.innerHTML = `<div class="dialog-name"></div><div class="dialog-text"></div><div class="dialog-next">${t('E / Click to continue ▼')}</div>`;
+      el.querySelector<HTMLElement>('.dialog-name')!.textContent = tr(name);
       const textEl = el.querySelector<HTMLElement>('.dialog-text')!;
       let idx = 0;
       let timer = 0;
@@ -932,28 +932,28 @@ export class Overlays {
   showJournal(state: GameState, onClose: () => void): void {
     const caught = Object.values(state.dex ?? {}).filter((v) => v === 'caught').length;
     const quests: { title: string; done: boolean; hint: string }[] = [
-      { title: 'Pick a starter Pukimon', done: state.party.length + state.box.length > 0, hint: 'Choose Emberkit, Tidepup or Leafling.' },
-      { title: 'Visit Mosswood', done: !!state.flags['visited_mosswood'], hint: 'Head north from Palmwind Town.' },
-      { title: 'Defeat Warden Fern of Mosswood', done: !!state.flags['defeated_warden_mosswood'], hint: 'Find her clearing east of the forest path.' },
-      { title: 'Visit Ember Ridge', done: !!state.flags['visited_ember'], hint: 'Follow the east gate from Mosswood.' },
-      { title: 'Defeat Warden Ignis of Ember Ridge', done: !!state.flags['defeated_warden_ember'], hint: 'North branch of the ridge path.' },
-      { title: 'Visit Tidal Shore', done: !!state.flags['visited_tidal'], hint: 'South from Ember Ridge, or south from Stillwater Pond.' },
-      { title: 'Defeat Warden Coral of Tidal Shore', done: !!state.flags['defeated_warden_tidal'], hint: 'Near the pier on the beach.' },
-      { title: 'Catch 3 Pukimon', done: caught >= 3, hint: `Caught so far: ${caught}` },
-      { title: 'Visit Frostpeak', done: !!state.flags['visited_frostpeak'], hint: 'Head east from Tidal Shore.' },
-      { title: 'Defeat Warden Bora of Frostpeak', done: !!state.flags['defeated_warden_frost'], hint: 'Find her near the frozen peak path.' },
-      { title: `Battle Tower best streak: ${state.towerBest ?? 0}`, done: (state.towerBest ?? 0) >= 3, hint: `Endless mode — boss every 5 rounds. Local board: ${loadTowerBoard().map((e) => e.streak).join(', ') || 'empty'}` },
-      { title: 'Legend: Verdantle', done: !!state.flags['legend_verdantle'], hint: 'Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.' },
-      { title: 'Legend: Cindrake', done: !!state.flags['legend_cindrake'], hint: 'Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.' },
-      { title: 'Legend: Abyssaur', done: !!state.flags['legend_abyssaur'], hint: 'Defeat Warden Coral after Cindrake, then visit Tidal Shrine.' },
-      { title: 'Nursery: hatch an egg', done: !!state.flags['hatched_egg'], hint: 'Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.' },
-      { title: 'Win a daily minigame', done: (state.stats?.minigames ?? 0) >= 1, hint: 'Talk to Game Host Pip in Palmwind Town.' },
-      { title: 'Harvest berries at home', done: (state.stats?.harvests ?? 0) >= 1, hint: 'Plant, water, then harvest a garden plot in Your Home.' },
-      { title: 'Collect 3 hidden sparkles', done: (state.stats?.hidden ?? 0) >= 3, hint: `Found so far: ${state.stats?.hidden ?? 0}` },
+      { title: tr('Pick a starter Pukimon'), done: state.party.length + state.box.length > 0, hint: tr('Choose Emberkit, Tidepup or Leafling.') },
+      { title: tr('Visit Mosswood'), done: !!state.flags['visited_mosswood'], hint: tr('Head north from Palmwind Town.') },
+      { title: tr('Defeat Warden Fern of Mosswood'), done: !!state.flags['defeated_warden_mosswood'], hint: tr('Find her clearing east of the forest path.') },
+      { title: tr('Visit Ember Ridge'), done: !!state.flags['visited_ember'], hint: tr('Follow the east gate from Mosswood.') },
+      { title: tr('Defeat Warden Ignis of Ember Ridge'), done: !!state.flags['defeated_warden_ember'], hint: tr('North branch of the ridge path.') },
+      { title: tr('Visit Tidal Shore'), done: !!state.flags['visited_tidal'], hint: tr('South from Ember Ridge, or south from Stillwater Pond.') },
+      { title: tr('Defeat Warden Coral of Tidal Shore'), done: !!state.flags['defeated_warden_tidal'], hint: tr('Near the pier on the beach.') },
+      { title: t('Catch {n} Pukimon', { n: 3 }), done: caught >= 3, hint: t('Caught so far: {n}', { n: caught }) },
+      { title: tr('Visit Frostpeak'), done: !!state.flags['visited_frostpeak'], hint: tr('Head east from Tidal Shore.') },
+      { title: tr('Defeat Warden Bora of Frostpeak'), done: !!state.flags['defeated_warden_frost'], hint: tr('Find her near the frozen peak path.') },
+      { title: t('Battle Tower best streak: {n}', { n: state.towerBest ?? 0 }), done: (state.towerBest ?? 0) >= 3, hint: t('Endless mode — boss every 5 rounds. Local board: {board}', { board: loadTowerBoard().map((e) => e.streak).join(', ') || 'empty' }) },
+      { title: tr('Legend: Verdantle'), done: !!state.flags['legend_verdantle'], hint: tr('Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.') },
+      { title: tr('Legend: Cindrake'), done: !!state.flags['legend_cindrake'], hint: tr('Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.') },
+      { title: tr('Legend: Abyssaur'), done: !!state.flags['legend_abyssaur'], hint: tr('Defeat Warden Coral after Cindrake, then visit Tidal Shrine.') },
+      { title: tr('Nursery: hatch an egg'), done: !!state.flags['hatched_egg'], hint: tr('Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.') },
+      { title: tr('Win a daily minigame'), done: (state.stats?.minigames ?? 0) >= 1, hint: tr('Talk to Game Host Pip in Palmwind Town.') },
+      { title: tr('Harvest berries at home'), done: (state.stats?.harvests ?? 0) >= 1, hint: tr('Plant, water, then harvest a garden plot in Your Home.') },
+      { title: tr('Collect 3 hidden sparkles'), done: (state.stats?.hidden ?? 0) >= 3, hint: t('Found so far: {n}', { n: state.stats?.hidden ?? 0 }) },
       ...QUESTS.map((q) => ({
-        title: `Side Quest: ${q.title}${state.flags[`quest_${q.id}`] ? ' (claimed)' : ''}`,
+        title: `${t('Side Quest: {title}', { title: tr(q.title) })}${state.flags[`quest_${q.id}`] ? ` ${tr('(claimed)')}` : ''}`,
         done: q.done(state),
-        hint: `${q.desc} Claim rewards from Quest Clerk Rani in Palmwind Town.`,
+        hint: `${tr(q.desc)} ${tr('Claim rewards from Quest Clerk Rani in Palmwind Town.')}`,
       })),
     ];
     const rows = quests.map((q) => `<div class="menu-row">

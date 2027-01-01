@@ -1217,23 +1217,23 @@ class Game {
     const npc = t.npc;
     const defeatedFlag = 'defeated_' + npc.id;
     const alreadyGifted = !!(npc.kind === 'gift' && npc.giftFlag && s.flags[npc.giftFlag]);
-    let lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
+    let lines = alreadyGifted ? [i18nT('You already picked up your Puki Orbs. Good luck out there!')] : npc.dialog;
     const wasDefeated = !!s.flags[defeatedFlag];
-    if (npc.team && wasDefeated) lines = [...(npc.dialogAfter ?? ['That was a great battle!']), 'Rematch? My team trained hard for you!'];
-    if (npc.kind === 'tower') lines = ['Welcome to Palmwind Battle Tower!', `Endless mode — win as many battles in a row as you can. Boss every 5 rounds. Best streak: ${s.towerBest ?? 0}.`, `Local board: ${loadTowerBoard().map((e) => `${e.streak} (${e.date})`).join(', ') || 'empty'}.`];
+    if (npc.team && wasDefeated) lines = [...(npc.dialogAfter ?? [i18nT('That was a great battle!')]), i18nT('Rematch? My team trained hard for you!')];
+    if (npc.kind === 'tower') lines = [i18nT('Welcome to Palmwind Battle Tower!'), i18nT('Endless mode — win as many battles in a row as you can. Boss every 5 rounds. Best streak: {best}.', { best: s.towerBest ?? 0 }), i18nT('Local board: {board}.', { board: loadTowerBoard().map((e) => `${e.streak} (${e.date})`).join(', ') || 'empty' })];
     if (npc.kind === 'breed') {
       if (s.daycare) {
-        if (s.daycare.steps >= DAYCARE_STEPS) lines = ['Your egg is wiggling! Ready to hatch?'];
-        else lines = [`Your two Pukimon are bonding nicely. Keep walking (${s.daycare.steps}/${DAYCARE_STEPS}).`];
+        if (s.daycare.steps >= DAYCARE_STEPS) lines = [i18nT('Your egg is wiggling! Ready to hatch?')];
+        else lines = [i18nT('Your two Pukimon are bonding nicely. Keep walking ({steps}/{max}).', { steps: s.daycare.steps, max: DAYCARE_STEPS })];
       } else lines = npc.dialog;
     }
     if (npc.kind === 'legend') {
       const spId = npc.legendSpecies ?? '';
       const spName = SPECIES[spId]?.name ?? 'Guardian';
-      if (s.flags['legend_' + spId]) lines = [`The shrine rests quietly. ${spName} has found its home with you.`];
+      if (s.flags['legend_' + spId]) lines = [i18nT('The shrine rests quietly. {mon} has found its home with you.', { mon: spName })];
       else {
         const req = this.legendReq(s, npc.id);
-        lines = req.ok ? [`The shrine hums with power...`, `Guardian ${spName} appears! Weaken it and catch it to seal the bond.`] : [req.hint];
+        lines = req.ok ? [i18nT('The shrine hums with power...'), i18nT('Guardian {mon} appears! Weaken it and catch it to seal the bond.', { mon: spName })] : [req.hint];
       }
     }
     await this.overlays.showDialog(npc.name, lines);
@@ -1331,7 +1331,7 @@ class Game {
     if (npc.kind === 'quest') {
       const claimed = claimQuests(s);
       if (claimed.length) {
-        await this.overlays.showDialog('Quest Clerk Rani', claimed.map((c) => `${c.title} complete! Received ${c.reward}.`));
+        await this.overlays.showDialog('Quest Clerk Rani', claimed.map((c) => i18nT('{title} complete! Received {reward}.', { title: i18nT(c.title), reward: c.reward })));
         this.audio.sfx.confirm();
         this.overlays.showToast(`Claimed ${claimed.length} quest reward${claimed.length > 1 ? 's' : ''}!`);
         this.overlays.confetti();
@@ -1339,8 +1339,8 @@ class Game {
       } else {
         const next = QUESTS.find((q) => !s.flags[`quest_${q.id}`]);
         await this.overlays.showDialog('Quest Clerk Rani', next
-          ? [`Next up: ${next.title} — ${next.desc}`, `Reward: ${rewardText(next.reward)}.`]
-          : ['All side quests complete! You are a true Palmwind legend.']);
+          ? [i18nT('Next up: {title} — {desc}', { title: i18nT(next.title), desc: i18nT(next.desc) }), i18nT('Reward: {reward}.', { reward: rewardText(next.reward) })]
+          : [i18nT('All side quests complete! You are a true Palmwind legend.')]);
       }
       this.overlays.updateHud(s);
       this.persist(s);
@@ -1897,7 +1897,7 @@ class Game {
       await bui.message(i18nT('★ A shiny {mon} appeared!', { mon: enemyName() }));
       s.flags['shiny_' + enemy.species] = true;
     }
-    if (opts.weatherLabel) await bui.message(opts.weatherLabel);
+    if (opts.weatherLabel) await bui.message(i18nT(opts.weatherLabel));
     if (SPECIES[enemy.species].ability === 'intimidate') {
       if (changeStage(p, 'atk', -1) !== 0) {
         this.audio.sfx.boing();

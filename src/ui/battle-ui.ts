@@ -2,6 +2,7 @@ import { ABILITY_NAMES, MOVES, SPECIES, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, e
 import { ensurePuki, pukiName, type Bag, type PukiInst } from '../game/state';
 import { portraitUrl, type PortraitExpr } from './portraits';
 import { icon } from './icons';
+import { t, tr } from '../i18n';
 
 type Side = 'player' | 'enemy';
 type Action = 'fight' | 'bag' | 'puki' | 'run';
@@ -139,6 +140,7 @@ export class BattleUI {
   }
 
   message(text: string): Promise<void> {
+    text = tr(text);
     return new Promise((resolve) => {
       this.clearMenu();
       this.msg.classList.remove('hidden');
@@ -194,10 +196,10 @@ export class BattleUI {
   chooseAction(canRun = true): Promise<Action> {
     return new Promise((resolve) => {
       this.renderMenu(`
-        <button class="battle-btn" data-a="fight">FIGHT<small>Choose a move</small></button>
-        <button class="battle-btn" data-a="bag">BAG<small>Items</small></button>
-        <button class="battle-btn" data-a="puki">PUKI<small>Switch partner</small></button>
-        ${canRun ? '<button class="battle-btn" data-a="run">RUN<small>Try to escape</small></button>' : ''}
+        <button class="battle-btn" data-a="fight">${t('FIGHT')}<small>${t('Choose a move')}</small></button>
+        <button class="battle-btn" data-a="bag">${t('BAG')}<small>${t('Items')}</small></button>
+        <button class="battle-btn" data-a="puki">${t('PUKI')}<small>${t('Switch partner')}</small></button>
+        ${canRun ? `<button class="battle-btn" data-a="run">${t('RUN')}<small>${t('Try to escape')}</small></button>` : ''}
       `);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) => {
         b.onclick = () => {
@@ -222,7 +224,7 @@ export class BattleUI {
           : `${TYPE_NAMES[m.type]} · PWR ${m.power}${m.priority ? ' · PRIORITY' : ''}${m.multi ? ` · ${m.multi[0]}-${m.multi[1]} HITS` : ''} · ACC ${m.accuracy}`;
         return `<button class="battle-btn move" data-i="${i}" ${pp <= 0 ? 'disabled' : ''}>${m.name}<small>${detail} · PP ${pp}/${m.pp}${hint}</small></button>`;
       }).join('');
-      this.renderMenu(`${buttons}<button class="battle-btn back" data-i="-1" style="grid-column:1/-1">Back</button>`);
+      this.renderMenu(`${buttons}<button class="battle-btn back" data-i="-1" style="grid-column:1/-1">${t('Back')}</button>`);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         b.onclick = () => {
           const i = Number(b.dataset.i);
@@ -237,11 +239,11 @@ export class BattleUI {
   chooseBag(bag: Bag, allowOrb = true): Promise<'orb' | 'greatorb' | 'potion' | 'berry' | null> {
     return new Promise((resolve) => {
       this.renderMenu(`
-        <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>${icon('orb', 15)} Puki Orb ×${bag.orb}<small>${allowOrb ? 'Catch a weakened wild Pukimon' : "Can't catch a trainer's Pukimon"}</small></button>
-        <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>${icon('greatorb', 15)} Great Orb ×${bag.greatorb}<small>Stronger catch rate</small></button>
-        <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>${icon('potion', 15)} Potion ×${bag.potion}<small>Heal 30 HP</small></button>
-        <button class="battle-btn move" data-c="berry" ${bag.berry > 0 ? '' : 'disabled'}>${icon('berry', 15)} Berry ×${bag.berry}<small>Heal 20 HP</small></button>
-        <button class="battle-btn back" data-c="back" style="grid-column:1/-1">Back</button>
+        <button class="battle-btn move" data-c="orb" ${allowOrb && bag.orb > 0 ? '' : 'disabled'}>${icon('orb', 15)} ${t('Puki Orb')} ×${bag.orb}<small>${allowOrb ? t('Catch a weakened wild Pukimon') : t("Can't catch a trainer's Pukimon")}</small></button>
+        <button class="battle-btn move" data-c="greatorb" ${allowOrb && bag.greatorb > 0 ? '' : 'disabled'}>${icon('greatorb', 15)} ${t('Great Orb')} ×${bag.greatorb}<small>${t('Stronger catch rate')}</small></button>
+        <button class="battle-btn move" data-c="potion" ${bag.potion > 0 ? '' : 'disabled'}>${icon('potion', 15)} ${t('Potion')} ×${bag.potion}<small>${t('Heal 30 HP')}</small></button>
+        <button class="battle-btn move" data-c="berry" ${bag.berry > 0 ? '' : 'disabled'}>${icon('berry', 15)} ${t('Berry')} ×${bag.berry}<small>${t('Heal 20 HP')}</small></button>
+        <button class="battle-btn back" data-c="back" style="grid-column:1/-1">${t('Back')}</button>
       `);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => {
         b.onclick = () => {
@@ -257,9 +259,9 @@ export class BattleUI {
     return new Promise((resolve) => {
       const rows = party.map((p, i) => {
         const disabled = i === activeIdx || p.hp <= 0;
-        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${pukiName(p)} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ' · active' : p.hp <= 0 ? ' · fainted' : ''}</small></button>`;
+        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${pukiName(p)} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ` · ${t('active')}` : p.hp <= 0 ? ` · ${t('fainted')}` : ''}</small></button>`;
       }).join('');
-      this.renderMenu(`${rows}<button class="battle-btn back" data-p="-1" style="grid-column:1/-1">Back</button>`);
+      this.renderMenu(`${rows}<button class="battle-btn back" data-p="-1" style="grid-column:1/-1">${t('Back')}</button>`);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => {
         b.onclick = () => {
           const i = Number(b.dataset.p);

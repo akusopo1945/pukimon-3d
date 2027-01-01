@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.2 — Full dialog & battle localization
+
+- All NPC dialog, signs, shop/quest/achievement text, journal entries, battle UI labels/messages, weather labels, prompts, toasts, and dynamic dialog templates now translate in Indonesia and Jawa. Species/move names stay English.
+- Service worker cache `pukimon3d-v14`; version 1.3.2.
+
 ## v1.3.1 — Language label cleanup
 
 - Language selector now shows **Jawa** instead of "Jawa Suroboyoan (kasar)".
