@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.1 — Ride across routes and regions
+
+- **Warp while riding:** outdoor warps (routes, towns, region gates) now keep you on the Puki Bike instead of auto-dismounting; the bike travels with you into the new map. Indoor/cave destinations (Home, Puki Center, caves) still auto-dismount and park the bike at the entrance tile.
+- **Region transitions & fast travel:** cross-region travel keeps the bike mounted through the loading/title-card cinematic; fast travel to an outdoor map keeps you riding, while indoor/cave fast-travel destinations park the bike first.
+- **Save while riding:** autosave stores the bike parked beside the player's current position, so loading a save mid-ride puts the bike next to you.
+- **Docs/PWA:** service worker cache `pukimon3d-v22`; version 1.7.1.
+
 ## v1.7.0 — Real Puki Bike: parked model, mounting & riding animation
 
 - **Parked bike:** `buildBike()` in `src/engine/models.ts` builds a procedural bike (frame, spoked wheels, handlebar, bell, saddle, rack, basket, crank/pedals, kickstand). Once bought from Shopkeeper Mira it appears parked beside your Home in Palmwind Town (tile 19,5) and can be left parked anywhere you dismount (`state.bikePark` persisted/validated).

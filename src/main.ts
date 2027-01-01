@@ -563,6 +563,7 @@ class Game {
   }
 
   private persist(s: GameState): void {
+    if (this.rideBike) s.bikePark = { map: s.map, x: s.px, z: s.pz, yaw: this.player.rotation.y };
     saveGame(s, this.activeSlot);
     this.rememberSlot(this.activeSlot);
     this.overlays.flashSaved();
@@ -709,25 +710,35 @@ class Game {
     this.applyOutfit();
   }
 
-  private enterWorld(mapId: string, px: number, pz: number): void {
+  private enterWorld(mapId: string, px: number, pz: number, keepRide = false): void {
     if (!this.state) return;
+    const keep = keepRide && this.rideBike && this.canRideInto(mapId);
+    if (this.rideBike && !keep) {
+      this.rideBike = false;
+      this.player.remove(this.bike);
+      this.worldScene.add(this.bike);
+    }
     this.state.map = mapId;
     this.state.px = px;
     this.state.pz = pz;
     this.state.flags['visited_' + getMap(mapId).region] = true;
     this.state.flags['visited_map_' + mapId] = true;
-    if (this.rideBike) {
-      this.rideBike = false;
-      this.player.remove(this.bike);
-      this.worldScene.add(this.bike);
-    }
     this.loadWorld(mapId);
+    if (keep) {
+      if (this.bike.parent !== this.player) {
+        this.worldScene.remove(this.bike);
+        this.player.add(this.bike);
+      }
+      this.bike.visible = true;
+      this.bike.position.set(0, -0.16, 0.02);
+      this.bike.rotation.set(0, 0, 0);
+    }
     this.syncParkedBike();
     const region = getMap(mapId).region;
     this.weather.setTheme(mapId === 'center' || mapId === 'home' || getMap(mapId).cave ? 'none' : region);
     this.audio.startMusic(this.worldMusicTheme());
     this.player.visible = true;
-    this.player.position.set(px, 0, pz);
+    this.player.position.set(px, keep ? 0.16 : 0, pz);
     this.mode = 'world';
     this.walkT = 0;
     this.stepAccum = 0;
@@ -1148,7 +1159,8 @@ class Game {
   private fastTravel(mapId: string): void {
     const s = this.state;
     if (!s || mapId === s.map || !s.flags['visited_map_' + mapId]) return;
-    if (this.rideBike) this.dismountBike(true, false);
+    const keepRide = this.rideBike && this.canRideInto(mapId);
+    if (this.rideBike && !keepRide) this.dismountBike(true, false);
     const dest = getMap(mapId);
     const spot = FAST_TRAVEL_SPOTS[mapId];
     if (!spot || !canStand(dest, spot.x + 0.5, spot.z + 0.5)) return;
@@ -1159,7 +1171,7 @@ class Game {
       void this.transitionToRegion({ x: 0, z: 0, to: mapId, toX: spot.x, toZ: spot.z, label: dest.name });
       return;
     }
-    this.enterWorld(mapId, spot.x + 0.5, spot.z + 0.5);
+    this.enterWorld(mapId, spot.x + 0.5, spot.z + 0.5, keepRide);
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.persist(s);
@@ -1179,6 +1191,11 @@ class Game {
 
   private bikePark(): { map: string; x: number; z: number; yaw: number } {
     return this.state?.bikePark ?? { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
+  }
+
+  private canRideInto(mapId: string): boolean {
+    const m = getMap(mapId);
+    return mapId !== 'center' && mapId !== 'home' && !m.cave;
   }
 
   private syncParkedBike(): void {
@@ -1948,7 +1965,8 @@ class Game {
   private doWarp(warp: WarpDef): void {
     const s = this.state;
     if (!s) return;
-    if (this.rideBike) this.dismountBike(true, false);
+    const keepRide = this.rideBike && this.canRideInto(warp.to);
+    if (this.rideBike && !keepRide) this.dismountBike(true, false);
     this.keys.clear();
     this.overlays.setPrompt(null);
     const fromRegion = getMap(s.map).region;
@@ -1957,14 +1975,15 @@ class Game {
       void this.transitionToRegion(warp);
       return;
     }
-    this.enterWorld(warp.to, warp.toX + 0.5, warp.toZ + 0.5);
+    this.enterWorld(warp.to, warp.toX + 0.5, warp.toZ + 0.5, keepRide);
     if (warp.label) this.overlays.showToast(warp.label);
   }
 
   private async transitionToRegion(warp: WarpDef): Promise<void> {
     const s = this.state;
     if (!s) return;
-    if (this.rideBike) this.dismountBike(true, false);
+    const keepRide = this.rideBike && this.canRideInto(warp.to);
+    if (this.rideBike && !keepRide) this.dismountBike(true, false);
     this.mode = 'transition';
     this.keys.clear();
     this.dragging = false;
@@ -2002,8 +2021,18 @@ class Game {
     s.pz = warp.toZ + 0.5;
     s.flags['visited_' + dest.region] = true;
     s.flags['visited_map_' + warp.to] = true;
-    this.player.position.set(s.px, 0, s.pz);
+    if (keepRide) {
+      if (this.bike.parent !== this.player) {
+        this.worldScene.remove(this.bike);
+        this.player.add(this.bike);
+      }
+      this.bike.visible = true;
+      this.bike.position.set(0, -0.16, 0.02);
+      this.bike.rotation.set(0, 0, 0);
+    }
+    this.player.position.set(s.px, keepRide ? 0.16 : 0, s.pz);
     this.player.visible = true;
+    this.syncParkedBike();
     this.applyEnvironment();
     this.snapCamera();
     this.weather.setTheme(dest.region);
