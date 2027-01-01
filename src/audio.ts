@@ -223,5 +223,22 @@ export class GameAudio {
     pop: () => { this.tone(700, 0.06, 'sine', 0.08, 1200); },
     giggle: () => { [0, 1, 2, 3].forEach((i) => this.tone(620 + (i % 2) * 140, 0.07, 'triangle', 0.05, 520 + (i % 2) * 140, i * 0.08)); },
     sadTrombone: () => { [0, 1, 2].forEach((i) => this.tone(330 - i * 45, 0.22, 'sawtooth', 0.06, 300 - i * 45, i * 0.2)); this.tone(180, 0.45, 'sawtooth', 0.07, 150, 0.62); },
+    crit: () => {
+      this.noise(0.08, 0.16, 2000);
+      this.tone(880, 0.06, 'square', 0.08);
+      this.tone(1320, 0.1, 'square', 0.06, undefined, 0.04);
+      this.tone(1760, 0.14, 'square', 0.05, undefined, 0.08);
+    },
+    whoosh: () => { this.noise(0.15, 0.06, 1600); },
+    rumble: (dur = 0.3) => { this.tone(60, dur, 'sine', 0.12); this.noise(dur * 0.6, 0.08, 200); },
+    thunder: () => { this.noise(0.2, 0.14, 3000); this.tone(120, 0.15, 'sawtooth', 0.08); },
+    slash: () => { this.noise(0.06, 0.1, 5000); this.tone(2000, 0.04, 'triangle', 0.04, 800); },
+    splash: () => { this.noise(0.1, 0.05, 2400); this.tone(440, 0.08, 'sine', 0.04, 880); },
+    drain: () => {
+      this.tone(330, 0.12, 'sine', 0.06, 660);
+      this.tone(440, 0.12, 'sine', 0.05, 880, 0.1);
+      this.tone(550, 0.1, 'sine', 0.04, 1100, 0.2);
+    },
+    heartbeat: () => { this.tone(80, 0.08, 'sine', 0.1); this.tone(60, 0.12, 'sine', 0.08, undefined, 0.1); },
   };
 }

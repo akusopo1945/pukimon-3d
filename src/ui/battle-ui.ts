@@ -17,6 +17,8 @@ export class BattleUI {
   private weatherEl: HTMLElement;
   private bannerEl: HTMLElement;
   private fast = false;
+  private bannerTimer = 0;
+  private prevPct: Record<Side, number> = { player: -1, enemy: -1 };
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -46,16 +48,46 @@ export class BattleUI {
     this.fast = v;
   }
 
-  banner(title: string, sub: string): void {
+  banner(title: string, sub: string, variant: 'gold' | 'red' | 'blue' | 'white' = 'gold', dur = 1500): void {
     const main = this.bannerEl.querySelector<HTMLElement>('.banner-main')!;
     const small = this.bannerEl.querySelector<HTMLElement>('.banner-sub')!;
     main.textContent = title;
     small.textContent = sub;
-    this.bannerEl.classList.remove('hidden');
-    this.bannerEl.classList.remove('show');
+    this.bannerEl.className = `battle-banner show var-${variant}`;
     void this.bannerEl.offsetWidth;
     this.bannerEl.classList.add('show');
-    window.setTimeout(() => this.bannerEl.classList.add('hidden'), 1500);
+    if (this.bannerTimer) window.clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => this.bannerEl.classList.add('hidden'), dur);
+  }
+
+  speedLines(dur = 450): void {
+    if (this.fast || document.documentElement.classList.contains('a11y-reduce-motion')) return;
+    const el = document.createElement('div');
+    el.className = 'battle-speedlines';
+    this.root.append(el);
+    window.setTimeout(() => el.remove(), dur);
+  }
+
+  cutIn(species: string, side: Side, expr: PortraitExpr = 'normal'): void {
+    if (this.fast || document.documentElement.classList.contains('a11y-reduce-motion')) return;
+    const el = document.createElement('img');
+    el.className = `battle-cutin ${side}`;
+    el.src = portraitUrl(species, expr);
+    el.alt = '';
+    this.root.append(el);
+    window.setTimeout(() => el.remove(), 560);
+  }
+
+  combo(n: number, side: Side): void {
+    const el = document.createElement('div');
+    el.className = `battle-combo ${side}`;
+    el.textContent = `${n}×`;
+    this.root.append(el);
+    window.setTimeout(() => el.remove(), 800);
+  }
+
+  setVignette(on: boolean): void {
+    this.root.classList.toggle('low-hp', on);
   }
 
   setWeather(text: string | null): void {
@@ -77,10 +109,12 @@ export class BattleUI {
     this.flashEl.style.opacity = '0';
   }
 
-  damageNumber(side: Side, amount: number, eff: number, crit = false): void {
+  damageNumber(side: Side, amount: number, eff: number, crit = false, opts: { color?: string; big?: boolean; combo?: number } = {}): void {
     const el = document.createElement('div');
-    el.className = `dmg-num ${side === 'enemy' ? 'enemy' : 'player'}${eff > 1 ? ' super' : eff < 1 ? ' weak' : ''}${crit ? ' crit' : ''}`;
+    el.className = `dmg-num ${side === 'enemy' ? 'enemy' : 'player'}${eff > 1 ? ' super' : eff < 1 ? ' weak' : ''}${crit ? ' crit' : ''}${opts.big ? ' big' : ''}`;
     el.textContent = crit ? `CRIT ${amount}!` : eff > 1 ? `${amount}!` : `${amount}`;
+    if (opts.color) el.style.color = opts.color;
+    if (opts.combo && opts.combo > 1) el.dataset.combo = `${opts.combo}×`;
     el.style.left = side === 'enemy' ? `${30 + Math.random() * 14}%` : `${60 + Math.random() * 14}%`;
     el.style.top = side === 'enemy' ? `${24 + Math.random() * 10}%` : `${52 + Math.random() * 8}%`;
     this.root.append(el);
@@ -88,6 +122,10 @@ export class BattleUI {
   }
 
   show(): void {
+    this.prevPct.player = -1;
+    this.prevPct.enemy = -1;
+    this.root.classList.remove('low-hp');
+    this.root.querySelectorAll('.battle-speedlines, .battle-cutin, .battle-combo').forEach((e) => e.remove());
     this.root.classList.remove('hidden');
     this.root.classList.remove('enter');
     void this.root.offsetWidth;
@@ -105,7 +143,11 @@ export class BattleUI {
     const sp = SPECIES[p.species];
     const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
+    const oldPct = this.prevPct[side];
+    this.prevPct[side] = pct;
+    const showChip = oldPct >= 0 && oldPct > pct + 0.5;
     const el = side === 'enemy' ? this.infoEnemy : this.infoPlayer;
+    if (side === 'player') this.root.classList.toggle('low-hp', p.hp > 0 && pct <= 25);
     const xpNeed = p.level * p.level * 6;
     const xpPct = side === 'player' ? Math.max(0, Math.min(100, (p.xp / xpNeed) * 100)) : 0;
     const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
@@ -122,10 +164,14 @@ export class BattleUI {
         <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
       </div>
       <div class="info-sub">${ABILITY_NAMES[sp.ability]}${status}${stageTxt ? `<span class="stage-txt">${stageTxt}</span>` : ''}</div>
-      <div class="hpbar ${cls}" style="height:10px;margin-top:6px"><i style="width:${pct}%"></i></div>
+      <div class="hpbar ${cls}" style="height:10px;margin-top:6px">${showChip ? `<i class="hp-chip" style="width:${oldPct}%"></i>` : ''}<i style="width:${pct}%"></i></div>
       <div class="hp-num">${p.hp}/${p.maxHp} HP</div>
       ${side === 'player' ? `<div class="xpbar"><i style="width:${xpPct}%"></i></div><div class="hp-num">${p.xp}/${xpNeed} XP</div>` : ''}
     `;
+    if (showChip) {
+      const chip = el.querySelector<HTMLElement>('.hp-chip');
+      if (chip) requestAnimationFrame(() => { chip.style.width = `${pct}%`; });
+    }
   }
 
   private clearMenu(): void {

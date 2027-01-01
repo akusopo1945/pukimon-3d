@@ -566,6 +566,20 @@ const ID: Record<string, string> = {
   'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
   'Preset {n} loaded — lead: {mon}': 'Preset {n} dimuat — utama: {mon}',
   'Drag to reorder · drop on Box/Party to swap': 'Tarik untuk urut ulang · lepas ke Box/Party untuk tukar',
+  'CRITICAL!': 'KRITIS!',
+  'SUPER EFFECTIVE!': 'SANGAT EFEKTIF!',
+  'NOT VERY EFFECTIVE...': 'KURANG EFEKTIF...',
+  'STURDY!': 'TEGAR!',
+  '{n} HIT KO!': 'KO {n} PUKULAN!',
+  'DRAINED HP!': 'SEDOT HP!',
+  'RECOIL!': 'RECOIL!',
+  'BURN!': 'TERBAKAR!',
+  'POISON!': 'RACUN!',
+  'PARALYZED!': 'KELUMPUHAN!',
+  'ASLEEP!': 'TIDUR!',
+  'WEATHER BOOST!': 'BOOST CUACA!',
+  'CLUTCH!': 'NYARIS!',
+  'FIRST!': 'PERTAMA!',
 };
 
 const JV: Record<string, string> = {
@@ -1105,6 +1119,20 @@ const JV: Record<string, string> = {
   'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
   'Preset {n} loaded — lead: {mon}': 'Preset {n} dimuat — utama: {mon}',
   'Drag to reorder · drop on Box/Party to swap': 'Seret ben urut maneh · culno nang Box/Party ben tukar',
+  'CRITICAL!': 'KRITIS!',
+  'SUPER EFFECTIVE!': 'EFEKTIF BANGET!',
+  'NOT VERY EFFECTIVE...': 'KURANG EFEKTIF...',
+  'STURDY!': 'TANGGUH!',
+  '{n} HIT KO!': 'KO {n} TABOKAN!',
+  'DRAINED HP!': 'DISEDOT HP!',
+  'RECOIL!': 'RECOIL!',
+  'BURN!': 'KOBONG!',
+  'POISON!': 'RACUN!',
+  'PARALYZED!': 'KELUMPUH!',
+  'ASLEEP!': 'TURU!',
+  'WEATHER BOOST!': 'BOOST CUACA!',
+  'CLUTCH!': 'MEH KEHILANGAN!',
+  'FIRST!': 'NDISIK!',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

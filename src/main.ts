@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import './style.css';
 import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
 import { REGIONS } from './data/regions';
-import { MOVES, SPECIES, TYPE_COLORS, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
+import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildCreature, buildTrainer, buildBike, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
+import { moveFxFor } from './engine/move-fx';
 import { Weather } from './engine/weather';
 import { Sky } from './engine/sky';
 import { TitleScene } from './engine/title-scene';
@@ -610,7 +611,7 @@ class Game {
         onA11y: (cfg) => { this.a11y = cfg; saveA11y(cfg); applyA11y(cfg); },
         onKeys: (keys) => { this.keyMap = keys; saveKeys(keys); this.overlays.setKeyHints(keys); },
         onQuality: (q) => { this.applyQuality(q); },
-        onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.overlays.setFast(v); },
+        onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
         onExportSettings: () => { this.copySettings(); },
         onImportSettings: () => { this.pasteSettings(); },
@@ -1109,6 +1110,7 @@ class Game {
           this.fast = v;
           saveFast(v);
           this.battleUI.setFast(v);
+          this.battleScene.setFast(v);
           this.overlays.setFast(v);
         },
         onPetHidden: (hidden) => {
@@ -2134,6 +2136,7 @@ class Game {
     this.battleScene.setArena(curMap.region, !!curMap.cave);
     this.battleScene.setWeather(bw.weather);
     this.battleScene.setReduceMotion(this.a11y.reduceMotion);
+    this.battleScene.setFast(this.fast);
     this.battleScene.setTrainerBattle(!!npc?.team);
     this.battleUI.show();
     this.battleUI.setWeather(bw.weather === 'clear' ? null : bw.weather.toUpperCase());
@@ -2328,12 +2331,14 @@ class Game {
     if (SPECIES[enemy.species].ability === 'intimidate') {
       if (changeStage(p, 'atk', -1) !== 0) {
         this.audio.sfx.boing();
+        if (!this.fast) bui.banner(`${ABILITY_NAMES.intimidate}!`, enemyLabel(), 'red', 900);
         await bui.message(`${enemyLabel()}'s Intimidate lowered ${pName()}'s Attack!`);
       }
     }
     if (SPECIES[p.species].ability === 'intimidate') {
       if (changeStage(enemy, 'atk', -1) !== 0) {
         this.audio.sfx.boing();
+        if (!this.fast) bui.banner(`${ABILITY_NAMES.intimidate}!`, pName(), 'blue', 900);
         await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
       }
     }
@@ -2466,6 +2471,29 @@ class Game {
       this.audio.sfx[pool[Math.floor(Math.random() * pool.length)]]();
     };
 
+    const statusBanner = (st: StatusKind) => st === 'burn' ? i18nT('BURN!') : st === 'poison' ? i18nT('POISON!') : st === 'para' ? i18nT('PARALYZED!') : i18nT('ASLEEP!');
+    const statusFlash = (st: StatusKind) => st === 'burn' ? '#ff7a2a' : st === 'poison' ? '#b46bff' : st === 'para' ? '#ffe14a' : '#7fb8ff';
+    const cutscene = async (opts: {
+      banner?: string; sub?: string; variant?: 'gold' | 'red' | 'blue' | 'white';
+      slow?: number; slowDur?: number; zoom?: 'player' | 'enemy'; freeze?: number;
+      shake?: number; flash?: string; flashStrength?: number; speedLines?: boolean;
+      cutIn?: { species: string; side: 'player' | 'enemy' };
+    }): Promise<void> => {
+      const fast = this.fast;
+      const reduce = this.a11y.reduceMotion;
+      if (opts.banner && !fast) bui.banner(opts.banner, opts.sub ?? '', opts.variant ?? 'gold', 1100);
+      if (fast) return;
+      const jobs: Promise<void>[] = [];
+      if (opts.freeze && !reduce) jobs.push(bs.hitStop(opts.freeze));
+      if (opts.slow && !reduce) jobs.push(bs.slowMo(opts.slow, opts.slowDur ?? 380));
+      if (opts.zoom && !reduce) jobs.push(bs.zoomTo(opts.zoom, 1, 420));
+      if (opts.speedLines && !reduce) bui.speedLines(opts.slowDur ?? 450);
+      if (opts.cutIn && !reduce) bui.cutIn(opts.cutIn.species, opts.cutIn.side);
+      if (opts.flash) bui.flash(opts.flash, opts.flashStrength ?? 0.55);
+      if (opts.shake && !reduce) this.shake(opts.shake);
+      if (jobs.length) await Promise.all(jobs);
+    };
+
     const performMove = async (
       attacker: PukiInst,
       defender: PukiInst,
@@ -2489,11 +2517,17 @@ class Game {
           await bui.message(i18nT('...but it missed!'));
           return false;
         }
+        const fxSide = move.target === 'self' ? side : targetSide;
+        await bs.playMoveFx(fxSide, moveId, move.type, move.target === 'self');
+        if (!this.fast) bui.banner(move.name, TYPE_NAMES[move.type], move.target === 'self' ? 'blue' : 'gold', 900);
         if (move.status) {
           if (defender.status) {
             await bui.message(`${dLabel} is already affected!`);
           } else if (applyStatus(defender, move.status, Math.random)) {
             this.audio.sfx.hit(1);
+            syncStatusFx();
+            bui.setInfo(targetSide, defender, 'hurt');
+            await cutscene({ banner: statusBanner(move.status), sub: dLabel, variant: 'red', flash: statusFlash(move.status), flashStrength: 0.45, shake: 0.2, cutIn: { species: attacker.species, side } });
             await bui.message(`${dLabel} was ${statusVerb(move.status)}!`);
           }
         }
@@ -2515,13 +2549,25 @@ class Game {
         return false;
       }
 
-      bs.moveFx(targetSide, move.type, typeHex(move.type));
+      const fxDef = moveFxFor(moveId);
+      const typeColor = typeHex(move.type);
+      if (fxDef?.sfx) {
+        const snd = (this.audio.sfx as unknown as Record<string, (() => void) | undefined>)[fxDef.sfx];
+        snd?.();
+      }
+      if (!this.fast) bui.banner(move.name, TYPE_NAMES[move.type], 'white', 900);
+      if (move.priority) {
+        await cutscene({ banner: i18nT('FIRST!'), sub: aLabel, variant: 'blue', speedLines: true, slowDur: 260 });
+      }
+      await bs.playMoveFx(targetSide, moveId, move.type);
+
       const hits = move.multi ? move.multi[0] + Math.floor(Math.random() * (move.multi[1] - move.multi[0] + 1)) : 1;
       let total = 0;
       let hitCount = 0;
       let lastEff = 1;
       let lastCrit = false;
       let sturdy = false;
+      const perHit: { dmg: number; eff: number; crit: boolean }[] = [];
       for (let h = 0; h < hits; h++) {
         const res = calcDamage(attacker, defender, moveId, Math.random, weather);
         if (res.missed) break;
@@ -2531,6 +2577,7 @@ class Game {
         lastEff = res.eff;
         lastCrit = lastCrit || res.crit;
         sturdy = sturdy || applied.sturdy;
+        perHit.push({ dmg: applied.dmg, eff: res.eff, crit: res.crit });
         if (defender.hp <= 0) break;
       }
       if (hitCount === 0) {
@@ -2538,20 +2585,82 @@ class Game {
         await bui.message(i18nT('...but it missed!'));
         return false;
       }
-      if (lastCrit) bs.critZoom();
-      await bs.lunge(side);
-      bui.damageNumber(targetSide, total, lastEff, lastCrit);
+      const critNow = lastCrit;
+      const weatherBoosted = (weather === 'rain' && move.type === 'water') || (weather === 'snow' && (move.type === 'water' || moveId.includes('frost'))) || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire');
+      if (critNow) {
+        await cutscene({
+          banner: i18nT('CRITICAL!'),
+          sub: move.name,
+          variant: 'gold',
+          slow: 0.25,
+          slowDur: 380,
+          zoom: side,
+          freeze: 110,
+          shake: 0.5,
+          flash: '#ffcf4a',
+          flashStrength: 0.75,
+          speedLines: true,
+          cutIn: { species: attacker.species, side },
+        });
+        this.audio.sfx.crit();
+      } else if (lastEff > 1) {
+        await cutscene({
+          banner: i18nT('SUPER EFFECTIVE!'),
+          sub: move.name,
+          variant: 'red',
+          flash: '#ff6f91',
+          flashStrength: 0.5,
+          shake: 0.3,
+          cutIn: move.power >= 80 ? { species: attacker.species, side } : undefined,
+        });
+      } else if (lastEff < 1) {
+        await cutscene({ banner: i18nT('NOT VERY EFFECTIVE...'), sub: '', variant: 'white', flash: '#8fa3b8', flashStrength: 0.35 });
+      } else if (weatherBoosted) {
+        await cutscene({ banner: i18nT('WEATHER BOOST!'), sub: move.name, variant: 'blue', flash: '#bff0ff', flashStrength: 0.4, shake: 0.25 });
+      } else {
+        const atkAbility = SPECIES[attacker.species].ability;
+        const lowHpBoost = attacker.hp <= attacker.maxHp / 3 && ((atkAbility === 'blaze' && move.type === 'fire') || (atkAbility === 'torrent' && move.type === 'water') || (atkAbility === 'overgrow' && move.type === 'grass'));
+        if (lowHpBoost) {
+          await cutscene({ banner: `${ABILITY_NAMES[atkAbility]}!`, sub: aLabel, variant: 'red', flash: statusFlash(move.type === 'fire' ? 'burn' : move.type === 'water' ? 'sleep' : 'poison'), flashStrength: 0.4, shake: 0.25, cutIn: { species: attacker.species, side } });
+        }
+      }
+
+      await bs.lungePremium(side, move.power);
+
+      if (hitCount > 1) {
+        for (let h = 0; h < perHit.length; h++) {
+          const hit = perHit[h];
+          bs.multiHitFx(targetSide, typeColor, h);
+          bui.damageNumber(targetSide, hit.dmg, hit.eff, hit.crit, { combo: h + 1 });
+          await bs.hitStop(h === perHit.length - 1 ? 80 : 30);
+          if (h < perHit.length - 1) await sleep(this.fast ? 20 : 120);
+        }
+        bui.combo(hitCount, targetSide);
+      } else {
+        bui.damageNumber(targetSide, total, lastEff, lastCrit, { big: lastCrit, color: critNow ? '#ffcf4a' : undefined });
+        bs.burst(targetSide, typeColor);
+        await bs.hitStop(lastCrit ? 120 : 45);
+      }
       bui.flash(lastCrit ? '#ffcf4a' : lastEff > 1 ? '#ff6f91' : lastEff < 1 ? '#8fa3b8' : '#ffffff', lastCrit ? 0.7 : lastEff > 1 ? 0.55 : 0.4);
-      bs.burst(targetSide, typeHex(move.type));
+      bs.fovPunch();
       this.shake(lastCrit || lastEff > 1 ? 0.45 : 0.22);
       this.audio.sfx.hit(lastEff);
       if (lastEff > 1) this.audio.sfx.bonk();
-      if (lastCrit) this.audio.sfx.giggle();
+      await bs.knockback(targetSide);
       await bs.hurt(targetSide);
       const targetObj = targetSide === 'enemy' ? enemy : p;
       bui.setInfo(targetSide, targetObj, defender.hp <= 0 ? 'faint' : 'hurt');
-      if (sturdy) await bui.message(`${dLabel} ${i18nT('hung on with Sturdy!')}`);
-      if (move.multi && hitCount > 1) await bui.message(i18nT('Hit {n} times!', { n: hitCount }));
+
+      if (sturdy) {
+        await cutscene({ banner: i18nT('STURDY!'), sub: dLabel, variant: 'gold', flash: '#ffcf4a', flashStrength: 0.5, shake: 0.3 });
+        await bui.message(`${dLabel} ${i18nT('hung on with Sturdy!')}`);
+      }
+      if (move.multi && hitCount > 1) {
+        if (defender.hp <= 0) {
+          await cutscene({ banner: i18nT('{n} HIT KO!', { n: hitCount }), sub: move.name, variant: 'gold', slow: 0.3, slowDur: 320, shake: 0.4 });
+        }
+        await bui.message(i18nT('Hit {n} times!', { n: hitCount }));
+      }
       if (lastCrit) {
         await sleep(70);
         await bui.message(i18nT('A critical hit!'));
@@ -2562,6 +2671,7 @@ class Game {
         if (applyStatus(defender, move.status, Math.random)) {
           bui.setInfo(targetSide, targetObj, 'hurt');
           syncStatusFx();
+          await cutscene({ banner: statusBanner(move.status), sub: dLabel, variant: 'red', flash: statusFlash(move.status), flashStrength: 0.45, shake: 0.2 });
           await bui.message(`${dLabel} was ${statusVerb(move.status)}!`);
         }
       }
@@ -2570,6 +2680,10 @@ class Game {
         if (heal > 0) {
           attacker.hp += heal;
           bui.setInfo(isPlayer ? 'player' : 'enemy', attacker, 'happy');
+          await bs.drainOrb(targetSide, side, typeColor);
+          bs.sparkle(side);
+          this.audio.sfx.heal();
+          await cutscene({ banner: i18nT('DRAINED HP!'), sub: `+${heal} HP`, variant: 'blue', flash: '#7ff0a0', flashStrength: 0.4 });
           await bui.message(`${aLabel} drained ${heal} HP!`);
         }
       }
@@ -2577,6 +2691,10 @@ class Game {
         const rec = Math.max(1, Math.floor(total * move.recoil));
         attacker.hp = Math.max(1, attacker.hp - rec);
         bui.setInfo(isPlayer ? 'player' : 'enemy', attacker, 'hurt');
+        bs.recoilFx(side, typeColor);
+        await bs.recoilAnim(side);
+        this.audio.sfx.bonk();
+        await cutscene({ banner: i18nT('RECOIL!'), sub: `-${rec} HP`, variant: 'red', shake: 0.3, flash: '#ff8a7a', flashStrength: 0.35 });
         await bui.message(`${aLabel} is hurt by recoil!`);
       }
       if (move.statChanges && defender.hp > 0) {
@@ -2603,8 +2721,13 @@ class Game {
           syncStatusFx();
           const attackerSide = isPlayer ? 'player' : 'enemy';
           bui.setInfo(attackerSide, isPlayer ? p : enemy, 'hurt');
+          await cutscene({ banner: `${ABILITY_NAMES.static}!`, sub: aLabel, variant: 'blue', flash: statusFlash('para'), flashStrength: 0.4, shake: 0.2 });
           await bui.message(`${aLabel} was paralyzed by Static!`);
         }
+      }
+      if (!critNow && defender.hp > 0 && attacker.hp > 0 && attacker.hp <= attacker.maxHp * 0.25) {
+        await cutscene({ banner: i18nT('CLUTCH!'), sub: aLabel, variant: 'red', shake: 0.2 });
+        this.audio.sfx.heartbeat();
       }
       return defender.hp <= 0;
     };

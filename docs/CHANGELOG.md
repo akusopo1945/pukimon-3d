@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.0.0 — Battle FX & cutscene overhaul
+
+- **Per-move FX (`src/engine/move-fx.ts`):** `MOVE_FX` table maps signature moves to FX primitives — `projectile`, `salvo`, `beam`, `slash`, `shockwave`, `burst`, `trail`, `ground`, `aura`, `drain`, `multi`. Covers Flare Fang, Riptide, Tidal Wave, Magma Charge, Mane Cyclone, Volt Crash, Comet Tail, Thunder Roll, Boulder, Coral Cannon, Aurora Beam, Icicles, Root Drain, Drain Bloom, Pine Crush, Aqua Jet, Quick Pounce, Double Tap and more; other moves fall back to the type-based `moveFx`.
+- **Choreography:** `lungePremium` (longer windup for power >= 60/80), `hitStop` freeze frames, `slowMo` time-scale, `knockback` and `recoilAnim` target/attacker animations, `fovPunch` impact punch, `drainOrb` HP orbs flying back to the attacker, `recoilFx`, `multiHitFx`.
+- **Cutscenes:** critical hit (hit-stop + slow-mo + attacker zoom + speed lines + cut-in portrait + gold flash + `CRITICAL!` banner + crit SFX), super effective / not very effective, sturdy survive, multi-hit KO, drain heal, recoil, status inflict, weather boost, ability boost (Blaze/Torrent/Overgrow/Static/Intimidate), low-HP clutch, priority `FIRST!`. All auto-skip animation in fast mode and reduceMotion; banners still show in reduceMotion.
+- **Premium presentation:** enhanced damage numbers (big/crit/type color/combo), delayed yellow HP chip bar, combo counter, low-HP red vignette pulse, move-name banner at action start, dynamic zoom + FOV punch, banner color variants (gold/red/blue/white).
+- **SFX:** new `crit`, `whoosh`, `rumble`, `thunder`, `slash`, `splash`, `drain`, `heartbeat`; move FX table carries optional `sfx`.
+- **i18n:** new banner strings in English, Indonesian and Javanese.
+- **Docs/PWA:** service worker cache `pukimon3d-v25`; version 2.0.0.
+
 ## v1.9.0 — Lead sync: Box drag-drop swap, preset leads & battle lead icon
 
 - **Box drag-drop:** Box rows and party rows are draggable. Drag a party row to reorder (top = lead), drag a Box Pukimon onto the party list/row to add it, and drag a party Pukimon onto the Box list to store it (party keeps at least 1). Party rows also get a `★` set-lead button; touch users keep the To Party / To Box buttons.

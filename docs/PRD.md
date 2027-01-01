@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.9.0 · Status: active prototype
+Version 2.0.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -231,6 +231,14 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Box drag-drop:** `[data-boxdrag]` rows and `[data-party-row]` rows are draggable; party→party reorders, box→party inserts at drop index (respects 6 cap), party→box moves to box (respects min 1). Drop zones `[data-party-zone]`/`[data-box-zone]` accept drops on empty space; `★` button sets party lead.
 - **Preset leads:** preset rows compute members in saved uid order and show `Lead: {name}`; Save stores current party order, Load restores it (lead = first) and toasts `Preset {n} loaded — lead: {mon}`. Box `onChange` in `main.ts` now calls `updateFollower(true)` + HUD + persist, keeping follower/battle/HUD synced with party[0].
 - **Battle UI:** `BattleUI.chooseParty` appends `★ Lead` on index 0.
+
+## 5.28 Battle FX & cutscene overhaul (v2.0.0)
+
+- **Move FX table:** `src/engine/move-fx.ts` exports `MOVE_FX` and `moveFxFor(moveId)`. `BattleScene.playMoveFx(targetSide, moveId, type, self)` dispatches `projectile`/`salvo`/`beam`/`slash`/`shockwave`/`burst`/`trail`/`ground`/`aura`/`drain`/`multi`; unlisted moves fall back to type-based `moveFx`.
+- **Choreography:** `lungePremium`, `hitStop`, `slowMo` (`timeScale` in `BattleScene.update`), `knockback`, `recoilAnim`, `fovPunch`, `zoomTo`, `drainOrb`, `recoilFx`, `multiHitFx`.
+- **Cutscenes (main.ts `cutscene()`):** critical (slow-mo 0.25 + zoom + speed lines + cut-in + gold flash + `CRITICAL!`), super/not-very effective, sturdy, multi-hit KO, drain, recoil, status, weather boost, ability boost, low-HP clutch, priority. Fast mode resolves immediately; reduceMotion skips camera/slow-mo/speed lines but keeps banners.
+- **UI (battle-ui.ts):** `banner(title, sub, variant, dur)`, `speedLines`, `cutIn`, `combo`, `setVignette`, enhanced `damageNumber` options, delayed HP chip via `prevPct`. CSS: `.battle-speedlines`, `.battle-cutin`, `.battle-combo`, `.battle-ui.low-hp`, `.dmg-num.big`, `.hp-chip`, banner variants.
+- **Audio:** `crit`, `whoosh`, `rumble`, `thunder`, `slash`, `splash`, `drain`, `heartbeat`.
 
 ## 7. Technical architecture
 
