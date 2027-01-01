@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.2.1 · Status: active prototype
+Version 1.3.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -171,6 +171,13 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Battle Tower endless:** `src/game/tower.ts` exports `TOWER_BOSS_EVERY = 5`, `isTowerBoss(streak)`, `towerTeam(streak, best, rng)` (boss every 5th round with boss pool and +4 levels, cap 55), `towerReward(streak)`, `loadTowerBoard`/`recordTowerStreak` (`pukimon3d_tower_lb` top 5). `runTower()` loops until blackout or cash-out (`overlays.askConfirm`), awarding per-round coins/orbs/Evolution Stones. Smarter trainer AI: uses 1–2 potions below 32% HP, switches out when the active Pukimon is weak to the player's type (`effectiveness`) with 3-turn cooldown, and rematch/tower leads hold items.
 - **Legendary chain:** shrines `shrine_moss`/`shrine_ember`/`shrine_tidal` (`kind: 'legend'`, `legendSpecies`) in Mosswood/Ember/Tidal; `legendReq` gates on region warden/cave flags and previous legend; battle is a catchable forced wild encounter Lv.30; catching sets `legend_<species>`.
 - **Frostpeak:** `generateFrostpeak()` 64×64 map with warps to/from Tidal Shore (Tidal warp at 62,30; Frostpeak warp at 1,32), Warden Bora, Explorer Tala, signs, hidden items, frozen ponds, pines, rocks; `REGIONS.frostpeak` palette; `regionOfMap`; audio theme `frostpeak`; `NIGHT_POOL.frostpeak`; 5 new species and 5 new moves; world map palette.
+
+## 5.19 Main menu revamp & localization (v1.3.0)
+
+- **Title menu:** `Overlays.showTitle` renders a logo diorama plus a vertical main menu: Continue (last used slot via `pukimon3d_last_slot`), New Game (slot picker, overwrite confirm), Load Game (load/delete via `clearSave`), Settings, Credits, Install App (`beforeinstallprompt` capture, fallback toast). Views render in place with Back navigation.
+- **Title Settings panel:** Language selector (`LANG_LABELS`), audio toggles/volumes, graphics quality, fast text, Pukimon in bag, accessibility (reduce motion/large text/high contrast), key remap grid, export/import settings. Pause menu adds the same language selector.
+- **i18n (`src/i18n.ts`):** `Lang = 'en' | 'id' | 'jv'`, default `'en'`, persisted in `pukimon3d_lang`; `t(key, vars)` with `{var}` interpolation and `tr(text)` exact lookup; `getLang`/`setLang`/`loadLang`/`saveLang`. ID and JV dictionaries cover title/menu/settings/starter/HUD/toasts/dialog/shop/journal/medals/box/map/minigames/battle/quests/map names. JV tone is coarse, slangy, sarcastic Surabaya. Species and move names remain English. Language changes apply immediately without reload.
+- **Settings export/import:** `ExportedSettings` adds `lang`.
 
 ## 7. Technical architecture
 

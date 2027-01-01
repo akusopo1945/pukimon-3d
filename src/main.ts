@@ -27,6 +27,7 @@ import {
   DAYCARE_STEPS,
   SAVE_SLOTS,
   advanceDaycare,
+  clearSave,
   createPuki,
   ensurePuki,
   evolveCheck,
@@ -49,6 +50,7 @@ import {
   type GameState,
   type PukiInst,
 } from './game/state';
+import { setLang, t as i18nT, type Lang } from './i18n';
 
 type Mode = 'title' | 'starter' | 'world' | 'dialog' | 'menu' | 'battle' | 'transition' | 'fishing';
 type Target =
@@ -144,6 +146,7 @@ class Game {
   private sightCooldown = 0;
   private gamepadMove = { x: 0, y: 0 };
   private padPrev: boolean[] = [];
+  private deferredInstall: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
 
   constructor() {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -232,6 +235,10 @@ class Game {
     }
 
     applyA11y(this.a11y);
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredInstall = e as unknown as typeof this.deferredInstall;
+    });
     this.bindEvents();
     this.audio.startMusic('title');
     this.loadWorld('town');
@@ -537,7 +544,21 @@ class Game {
 
   private persist(s: GameState): void {
     saveGame(s, this.activeSlot);
+    this.rememberSlot(this.activeSlot);
     this.overlays.flashSaved();
+  }
+
+  private rememberSlot(slot: number): void {
+    this.activeSlot = slot;
+    try { localStorage.setItem('pukimon3d_last_slot', String(slot)); } catch { /* ignore */ }
+  }
+
+  private lastSlot(): number | null {
+    const slots = SAVE_SLOTS.map((slot) => slotInfo(slot)).filter((s) => s.exists);
+    let stored = 0;
+    try { stored = Number(localStorage.getItem('pukimon3d_last_slot') || 0); } catch { /* ignore */ }
+    if (slots.some((s) => s.slot === stored)) return stored;
+    return slots[0]?.slot ?? null;
   }
 
   private showTitle(): void {
@@ -547,9 +568,78 @@ class Game {
     this.hat.visible = false;
     this.overlays.showTitle(
       SAVE_SLOTS.map((slot) => slotInfo(slot)),
-      (slot) => { this.activeSlot = slot; this.onNewGame(); },
-      (slot) => { this.activeSlot = slot; this.onContinue(); },
+      {
+        onNew: (slot) => { this.rememberSlot(slot); this.onNewGame(); },
+        onContinue: (slot) => { this.rememberSlot(slot); this.onContinue(); },
+        onDelete: (slot) => {
+          clearSave(slot);
+          this.overlays.showToast(i18nT('Slot {n} deleted.', { n: slot }));
+          if (this.activeSlot === slot) {
+            const next = this.lastSlot();
+            if (next !== null) this.activeSlot = next;
+          }
+        },
+        onLang: (l: Lang) => {
+          setLang(l);
+          this.overlays.setKeyHints(this.keyMap);
+        },
+        onAudio: (cfg) => { this.audio.applySettings(cfg); },
+        onA11y: (cfg) => { this.a11y = cfg; saveA11y(cfg); applyA11y(cfg); },
+        onKeys: (keys) => { this.keyMap = keys; saveKeys(keys); this.overlays.setKeyHints(keys); },
+        onQuality: (q) => { this.applyQuality(q); },
+        onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.overlays.setFast(v); },
+        onPetHidden: (hidden) => { this.setPetHidden(hidden); },
+        onExportSettings: () => { this.copySettings(); },
+        onImportSettings: () => { this.pasteSettings(); },
+        onInstall: () => {
+          if (this.deferredInstall) {
+            const p = this.deferredInstall;
+            this.deferredInstall = null;
+            void p.prompt().then(() => p.userChoice).catch(() => {});
+          } else {
+            this.overlays.showToast(i18nT('Install from your browser menu (Add to Home Screen).'));
+          }
+        },
+      },
+      this.audio.getSettings(),
+      this.a11y,
+      this.keyMap,
+      this.quality,
+      this.fast,
+      this.petHidden,
+      this.lastSlot(),
     );
+  }
+
+  private copySettings(): void {
+    const json = exportSettings();
+    const fallback = () => window.prompt('Copy your settings JSON:', json);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(json).then(
+        () => this.overlays.showToast('Settings copied to clipboard!'),
+        fallback,
+      );
+    } else fallback();
+  }
+
+  private pasteSettings(): void {
+    const raw = window.prompt('Paste settings JSON:');
+    if (!raw) return;
+    const cfg = importSettings(raw);
+    if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
+    this.a11y = cfg.a11y;
+    applyA11y(cfg.a11y);
+    this.keyMap = cfg.keys;
+    this.overlays.setKeyHints(cfg.keys);
+    this.applyQuality(cfg.quality);
+    this.fast = cfg.fast;
+    this.battleUI.setFast(cfg.fast);
+    this.overlays.setFast(cfg.fast);
+    this.petHidden = cfg.petHidden;
+    this.hintHidden = cfg.hintHidden;
+    this.overlays.setHintHidden(cfg.hintHidden);
+    this.updateFollower();
+    this.overlays.showToast('Settings imported!');
   }
 
   private onNewGame(): void {
@@ -764,34 +854,12 @@ class Game {
             this.updateFollower(true);
           });
         },
-        onExportSettings: () => {
-          const json = exportSettings();
-          const fallback = () => window.prompt('Copy your settings JSON:', json);
-          if (navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(json).then(
-              () => this.overlays.showToast('Settings copied to clipboard!'),
-              fallback,
-            );
-          } else fallback();
-        },
-        onImportSettings: () => {
-          const raw = window.prompt('Paste settings JSON:');
-          if (!raw) return;
-          const cfg = importSettings(raw);
-          if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
-          this.a11y = cfg.a11y;
-          applyA11y(cfg.a11y);
-          this.keyMap = cfg.keys;
-          this.overlays.setKeyHints(cfg.keys);
-          this.applyQuality(cfg.quality);
-          this.fast = cfg.fast;
-          this.battleUI.setFast(cfg.fast);
-          this.overlays.setFast(cfg.fast);
-          this.petHidden = cfg.petHidden;
-          this.hintHidden = cfg.hintHidden;
-          this.overlays.setHintHidden(cfg.hintHidden);
-          this.updateFollower();
-          this.overlays.showToast('Settings imported!');
+        onExportSettings: () => { this.copySettings(); },
+        onImportSettings: () => { this.pasteSettings(); },
+        onLang: (l: Lang) => {
+          setLang(l);
+          this.overlays.setKeyHints(this.keyMap);
+          if (this.state) this.overlays.updateHud(this.state);
         },
         onEvolve: (idx) => {
           const s = this.state;
@@ -920,10 +988,10 @@ class Game {
 
   private gardenPrompt(x: number, z: number): string {
     const g = this.state?.garden?.[`${x},${z}`];
-    if (!g || g.stage === 0) return '[E] Plant berry';
-    if (!g.watered) return '[E] Water plot';
-    if (Date.now() >= g.readyAt) return '[E] Harvest berries';
-    return '[E] Growing...';
+    if (!g || g.stage === 0) return i18nT('[E] Plant berry');
+    if (!g.watered) return i18nT('[E] Water plot');
+    if (Date.now() >= g.readyAt) return i18nT('[E] Harvest berries');
+    return i18nT('[E] Growing...');
   }
 
   private async interactGarden(plot: { x: number; z: number }): Promise<void> {
@@ -1474,15 +1542,15 @@ class Game {
     const t = this.findTarget();
     if (t) {
       const text = t.type === 'npc'
-        ? `[E] Talk to ${t.npc.name}`
+        ? i18nT('[E] Talk to {name}', { name: t.npc.name })
         : t.type === 'sign'
-          ? '[E] Read sign'
+          ? i18nT('[E] Read sign')
           : t.type === 'hidden'
-            ? '[E] Inspect sparkle'
+            ? i18nT('[E] Inspect sparkle')
             : this.gardenPrompt(t.plot.x, t.plot.z);
       this.overlays.setPrompt(text);
     } else if (this.nearWater()) {
-      this.overlays.setPrompt('[F] Fish');
+      this.overlays.setPrompt(i18nT('[F] Fish'));
     } else {
       this.overlays.setPrompt(null);
     }
@@ -1818,15 +1886,15 @@ class Game {
     markDex(enemy.species, 'seen');
 
     if (isTrainer) {
-      await bui.message(`${trainerName} wants to battle!`);
-      await bui.message(`${trainerName} sent out ${enemyName()}!`);
+      await bui.message(`${trainerName} ${i18nT('wants to battle!')}`);
+      await bui.message(`${trainerName} ${i18nT('sent out {mon}!', { mon: enemyName() })}`);
     } else {
-      await bui.message(`A wild ${enemyName()} (Lv.${enemy.level}) appeared!`);
+      await bui.message(i18nT('A wild {mon} (Lv.{lv}) appeared!', { mon: enemyName(), lv: enemy.level }));
     }
     if (enemy.shiny) {
       bs.sparkle('enemy');
       this.audio.sfx.giggle();
-      await bui.message(`★ A shiny ${enemyName()} appeared!`);
+      await bui.message(i18nT('★ A shiny {mon} appeared!', { mon: enemyName() }));
       s.flags['shiny_' + enemy.species] = true;
     }
     if (opts.weatherLabel) await bui.message(opts.weatherLabel);
@@ -1849,7 +1917,7 @@ class Game {
       if (s.stats) s.stats.battles += 1;
       const fallen = enemyName();
       await bs.faint('enemy');
-      await bui.message(isTrainer ? `${fallen} fainted!` : `Wild ${fallen} fainted!`);
+      await bui.message(isTrainer ? `${fallen} ${i18nT('fainted!')}` : `Wild ${fallen} ${i18nT('fainted!')}`);
       const xp = xpReward(enemy);
       const ups = gainXp(p, xp);
       bui.setInfo('player', p);
@@ -1893,10 +1961,10 @@ class Game {
         bs.setEnemySpecies(enemy.species, !!enemy.shiny);
         bui.setInfo('enemy', enemy);
         await bs.sendOut('enemy');
-        await bui.message(`${trainerName} sent out ${enemyName()}!`);
+        await bui.message(`${trainerName} ${i18nT('sent out {mon}!', { mon: enemyName() })}`);
         if (enemy.shiny) {
           bs.sparkle('enemy');
-          await bui.message(`★ A shiny ${enemyName()} appeared!`);
+          await bui.message(i18nT('★ A shiny {mon} appeared!', { mon: enemyName() }));
           s.flags['shiny_' + enemy.species] = true;
         }
         if (SPECIES[enemy.species].ability === 'intimidate' && changeStage(p, 'atk', -1) !== 0) {
@@ -1919,7 +1987,7 @@ class Game {
       await bui.message(`${pName()} fainted!`);
       const next = firstAliveIndex(s.party);
       if (next < 0) {
-        await bui.message('You have no Pukimon left...');
+        await bui.message(i18nT('You have no Pukimon left...'));
         await bui.message('You rushed back to the Puki Center...');
         healParty(s);
         blackout = true;
@@ -1932,7 +2000,7 @@ class Game {
       bs.setPlayerSpecies(p.species, !!p.shiny);
       bui.setInfo('player', p);
       await bs.sendOut('player');
-      await bui.message(`Go, ${pName()}!`);
+      await bui.message(i18nT('Go, {mon}!', { mon: pName() }));
       if (SPECIES[p.species].ability === 'intimidate' && changeStage(enemy, 'atk', -1) !== 0) {
         this.audio.sfx.boing();
         await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
@@ -1983,11 +2051,11 @@ class Game {
       if (attacker.pp && moveIdx >= 0 && moveIdx < attacker.pp.length) {
         attacker.pp[moveIdx] = Math.max(0, attacker.pp[moveIdx] - 1);
       }
-      await bui.message(`${aLabel} used ${move.name}!`);
+      await bui.message(`${aLabel} ${i18nT('used {move}!', { move: move.name })}`);
       if (move.power <= 0) {
         if (Math.random() * 100 >= move.accuracy) {
           sillyMiss();
-          await bui.message('...but it missed!');
+          await bui.message(i18nT('...but it missed!'));
           return false;
         }
         if (move.status) {
@@ -2036,7 +2104,7 @@ class Game {
       }
       if (hitCount === 0) {
         sillyMiss();
-        await bui.message('...but it missed!');
+        await bui.message(i18nT('...but it missed!'));
         return false;
       }
       if (lastCrit) bs.critZoom();
@@ -2051,14 +2119,14 @@ class Game {
       await bs.hurt(targetSide);
       const targetObj = targetSide === 'enemy' ? enemy : p;
       bui.setInfo(targetSide, targetObj, defender.hp <= 0 ? 'faint' : 'hurt');
-      if (sturdy) await bui.message(`${dLabel} hung on with Sturdy!`);
-      if (move.multi && hitCount > 1) await bui.message(`Hit ${hitCount} times!`);
+      if (sturdy) await bui.message(`${dLabel} ${i18nT('hung on with Sturdy!')}`);
+      if (move.multi && hitCount > 1) await bui.message(i18nT('Hit {n} times!', { n: hitCount }));
       if (lastCrit) {
         await sleep(70);
-        await bui.message('A critical hit!');
+        await bui.message(i18nT('A critical hit!'));
       }
-      if (lastEff > 1) await bui.message("It's super effective!");
-      else if (lastEff < 1) await bui.message("It's not very effective...");
+      if (lastEff > 1) await bui.message(i18nT("It's super effective!"));
+      else if (lastEff < 1) await bui.message(i18nT("It's not very effective..."));
       if (move.status && move.statusChance && defender.hp > 0 && !defender.status && Math.random() * 100 < move.statusChance) {
         if (applyStatus(defender, move.status, Math.random)) {
           bui.setInfo(targetSide, targetObj, 'hurt');
@@ -2095,7 +2163,7 @@ class Game {
         targetObj.hp += heal;
         bui.setInfo(targetSide, targetObj, 'happy');
         this.audio.sfx.heal();
-        await bui.message(`${dLabel} ate its Oran Berry and recovered ${heal} HP!`);
+        await bui.message(`${dLabel} ${i18nT('ate its Oran Berry and recovered {hp} HP!', { hp: heal })}`);
       }
       const defAbility = SPECIES[defender.species].ability;
       if (defAbility === 'static' && defender.hp > 0 && attacker.hp > 0 && !attacker.status && (move.type === 'normal' || move.type === 'rock') && Math.random() < 0.3) {
@@ -2127,7 +2195,7 @@ class Game {
           who.hp += heal;
           bui.setInfo(side, who, 'happy');
           this.audio.sfx.heal();
-          await bui.message(`${label} ate its Oran Berry and recovered ${heal} HP!`);
+          await bui.message(`${label} ${i18nT('ate its Oran Berry and recovered {hp} HP!', { hp: heal })}`);
         }
         if (who.hp <= 0) {
           if (side === 'enemy') {
@@ -2155,12 +2223,12 @@ class Game {
       if (action === 'run') {
         if (Math.random() < 0.85) {
           this.audio.sfx.slideWhistle();
-          await bui.message('You got away safely!');
+          await bui.message(i18nT('You got away safely!'));
           done = true;
           break;
         }
         this.audio.sfx.bonk();
-        await bui.message("Couldn't get away!");
+        await bui.message(i18nT("Couldn't get away!"));
       } else if (action === 'fight') {
         const mi = await bui.chooseMove(p, SPECIES[enemy.species].type);
         if (mi === null) continue;
@@ -2181,7 +2249,7 @@ class Game {
           const itemName = choice === 'orb' ? 'Puki Orb' : 'Great Orb';
           this.audio.sfx.orbThrow();
           bs.throwOrb('player');
-          await bui.message(`You tossed a ${itemName} at ${enemyName()}...`);
+          await bui.message(i18nT('You tossed a {item} at {mon}...', { item: itemName, mon: enemyName() }));
           await sleep(240);
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
             this.audio.sfx.catchOk();
@@ -2191,11 +2259,11 @@ class Game {
             markDex(enemy.species, 'caught');
             if (enemy.shiny) s.flags['shiny_' + enemy.species] = true;
             if (s.party.length < 6) {
-              await bui.message(`Gotcha! ${enemyName()} was caught!`);
+              await bui.message(`Gotcha! ${enemyName()} ${i18nT('was caught!')}`);
               s.party.push(enemy);
               this.overlays.showToast(`${enemyName()} joined your party!`);
             } else {
-              await bui.message(`Gotcha! ${enemyName()} was sent to the Box!`);
+              await bui.message(`Gotcha! ${enemyName()} ${i18nT('was sent to the Box!')}`);
               s.box.push(enemy);
               this.overlays.showToast(`${enemyName()} sent to Box!`);
             }
@@ -2203,7 +2271,7 @@ class Game {
             break;
           }
           this.audio.sfx.catchFail();
-          await bui.message(`${enemyName()} broke free!`);
+          await bui.message(`${enemyName()} ${i18nT('broke free!')}`);
         } else if (choice === 'potion') {
           if (s.bag.potion <= 0) continue;
           if (p.hp >= p.maxHp) {
@@ -2215,7 +2283,7 @@ class Game {
           p.hp += heal;
           bui.setInfo('player', p, 'happy');
           this.audio.sfx.heal();
-          await bui.message(`${pName()} recovered ${heal} HP!`);
+          await bui.message(`${pName()} ${i18nT('recovered {hp} HP!', { hp: heal })}`);
         } else if (choice === 'berry') {
           if (s.bag.berry <= 0) continue;
           if (p.hp >= p.maxHp) {
@@ -2249,7 +2317,7 @@ class Game {
         bui.setInfo('player', p);
         this.audio.sfx.boing();
         await bs.sendOut('player');
-        await bui.message(`Go, ${pName()}!`);
+        await bui.message(i18nT('Go, {mon}!', { mon: pName() }));
         if (SPECIES[p.species].ability === 'intimidate' && changeStage(enemy, 'atk', -1) !== 0) {
           this.audio.sfx.boing();
           await bui.message(`${pName()}'s Intimidate lowered ${enemyLabel()}'s Attack!`);
@@ -2298,7 +2366,7 @@ class Game {
                 bui.setInfo('enemy', enemy);
                 this.audio.sfx.boing();
                 await bs.sendOut('enemy');
-                await bui.message(`${trainerName} sent out ${enemyName()}!`);
+                await bui.message(`${trainerName} ${i18nT('sent out {mon}!', { mon: enemyName() })}`);
                 if (SPECIES[enemy.species].ability === 'intimidate' && changeStage(p, 'atk', -1) !== 0) {
                   this.audio.sfx.boing();
                   await bui.message(`${enemyName()}'s Intimidate lowered ${pName()}'s Attack!`);
@@ -2314,7 +2382,7 @@ class Game {
         if (!(await canAct(enemy, enemyLabel()))) return 'none';
         if (Math.random() < 0.06) {
           this.audio.sfx.giggle();
-          await bui.message(`${enemyLabel()} got distracted doing a silly dance!`);
+          await bui.message(`${enemyLabel()} ${i18nT('got distracted doing a silly dance!')}`);
           return 'none';
         }
         const em = chooseEnemyMove(enemy, Math.random, p);

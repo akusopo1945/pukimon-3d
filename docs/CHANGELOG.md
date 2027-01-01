@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.0 — Main menu revamp & localization
+
+- **Main menu:** title screen rebuilt as a typical game menu with **Continue** (resumes last used slot), **New Game** (slot picker + overwrite confirmation), **Load Game** (load/delete slots), **Settings**, **Credits**, and **Install App** (PWA install prompt, with browser-menu fallback toast). Last slot remembered in `pukimon3d_last_slot`.
+- **Settings on title screen:** Language, Audio (music/SFX toggles + volumes), Graphics (quality, fast text, Pukimon in bag), Accessibility (reduce motion, large text, high contrast), Controls (key remap), and Data (export/import settings). Pause menu shares the same language selector.
+- **Localization:** new `src/i18n.ts` with **English** (default), **Indonesia**, and **Jawa Suroboyoan (kasar/slengekan)** dictionaries (~260 keys). `t(key, vars)` interpolation, `tr(text)` exact-match translation; `localStorage['pukimon3d_lang']`; switches live without reload. Species/move names stay English. Jawa uses coarse, sarcastic Surabaya slang ("cak/cok", "gas", "ojok", "ngawur"). Wired into title/menu/settings/starter/HUD prompts/toasts/dialog/shop/journal/medals/box/map/minigames/battle messages/quests.
+- **Settings export/import** now includes `lang`.
+- **Docs/PWA:** service worker cache `pukimon3d-v12`; README/PRD/changelog/workflow updated; package version 1.3.0.
+- **Verified:** `npm run build` passes; validate, runtime2–7, i18n test, models pass; live URL serves new asset hash and `sw.js` v12.
+
 ## v1.2.1 — Talk crash hotfix
 
 - **Fix:** `Game.persist()` accidentally called itself (from a bulk saveGame replacement), causing `RangeError: Maximum call stack size exceeded` whenever talking to any NPC. It now calls `saveGame` + `flashSaved`.

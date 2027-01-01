@@ -1,3 +1,5 @@
+import { getLang, setLang, type Lang } from '../i18n';
+
 export interface A11ySettings {
   reduceMotion: boolean;
   largeText: boolean;
@@ -141,6 +143,7 @@ export interface ExportedSettings {
   fast: boolean;
   petHidden: boolean;
   hintHidden: boolean;
+  lang: Lang;
 }
 
 export function exportSettings(): string {
@@ -152,6 +155,7 @@ export function exportSettings(): string {
     fast: loadFast(),
     petHidden: loadPetHidden(),
     hintHidden: loadHintHidden(),
+    lang: getLang(),
   };
   return JSON.stringify(data);
 }
@@ -164,6 +168,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     const a11y: A11ySettings = { reduceMotion: !!a.reduceMotion, largeText: !!a.largeText, contrast: !!a.contrast };
     const keys = d.keys && typeof d.keys === 'object' ? { ...DEFAULT_KEYS, ...d.keys } : { ...DEFAULT_KEYS };
     const quality: GraphicsQuality = d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : 'high';
+    const lang: Lang = d.lang === 'id' || d.lang === 'jv' || d.lang === 'en' ? d.lang : 'en';
     const out: ExportedSettings = {
       v: 1,
       a11y,
@@ -172,6 +177,7 @@ export function importSettings(raw: string): ExportedSettings | null {
       fast: !!d.fast,
       petHidden: !!d.petHidden,
       hintHidden: !!d.hintHidden,
+      lang,
     };
     saveA11y(out.a11y);
     saveKeys(out.keys);
@@ -179,6 +185,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     saveFast(out.fast);
     savePetHidden(out.petHidden);
     saveHintHidden(out.hintHidden);
+    setLang(out.lang);
     return out;
   } catch {
     return null;
