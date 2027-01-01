@@ -889,10 +889,25 @@ class Game {
       this.overlays.updateHud(s);
       this.persist(s);
     };
+    const onReorder = (from: number, to: number) => {
+      if (from === to || from < 0 || to < 0 || from >= s.party.length || to >= s.party.length) return;
+      const [p] = s.party.splice(from, 1);
+      if (!p) return;
+      s.party.splice(to, 0, p);
+      this.audio.sfx.click();
+      if (to === 0) {
+        this.overlays.showToast(i18nT('Lead Pukimon: {mon}', { mon: pukiName(p) }));
+        this.showEmote('★', 1200);
+      }
+      this.updateFollower(true);
+      this.overlays.updateHud(s);
+      this.persist(s);
+    };
     this.overlays.showBag(s, {
       onUsePotion,
       onHold,
       onEvolve,
+      onReorder,
       onClose: () => this.closeMenu(),
     }, this.keyMap);
   }

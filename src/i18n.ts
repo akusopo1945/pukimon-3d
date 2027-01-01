@@ -560,6 +560,10 @@ const ID: Record<string, string> = {
   '[E] Ride Puki Bike': '[E] Naik Sepeda Puki',
   '[E] Park bike': '[E] Parkir sepeda',
   'Puki Bike parked beside your Home!': 'Sepeda Puki diparkir di samping Rumahmu!',
+  'Lead': 'Utama',
+  'Set Lead': 'Jadikan Utama',
+  'Drag here to set as Lead': 'Tarik ke sini untuk jadikan utama',
+  'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
 };
 
 const JV: Record<string, string> = {
@@ -1093,6 +1097,10 @@ const JV: Record<string, string> = {
   '[E] Ride Puki Bike': '[E] Nunggang Sepeda Puki',
   '[E] Park bike': '[E] Parkir sepeda',
   'Puki Bike parked beside your Home!': 'Sepeda Puki diparkir nang jejere Omahmu!',
+  'Lead': 'Utama',
+  'Set Lead': 'Gawe Utama',
+  'Drag here to set as Lead': 'Seret mrene ben dadi utama',
+  'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

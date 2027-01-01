@@ -33,6 +33,7 @@ export interface BagCallbacks {
   onUsePotion: (idx: number) => void;
   onEvolve: (idx: number) => void;
   onHold: (idx: number) => void;
+  onReorder: (from: number, to: number) => void;
   onClose: () => void;
 }
 
@@ -242,7 +243,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '1.7.1' })}</p>
+              <p>${t('Version {v}', { v: '1.8.0' })}</p>
             </div>
           </div>`;
       }
@@ -523,15 +524,15 @@ export class Overlays {
     if (boxCount) boxCount.textContent = String(state.box.length);
     const partyEl = this.hud.querySelector<HTMLElement>('[data-party]');
     if (!partyEl) return;
-    partyEl.innerHTML = state.party.map((p) => {
+    partyEl.innerHTML = state.party.map((p, i) => {
       const sp = SPECIES[p.species];
       const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
       const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
-      return `<div class="party-chip">
+      return `<div class="party-chip${i === 0 ? ' lead' : ''}">
         <img class="portrait-xs${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
         <div class="party-body">
-          <div class="row"><span>${p.shiny ? '★ ' : ''}${pukiName(p)} ${status}</span><span>Lv.${p.level}</span></div>
+          <div class="row"><span>${p.shiny ? '★ ' : ''}${pukiName(p)} ${status}${i === 0 ? ` <span class="lead-pill">${t('Lead')}</span>` : ''}</span><span>Lv.${p.level}</span></div>
           <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span><span>${TYPE_NAMES[sp.type]}</span></div>
         </div>
@@ -664,13 +665,15 @@ export class Overlays {
         const canPotion = state.bag.potion > 0 && p.hp > 0 && p.hp < p.maxHp;
         const canStone = state.bag.evostone > 0 && !!sp.evolvesTo;
         const heldTxt = p.held ? t(p.held === 'band' ? 'Held: Band' : p.held === 'shell' ? 'Held: Shell' : 'Held: Berry') : t('Hold');
-        return `<div class="menu-row">
-          <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
+        return `<div class="menu-row party-row${i === 0 ? ' lead' : ''}" draggable="true" data-party-row="${i}">
+          <span class="drag-grip" aria-hidden="true">⋮⋮</span>
+          <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
           <div class="info">
-            <b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span>
+            <b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${i === 0 ? `<span class="lead-pill">${t('Lead')}</span>` : ''} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span>
             <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           </div>
           <div class="row-actions">
+            ${i === 0 ? '' : `<button class="btn alt" data-lead="${i}">★ ${t('Set Lead')}</button>`}
             <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} ${t('Potion')}</button>
             <button class="btn alt" data-hold="${i}" ${p.held || state.bag.band > 0 || state.bag.shell > 0 || state.bag.berry > 0 ? '' : 'disabled'}>${heldTxt}</button>
             <button class="btn alt" data-evolve="${i}" ${canStone ? '' : 'disabled'}>${icon('medal', 13)} ${t('Stone')}</button>
@@ -682,6 +685,7 @@ export class Overlays {
         <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Items')}</h3>
         <div class="menu-list bag-items">${itemRows}</div>
         <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Party')}</h3>
+        <div class="lead-drop" data-lead-drop>${t('Drag here to set as Lead')}</div>
         <div class="menu-list">${partyRows}</div>
         <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
       `);
@@ -694,8 +698,57 @@ export class Overlays {
       panel.querySelectorAll<HTMLButtonElement>('[data-evolve]').forEach((b) => {
         b.onclick = () => { cb.onEvolve(Number(b.dataset.evolve)); render(); };
       });
+      panel.querySelectorAll<HTMLButtonElement>('[data-lead]').forEach((b) => {
+        b.onclick = () => { cb.onReorder(Number(b.dataset.lead), 0); render(); };
+      });
+      const rows = panel.querySelectorAll<HTMLElement>('[data-party-row]');
+      rows.forEach((row) => {
+        const idx = Number(row.dataset.partyRow);
+        row.addEventListener('dragstart', (e) => {
+          dragFrom = idx;
+          row.classList.add('dragging');
+          e.dataTransfer?.setData('text/plain', String(idx));
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', () => {
+          dragFrom = -1;
+          row.classList.remove('dragging');
+        });
+        row.addEventListener('dragover', (e) => {
+          if (dragFrom < 0) return;
+          e.preventDefault();
+          row.classList.add('drag-over');
+        });
+        row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (dragFrom < 0 || dragFrom === idx) return;
+          const from = dragFrom;
+          dragFrom = -1;
+          cb.onReorder(from, idx);
+          render();
+        });
+      });
+      const leadDrop = panel.querySelector<HTMLElement>('[data-lead-drop]');
+      if (leadDrop) {
+        leadDrop.addEventListener('dragover', (e) => {
+          if (dragFrom < 0) return;
+          e.preventDefault();
+          leadDrop.classList.add('drag-over');
+        });
+        leadDrop.addEventListener('dragleave', () => leadDrop.classList.remove('drag-over'));
+        leadDrop.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (dragFrom < 0) return;
+          const from = dragFrom;
+          dragFrom = -1;
+          if (from !== 0) cb.onReorder(from, 0);
+          render();
+        });
+      }
       panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => cb.onClose();
     };
+    let dragFrom = -1;
     render();
   }
 

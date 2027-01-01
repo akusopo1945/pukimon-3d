@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0 — Lead Pukimon from Bag (drag-drop reorder)
+
+- **Bag → Party lead:** the top party Pukimon is now the lead. Drag any party row onto another row to reorder, or drop it on the top `Drag here to set as Lead` zone to make it lead. Non-lead rows also get a `Set Lead` button for touch/keyboard.
+- **Battle & follower:** lead order directly controls the first Pukimon sent out in battle (`firstAliveIndex` picks party[0] when alive) and the overworld follower species.
+- **UI:** lead badge on the first Bag row and HUD party chip, drag grip, drag-over/lead highlight styles; toast `Lead Pukimon: {mon}` on lead change; reorder persists immediately.
+- **Docs/PWA:** service worker cache `pukimon3d-v23`; version 1.8.0.
+
 ## v1.7.1 — Ride across routes and regions
 
 - **Warp while riding:** outdoor warps (routes, towns, region gates) now keep you on the Puki Bike instead of auto-dismounting; the bike travels with you into the new map. Indoor/cave destinations (Home, Puki Center, caves) still auto-dismount and park the bike at the entrance tile.

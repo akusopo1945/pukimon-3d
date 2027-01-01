@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.7.1 · Status: active prototype
+Version 1.8.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -219,6 +219,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Animation:** rider pose (legs pedaling ±0.55 rad, arms gripping handlebar, lean), mount hop, player lift 0.16, wheel spin by speed/radius, crank rotation, larger/faster dust (`spawnDust` scale param).
 - **Speed/encounters:** riding 6.6, Shift 8.8, FOV 58/62, wild encounter 0.09.
 - **Crossing maps (v1.7.1):** `canRideInto(mapId)` = not `center`/`home`/cave. Outdoor `doWarp`, `enterWorld(..., keepRide)`, `transitionToRegion`, and `fastTravel` keep `rideBike` and reattach the bike under the player; indoor/cave destinations dismount and park at the entrance. `persist()` stores `bikePark` at the player position while riding.
+
+## 5.26 Lead Pukimon & Bag drag-drop reorder (v1.8.0)
+
+- **Bag party list:** each party row is `draggable`; dragging onto another row reorders (`onReorder(from, to)` splices `state.party`), dropping on the top `lead-drop` zone moves that Pukimon to index 0. Each non-lead row has a `Set Lead` button for touch/keyboard.
+- **Battle/follower coupling:** `firstAliveIndex(s.party)` uses party[0] as the first active Pukimon; `updateFollower(true)` rebuilds the overworld follower from the new lead; HUD party chip and Bag row show a `Lead` badge.
+- **Persistence/UI:** reorder calls `persist(s)` immediately, plays click SFX, shows `Lead Pukimon: {mon}` toast when lead changes; `.party-row` drag/drop/lead styles + `.lead-drop` zone.
 
 ## 7. Technical architecture
 

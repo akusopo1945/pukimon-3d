@@ -394,3 +394,15 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 /* ===== v1.5.0 save .puki & HUD box chip ===== */
 .box-chip { align-self: flex-start; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px; background: rgba(13, 21, 32, .72); border: 2px solid #33475c; color: #d6e2ef; font: 600 12px 'Fredoka', 'Trebuchet MS', sans-serif; }
 .box-chip b { color: #ffcf4a; }
+
+/* ===== v1.8.0 Bag party lead & drag-drop ===== */
+.lead-drop { border: 2px dashed #3a5168; border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; text-align: center; font: 600 12px 'Fredoka', 'Trebuchet MS', sans-serif; color: #9fb2c8; background: rgba(13, 21, 32, .45); transition: border-color .12s, color .12s, background .12s; }
+.lead-drop.drag-over { border-color: #4ad8ff; color: #eaf6ff; background: rgba(74, 216, 255, .12); }
+.party-row { cursor: grab; }
+.party-row:active { cursor: grabbing; }
+.party-row.dragging { opacity: .45; }
+.party-row.drag-over { border-color: #4ad8ff; box-shadow: 0 0 0 2px rgba(74, 216, 255, .3); }
+.party-row.lead { border-color: #ffcf4a; }
+.drag-grip { color: #6f8296; font-size: 16px; line-height: 1; user-select: none; flex: 0 0 auto; }
+.lead-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font: 700 10px 'Fredoka', sans-serif; letter-spacing: .4px; color: #16202b; background: #ffcf4a; vertical-align: middle; }
+.party-chip.lead { border-color: #ffcf4a; }
