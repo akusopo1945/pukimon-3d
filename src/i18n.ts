@@ -564,6 +564,8 @@ const ID: Record<string, string> = {
   'Set Lead': 'Jadikan Utama',
   'Drag here to set as Lead': 'Tarik ke sini untuk jadikan utama',
   'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
+  'Preset {n} loaded — lead: {mon}': 'Preset {n} dimuat — utama: {mon}',
+  'Drag to reorder · drop on Box/Party to swap': 'Tarik untuk urut ulang · lepas ke Box/Party untuk tukar',
 };
 
 const JV: Record<string, string> = {
@@ -1101,6 +1103,8 @@ const JV: Record<string, string> = {
   'Set Lead': 'Gawe Utama',
   'Drag here to set as Lead': 'Seret mrene ben dadi utama',
   'Lead Pukimon: {mon}': 'Pukimon utama: {mon}',
+  'Preset {n} loaded — lead: {mon}': 'Preset {n} dimuat — utama: {mon}',
+  'Drag to reorder · drop on Box/Party to swap': 'Seret ben urut maneh · culno nang Box/Party ben tukar',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

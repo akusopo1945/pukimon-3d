@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.9.0 — Lead sync: Box drag-drop swap, preset leads & battle lead icon
+
+- **Box drag-drop:** Box rows and party rows are draggable. Drag a party row to reorder (top = lead), drag a Box Pukimon onto the party list/row to add it, and drag a party Pukimon onto the Box list to store it (party keeps at least 1). Party rows also get a `★` set-lead button; touch users keep the To Party / To Box buttons.
+- **Lead per preset:** each of the 3 party presets shows its saved lead (`Lead: {name}`); saving captures the current party order including lead, loading restores that order/lead and shows `Preset {n} loaded — lead: {mon}`. Box changes now refresh the overworld follower immediately (`updateFollower(true)`), so follower/battle/HUD stay in sync with the lead.
+- **Battle party icon:** the in-battle `PUKI` switch menu marks the party lead with `★ Lead`.
+- **Docs/PWA:** service worker cache `pukimon3d-v24`; version 1.9.0.
+
 ## v1.8.0 — Lead Pukimon from Bag (drag-drop reorder)
 
 - **Bag → Party lead:** the top party Pukimon is now the lead. Drag any party row onto another row to reorder, or drop it on the top `Drag here to set as Lead` zone to make it lead. Non-lead rows also get a `Set Lead` button for touch/keyboard.

@@ -243,7 +243,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '1.8.0' })}</p>
+              <p>${t('Version {v}', { v: '1.9.0' })}</p>
             </div>
           </div>`;
       }
@@ -1172,6 +1172,7 @@ export class Overlays {
   showBox(state: GameState, onChange: () => void, onClose: () => void): void {
     let sortMode: 'level' | 'name' | 'type' = 'level';
     let query = '';
+    let boxDrag: { kind: 'box' | 'party'; index: number } | null = null;
     const presets = state.presets ?? (state.presets = [[], [], []]);
     while (presets.length < 3) presets.push([]);
     const render = () => {
@@ -1187,7 +1188,8 @@ export class Overlays {
             const i = state.box.indexOf(p);
             const full = state.party.length >= 6;
             const search = `${pukiName(p)} ${p.species} ${sp.name} ${sp.type} Lv.${p.level}`.toLowerCase();
-            return `<div class="menu-row" data-boxrow data-search="${search}">
+            return `<div class="menu-row party-row" draggable="true" data-boxrow data-boxdrag="${i}" data-search="${search}">
+              <span class="drag-grip" aria-hidden="true">⋮⋮</span>
               <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
               <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${sp.type} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}${p.held ? ` · ${p.held === 'band' ? 'Band' : p.held === 'shell' ? 'Shell' : 'Berry'}` : ''}</span></div>
               <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
@@ -1198,18 +1200,24 @@ export class Overlays {
         : '<div class="menu-row"><div class="info"><span class="sub">Box is empty. Caught Pukimon go here when your party is full.</span></div></div>';
       const partyRows = state.party.map((p, i) => {
         const last = state.party.length <= 1;
-        return `<div class="menu-row">
+        return `<div class="menu-row party-row${i === 0 ? ' lead' : ''}" draggable="true" data-party-row="${i}">
+          <span class="drag-grip" aria-hidden="true">⋮⋮</span>
           <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
-          <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
-          <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
+          <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${i === 0 ? `<span class="lead-pill">${t('Lead')}</span>` : ''} <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
+          <div class="row-actions">
+            ${i === 0 ? '' : `<button class="btn alt" data-boxlead="${i}">★</button>`}
+            <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
+          </div>
         </div>`;
       }).join('');
       const allOwned = [...state.party, ...state.box];
       const presetRows = [0, 1, 2].map((pi) => {
         const ids = presets[pi] ?? [];
-        const names = ids.map((uid) => allOwned.find((p) => p.uid === uid)).filter((p): p is PukiInst => !!p).map((p) => pukiName(p)).join(', ');
+        const members = ids.map((uid) => allOwned.find((p) => p.uid === uid)).filter((p): p is PukiInst => !!p);
+        const names = members.map((p) => pukiName(p)).join(', ');
+        const leadName = members[0] ? pukiName(members[0]) : '';
         return `<div class="menu-row">
-          <div class="info"><b>${t('Preset {n}', { n: pi + 1 })}</b> <span class="sub">${names || t('Empty preset')}</span></div>
+          <div class="info"><b>${t('Preset {n}', { n: pi + 1 })}</b> ${leadName ? `<span class="lead-pill">${t('Lead')}: ${leadName}</span>` : ''} <span class="sub">${names || t('Empty preset')}</span></div>
           <button class="btn alt" data-preset-save="${pi}">${t('Save')}</button>
           <button class="btn alt" data-preset-load="${pi}" ${ids.length ? '' : 'disabled'}>${t('Load')}</button>
         </div>`;
@@ -1226,9 +1234,10 @@ export class Overlays {
           <input class="quality-select" data-boxsearch placeholder="${t('Name, type, Lv…')}" value="${query.replace(/"/g, '&quot;')}">
         </div>
         <h3 style="margin:12px 0 6px;font-size:15px;color:#ffcf4a">${t('Box')}</h3>
-        <div class="menu-list" style="max-height:22vh" data-boxlist>${boxRows}</div>
+        <div class="menu-list drop-zone" style="max-height:22vh" data-box-zone>${boxRows}</div>
         <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">${t('Party')}</h3>
-        <div class="menu-list" style="max-height:18vh">${partyRows}</div>
+        <div class="sub" style="color:#9fb2c8;font-size:11px;margin-bottom:4px">${t('Drag to reorder · drop on Box/Party to swap')}</div>
+        <div class="menu-list drop-zone" style="max-height:18vh" data-party-zone>${partyRows}</div>
         <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">${t('Party Presets')}</h3>
         <div class="menu-list" style="max-height:18vh">${presetRows}</div>
         <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
@@ -1272,6 +1281,7 @@ export class Overlays {
           state.party = chosen;
           state.box = owned.filter((p) => !chosenSet.has(p.uid));
           onChange();
+          this.showToast(t('Preset {n} loaded — lead: {mon}', { n: pi + 1, mon: pukiName(chosen[0]) }));
           render();
         };
       });
@@ -1295,6 +1305,107 @@ export class Overlays {
           render();
         };
       });
+      panel.querySelectorAll<HTMLButtonElement>('[data-boxlead]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.boxlead);
+          if (i <= 0 || i >= state.party.length) return;
+          const [p] = state.party.splice(i, 1);
+          if (p) state.party.unshift(p);
+          onChange();
+          render();
+        };
+      });
+      const partyZone = panel.querySelector<HTMLElement>('[data-party-zone]');
+      const boxZone = panel.querySelector<HTMLElement>('[data-box-zone]');
+      panel.querySelectorAll<HTMLElement>('[data-boxdrag]').forEach((row) => {
+        const idx = Number(row.dataset.boxdrag);
+        row.addEventListener('dragstart', (e) => {
+          boxDrag = { kind: 'box', index: idx };
+          row.classList.add('dragging');
+          e.dataTransfer?.setData('text/plain', `box:${idx}`);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', () => {
+          boxDrag = null;
+          row.classList.remove('dragging');
+        });
+      });
+      panel.querySelectorAll<HTMLElement>('[data-party-row]').forEach((row) => {
+        const idx = Number(row.dataset.partyRow);
+        row.addEventListener('dragstart', (e) => {
+          boxDrag = { kind: 'party', index: idx };
+          row.classList.add('dragging');
+          e.dataTransfer?.setData('text/plain', `party:${idx}`);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', () => {
+          boxDrag = null;
+          row.classList.remove('dragging');
+        });
+        row.addEventListener('dragover', (e) => {
+          if (!boxDrag) return;
+          e.preventDefault();
+          row.classList.add('drag-over');
+        });
+        row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const drag = boxDrag;
+          boxDrag = null;
+          if (!drag) return;
+          if (drag.kind === 'party') {
+            if (drag.index === idx || drag.index < 0 || drag.index >= state.party.length) return;
+            const [p] = state.party.splice(drag.index, 1);
+            if (!p) return;
+            state.party.splice(idx, 0, p);
+          } else {
+            if (state.party.length >= 6 || drag.index < 0 || drag.index >= state.box.length) return;
+            const [p] = state.box.splice(drag.index, 1);
+            if (p) state.party.splice(idx, 0, p);
+          }
+          onChange();
+          render();
+        });
+      });
+      if (partyZone) {
+        partyZone.addEventListener('dragover', (e) => {
+          if (!boxDrag || boxDrag.kind !== 'box' || state.party.length >= 6) return;
+          e.preventDefault();
+          partyZone.classList.add('drag-over');
+        });
+        partyZone.addEventListener('dragleave', () => partyZone.classList.remove('drag-over'));
+        partyZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const drag = boxDrag;
+          boxDrag = null;
+          if (!drag || drag.kind !== 'box' || state.party.length >= 6) return;
+          if (drag.index < 0 || drag.index >= state.box.length) return;
+          const [p] = state.box.splice(drag.index, 1);
+          if (p) state.party.push(p);
+          onChange();
+          render();
+        });
+      }
+      if (boxZone) {
+        boxZone.addEventListener('dragover', (e) => {
+          if (!boxDrag || boxDrag.kind !== 'party' || state.party.length <= 1) return;
+          e.preventDefault();
+          boxZone.classList.add('drag-over');
+        });
+        boxZone.addEventListener('dragleave', () => boxZone.classList.remove('drag-over'));
+        boxZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const drag = boxDrag;
+          boxDrag = null;
+          if (!drag || drag.kind !== 'party' || state.party.length <= 1) return;
+          if (drag.index < 0 || drag.index >= state.party.length) return;
+          const [p] = state.party.splice(drag.index, 1);
+          if (p) state.box.push(p);
+          onChange();
+          render();
+        });
+      }
       panel.querySelectorAll<HTMLButtonElement>('[data-boxname]').forEach((b) => {
         b.onclick = () => {
           const i = Number(b.dataset.boxname);

@@ -974,6 +974,7 @@ class Game {
               () => {
                 if (this.state) {
                   this.overlays.updateHud(this.state);
+                  this.updateFollower(true);
                   this.persist(this.state);
                 }
               },

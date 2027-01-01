@@ -260,7 +260,8 @@ export class BattleUI {
     return new Promise((resolve) => {
       const rows = party.map((p, i) => {
         const disabled = i === activeIdx || p.hp <= 0;
-        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${pukiName(p)} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ` · ${t('active')}` : p.hp <= 0 ? ` · ${t('fainted')}` : ''}</small></button>`;
+        const lead = i === 0 ? ` · ★ ${t('Lead')}` : '';
+        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${pukiName(p)} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${lead}${i === activeIdx ? ` · ${t('active')}` : p.hp <= 0 ? ` · ${t('fainted')}` : ''}</small></button>`;
       }).join('');
       this.renderMenu(`${rows}<button class="battle-btn back" data-p="-1" style="grid-column:1/-1">${t('Back')}</button>`);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => {

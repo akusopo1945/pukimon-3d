@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.8.0 · Status: active prototype
+Version 1.9.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -225,6 +225,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Bag party list:** each party row is `draggable`; dragging onto another row reorders (`onReorder(from, to)` splices `state.party`), dropping on the top `lead-drop` zone moves that Pukimon to index 0. Each non-lead row has a `Set Lead` button for touch/keyboard.
 - **Battle/follower coupling:** `firstAliveIndex(s.party)` uses party[0] as the first active Pukimon; `updateFollower(true)` rebuilds the overworld follower from the new lead; HUD party chip and Bag row show a `Lead` badge.
 - **Persistence/UI:** reorder calls `persist(s)` immediately, plays click SFX, shows `Lead Pukimon: {mon}` toast when lead changes; `.party-row` drag/drop/lead styles + `.lead-drop` zone.
+
+## 5.27 Lead sync across Box, presets & battle (v1.9.0)
+
+- **Box drag-drop:** `[data-boxdrag]` rows and `[data-party-row]` rows are draggable; party→party reorders, box→party inserts at drop index (respects 6 cap), party→box moves to box (respects min 1). Drop zones `[data-party-zone]`/`[data-box-zone]` accept drops on empty space; `★` button sets party lead.
+- **Preset leads:** preset rows compute members in saved uid order and show `Lead: {name}`; Save stores current party order, Load restores it (lead = first) and toasts `Preset {n} loaded — lead: {mon}`. Box `onChange` in `main.ts` now calls `updateFollower(true)` + HUD + persist, keeping follower/battle/HUD synced with party[0].
+- **Battle UI:** `BattleUI.chooseParty` appends `★ Lead` on index 0.
 
 ## 7. Technical architecture
 

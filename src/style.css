@@ -406,3 +406,6 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 .drag-grip { color: #6f8296; font-size: 16px; line-height: 1; user-select: none; flex: 0 0 auto; }
 .lead-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font: 700 10px 'Fredoka', sans-serif; letter-spacing: .4px; color: #16202b; background: #ffcf4a; vertical-align: middle; }
 .party-chip.lead { border-color: #ffcf4a; }
+
+.drop-zone { transition: border-color .12s, background .12s; border-radius: 10px; }
+.drop-zone.drag-over { outline: 2px dashed #4ad8ff; outline-offset: 2px; background: rgba(74, 216, 255, .08); }
