@@ -69,8 +69,19 @@ export const REGIONS: Record<string, RegionDef> = {
       sky: 0x8fd3f0, hemiSky: 0xe6f6ff, hemiGround: 0x8a7a55, fogNear: 24, fogFar: 66,
     },
   },
+  frostpeak: {
+    id: 'frostpeak',
+    name: 'FROSTPEAK',
+    tagline: 'Where winter keeps its secrets',
+    palette: {
+      grassA: 0xe6f0f7, grassB: 0xdbe8f2, pathA: 0xb9c9d8, pathB: 0xafc0d0,
+      water: 0x7fd4e8, waterBed: 0x4f9fb8, lava: 0xff5a1f,
+      trunk: 0x5b4a3a, leafA: 0x3f7f6a, leafB: 0x4f9f82, rock: 0x9fb4c4,
+      sky: 0xa9cfe6, hemiSky: 0xeaf6ff, hemiGround: 0x7a94a8, fogNear: 18, fogFar: 56,
+    },
+  },
 };
 
 export function regionOfMap(mapId: string): string {
-  return mapId === 'mosswood' ? 'mosswood' : mapId === 'ember' ? 'ember' : mapId === 'tidal' ? 'tidal' : 'palmwind';
+  return mapId === 'mosswood' ? 'mosswood' : mapId === 'ember' ? 'ember' : mapId === 'tidal' ? 'tidal' : mapId === 'frostpeak' ? 'frostpeak' : 'palmwind';
 }

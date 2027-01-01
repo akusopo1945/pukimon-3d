@@ -12,7 +12,8 @@ export interface PukiInst {
   spd: number;
   moves: string[];
   pp?: number[];
-  held?: 'band' | 'shell';
+  held?: 'band' | 'shell' | 'berry';
+  nick?: string;
   status?: StatusKind;
   statusTurns?: number;
   stages?: Partial<Record<StatKey, number>>;
@@ -62,6 +63,7 @@ export interface GameState {
   outfit?: number;
   rematches?: Record<string, number>;
   towerBest?: number;
+  daycare?: { a: string; b: string; steps: number } | null;
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -109,6 +111,10 @@ export function createPuki(speciesId: string, level: number, shiny = false): Puk
   };
 }
 
+export function pukiName(p: PukiInst): string {
+  return p.nick?.trim() || SPECIES[p.species]?.name || p.species;
+}
+
 export function ensurePuki(p: PukiInst): void {
   if (!Array.isArray(p.pp) || p.pp.length !== p.moves.length) {
     p.pp = p.moves.map((m, i) => (Array.isArray(p.pp) && typeof p.pp[i] === 'number' ? p.pp[i] : maxPp(m)));
@@ -116,6 +122,8 @@ export function ensurePuki(p: PukiInst): void {
   if (typeof p.friendship !== 'number') p.friendship = 70;
   if (typeof p.shiny !== 'boolean') p.shiny = false;
   if (p.status && !['burn', 'poison', 'para', 'sleep'].includes(p.status)) delete p.status;
+  if (p.held && !['band', 'shell', 'berry'].includes(p.held)) delete p.held;
+  if (p.nick !== undefined && (typeof p.nick !== 'string' || !p.nick.trim())) delete p.nick;
 }
 
 export function resetStages(p: PukiInst): void {
@@ -147,6 +155,43 @@ export function teachLearnedMoves(p: PukiInst): void {
     else learnMove(p, mv, p.moves.length - 1);
   }
   ensurePuki(p);
+}
+
+export function relearnOptions(p: PukiInst): string[] {
+  const sp = SPECIES[p.species];
+  if (!sp) return [];
+  const all = new Set<string>([...sp.moves, ...(sp.learnset ?? []).filter((e) => e.level <= p.level).map((e) => e.move)]);
+  return [...all].filter((m) => !p.moves.includes(m));
+}
+
+export const DAYCARE_STEPS = 220;
+
+export function advanceDaycare(s: GameState, steps: number): boolean {
+  if (!s.daycare) return false;
+  const before = s.daycare.steps;
+  s.daycare.steps = Math.min(DAYCARE_STEPS, before + steps);
+  return before < DAYCARE_STEPS && s.daycare.steps >= DAYCARE_STEPS;
+}
+
+export function hatchDaycare(s: GameState, rng: () => number = Math.random): PukiInst | null {
+  const dc = s.daycare;
+  if (!dc || dc.steps < DAYCARE_STEPS) return null;
+  const all = [...s.party, ...s.box];
+  const a = all.find((p) => p.uid === dc.a) ?? s.party[0];
+  const b = all.find((p) => p.uid === dc.b) ?? s.party[1] ?? s.party[0];
+  if (!a) return null;
+  const sp = SPECIES[a.species];
+  const species = sp.evolvesTo && rng() < 0.35 ? sp.evolvesTo : a.species;
+  const shiny = rng() < (a.shiny || b?.shiny ? 1 / 12 : 1 / 50);
+  const child = createPuki(species, 5, shiny);
+  const pool = [...new Set([...(a.moves ?? []), ...(b?.moves ?? [])])].filter((m) => m && !child.moves.includes(m));
+  if (pool.length) {
+    const inherited = pool[Math.floor(rng() * pool.length)];
+    if (child.moves.length < 4) learnMove(child, inherited);
+  }
+  if (rng() < 0.5) child.friendship = 90;
+  s.daycare = null;
+  return child;
 }
 
 export function xpNeed(level: number): number {
@@ -277,6 +322,7 @@ function normalizeState(raw: unknown): GameState | null {
   if (typeof data.outfit !== 'number') data.outfit = 0;
   if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
   if (typeof data.towerBest !== 'number') data.towerBest = 0;
+  if (data.daycare && (typeof data.daycare !== 'object' || typeof data.daycare.a !== 'string' || typeof data.daycare.b !== 'string' || typeof data.daycare.steps !== 'number')) data.daycare = null;
   return data;
 }
 

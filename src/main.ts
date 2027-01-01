@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
 import { REGIONS } from './data/regions';
-import { MOVES, SPECIES, TYPE_COLORS, movesAtLevel, type StatKey, type StatusKind } from './data/species';
+import { MOVES, SPECIES, TYPE_COLORS, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildCreature, buildTrainer, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
@@ -21,10 +21,12 @@ import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
-import { TOWER_ROUNDS, towerReward, towerTeam } from './game/tower';
-import { applyA11y, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
+import { isTowerBoss, loadTowerBoard, recordTowerStreak, towerReward, towerTeam } from './game/tower';
+import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
 import {
+  DAYCARE_STEPS,
   SAVE_SLOTS,
+  advanceDaycare,
   createPuki,
   ensurePuki,
   evolveCheck,
@@ -32,11 +34,14 @@ import {
   exportSave,
   firstAliveIndex,
   gainXp,
+  hatchDaycare,
   healParty,
   importSave,
   learnMove,
   loadGame,
   newGame,
+  pukiName,
+  relearnOptions,
   resetStages,
   saveGame,
   teachLearnedMoves,
@@ -137,6 +142,8 @@ class Game {
   private a11y: A11ySettings = loadA11y();
   private keyMap: KeyMap = loadKeys();
   private sightCooldown = 0;
+  private gamepadMove = { x: 0, y: 0 };
+  private padPrev: boolean[] = [];
 
   constructor() {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -489,10 +496,10 @@ class Game {
     this.applyEnvironment();
   }
 
-  private worldMusicTheme(): 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'center' | 'battle' {
+  private worldMusicTheme(): 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak' | 'center' | 'battle' {
     const mapId = this.state?.map ?? 'town';
     if (mapId === 'center' || mapId === 'home') return 'center';
-    return (getMap(mapId).region as 'palmwind' | 'mosswood' | 'ember' | 'tidal') ?? 'palmwind';
+    return (getMap(mapId).region as 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak') ?? 'palmwind';
   }
 
   private applyEnvironment(): void {
@@ -528,6 +535,11 @@ class Game {
     w.setDay(b);
   }
 
+  private persist(s: GameState): void {
+    this.persist(s);
+    this.overlays.flashSaved();
+  }
+
   private showTitle(): void {
     this.mode = 'title';
     this.overlays.hideHud();
@@ -549,7 +561,7 @@ class Game {
       this.camPitch = 0.58;
       this.camDist = 9;
       this.enterWorld('town', this.state.px, this.state.pz);
-      saveGame(this.state, this.activeSlot);
+      this.persist(this.state);
       this.overlays.showToast(`Palmwind Town · Slot ${this.activeSlot}`);
     });
   }
@@ -640,7 +652,7 @@ class Game {
         onSaveSlot: (slot) => {
           if (!this.state) return;
           this.activeSlot = slot;
-          if (saveGame(this.state, slot)) this.overlays.showToast(`Saved to Slot ${slot}.`);
+          if (saveGame(this.state, slot)) { this.overlays.showToast(`Saved to Slot ${slot}.`); this.overlays.flashSaved(); }
         },
         onExport: () => {
           if (!this.state) return;
@@ -662,7 +674,7 @@ class Game {
             return;
           }
           this.state = s;
-          saveGame(s, this.activeSlot);
+          this.persist(s);
           this.dayTime = s.timeOfDay ?? 0.3;
           this.camYaw = s.camYaw ?? 0;
           this.closeMenu();
@@ -697,7 +709,7 @@ class Game {
               s.flags['hat_equipped'] = !s.flags['hat_equipped'];
               this.audio.sfx.boing();
               this.updateHat();
-              saveGame(s, this.activeSlot);
+              this.persist(s);
             },
             () => this.closeMenu(),
           );
@@ -708,7 +720,7 @@ class Game {
           s.outfit = ((s.outfit ?? 0) + 1) % OUTFITS.length;
           this.applyOutfit();
           this.audio.sfx.click();
-          saveGame(s, this.activeSlot);
+          this.persist(s);
         },
         onHold: (idx) => {
           const s = this.state;
@@ -716,11 +728,70 @@ class Game {
           if (!s || !p) return;
           if (p.held === 'band') { delete p.held; s.bag.band += 1; }
           else if (p.held === 'shell') { delete p.held; s.bag.shell += 1; }
+          else if (p.held === 'berry') { delete p.held; s.bag.berry += 1; }
           else if (s.bag.band > 0) { p.held = 'band'; s.bag.band -= 1; }
           else if (s.bag.shell > 0) { p.held = 'shell'; s.bag.shell -= 1; }
+          else if (s.bag.berry > 0) { p.held = 'berry'; s.bag.berry -= 1; }
           else { this.overlays.showToast('No held items. Complete side quests!'); return; }
           this.audio.sfx.click();
-          saveGame(s, this.activeSlot);
+          this.persist(s);
+        },
+        onRename: (idx) => {
+          const s = this.state;
+          const p = s?.party[idx];
+          if (!s || !p) return;
+          void this.overlays.promptText('Nickname', p.nick ?? SPECIES[p.species].name).then((v) => {
+            if (v === null) return;
+            const t = v.trim();
+            if (t) p.nick = t; else delete p.nick;
+            this.audio.sfx.click();
+            this.persist(s);
+            this.overlays.updateHud(s);
+          });
+        },
+        onRelease: (idx) => {
+          const s = this.state;
+          const p = s?.party[idx];
+          if (!s || !p) return;
+          if (s.party.length <= 1) { this.overlays.showToast('Cannot release your last Pukimon!'); return; }
+          void this.overlays.askConfirm('Release Pukimon?', `Let ${pukiName(p)} go free? This cannot be undone.`, 'Release', 'Keep').then((ok) => {
+            if (!ok) return;
+            s.party.splice(idx, 1);
+            this.overlays.showToast(`${pukiName(p)} was released.`);
+            this.audio.sfx.click();
+            this.persist(s);
+            this.overlays.updateHud(s);
+            this.updateFollower(true);
+          });
+        },
+        onExportSettings: () => {
+          const json = exportSettings();
+          const fallback = () => window.prompt('Copy your settings JSON:', json);
+          if (navigator.clipboard?.writeText) {
+            void navigator.clipboard.writeText(json).then(
+              () => this.overlays.showToast('Settings copied to clipboard!'),
+              fallback,
+            );
+          } else fallback();
+        },
+        onImportSettings: () => {
+          const raw = window.prompt('Paste settings JSON:');
+          if (!raw) return;
+          const cfg = importSettings(raw);
+          if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
+          this.a11y = cfg.a11y;
+          applyA11y(cfg.a11y);
+          this.keyMap = cfg.keys;
+          this.overlays.setKeyHints(cfg.keys);
+          this.applyQuality(cfg.quality);
+          this.fast = cfg.fast;
+          this.battleUI.setFast(cfg.fast);
+          this.overlays.setFast(cfg.fast);
+          this.petHidden = cfg.petHidden;
+          this.hintHidden = cfg.hintHidden;
+          this.overlays.setHintHidden(cfg.hintHidden);
+          this.updateFollower();
+          this.overlays.showToast('Settings imported!');
         },
         onEvolve: (idx) => {
           const s = this.state;
@@ -735,7 +806,7 @@ class Game {
           this.overlays.showToast(`${SPECIES[from].name} evolved into ${SPECIES[p.species].name}!`);
           this.checkMedals(s);
           this.overlays.updateHud(s);
-          saveGame(s, this.activeSlot);
+          this.persist(s);
         },
         onAudio: (cfg) => {
           this.audio.applySettings(cfg);
@@ -873,7 +944,7 @@ class Game {
       this.audio.sfx.pop();
       this.showEmote('♪');
       this.overlays.showToast('Planted a berry seed!');
-      saveGame(s, this.activeSlot);
+      this.persist(s);
       return;
     }
     if (!g.watered) {
@@ -884,7 +955,7 @@ class Game {
       this.audio.sfx.cast();
       this.showEmote('♪');
       this.overlays.showToast('Watered! Ready in ~15s.');
-      saveGame(s, this.activeSlot);
+      this.persist(s);
       return;
     }
     if (Date.now() < g.readyAt) {
@@ -903,7 +974,7 @@ class Game {
     this.overlays.showToast('Harvested 2 Berries!');
     this.checkMedals(s);
     this.overlays.updateHud(s);
-    saveGame(s, this.activeSlot);
+    this.persist(s);
   }
 
   private async playDailyMinigame(): Promise<void> {
@@ -942,7 +1013,7 @@ class Game {
     this.overlays.updateHud(s);
     this.mode = 'world';
     this.showEmote(win ? '♪' : '...');
-    saveGame(s, this.activeSlot);
+    this.persist(s);
   }
 
   private nearWater(): boolean {
@@ -995,6 +1066,24 @@ class Game {
     this.mode = 'world';
     this.overlays.showToast(`Something bit! ${SPECIES[species].name} appeared!`);
     await this.startBattle(undefined, enemy);
+  }
+
+  private legendReq(s: GameState, npcId: string): { ok: boolean; hint: string } {
+    if (npcId === 'shrine_moss') {
+      const ok = !!s.flags['defeated_warden_mosswood'] && !!s.flags['defeated_cavekeeper_moss'];
+      return { ok, hint: ok ? '' : 'Defeat Warden Fern and the Mossy Cave keeper first.' };
+    }
+    if (npcId === 'shrine_ember') {
+      if (!s.flags['legend_verdantle']) return { ok: false, hint: 'Catch Verdantle at Moss Shrine first.' };
+      const ok = !!s.flags['defeated_warden_ember'] && !!s.flags['defeated_cavekeeper_ember'];
+      return { ok, hint: ok ? '' : 'Defeat Warden Ignis and the Ember Mine keeper first.' };
+    }
+    if (npcId === 'shrine_tidal') {
+      if (!s.flags['legend_cindrake']) return { ok: false, hint: 'Catch Cindrake at Ember Shrine first.' };
+      const ok = !!s.flags['defeated_warden_tidal'];
+      return { ok, hint: ok ? '' : 'Defeat Warden Coral first.' };
+    }
+    return { ok: true, hint: '' };
   }
 
   private tryInteract(): void {
@@ -1063,11 +1152,106 @@ class Game {
     let lines = alreadyGifted ? ['You already picked up your Puki Orbs. Good luck out there!'] : npc.dialog;
     const wasDefeated = !!s.flags[defeatedFlag];
     if (npc.team && wasDefeated) lines = [...(npc.dialogAfter ?? ['That was a great battle!']), 'Rematch? My team trained hard for you!'];
-    if (npc.kind === 'tower') lines = ['Welcome to Palmwind Battle Tower!', `Win ${TOWER_ROUNDS} battles in a row with no healing between rounds. Best streak: ${s.towerBest ?? 0}.`, 'Beat it for coins, orbs and an Evolution Stone!'];
+    if (npc.kind === 'tower') lines = ['Welcome to Palmwind Battle Tower!', `Endless mode — win as many battles in a row as you can. Boss every 5 rounds. Best streak: ${s.towerBest ?? 0}.`, `Local board: ${loadTowerBoard().map((e) => `${e.streak} (${e.date})`).join(', ') || 'empty'}.`];
+    if (npc.kind === 'breed') {
+      if (s.daycare) {
+        if (s.daycare.steps >= DAYCARE_STEPS) lines = ['Your egg is wiggling! Ready to hatch?'];
+        else lines = [`Your two Pukimon are bonding nicely. Keep walking (${s.daycare.steps}/${DAYCARE_STEPS}).`];
+      } else lines = npc.dialog;
+    }
+    if (npc.kind === 'legend') {
+      const spId = npc.legendSpecies ?? '';
+      const spName = SPECIES[spId]?.name ?? 'Guardian';
+      if (s.flags['legend_' + spId]) lines = [`The shrine rests quietly. ${spName} has found its home with you.`];
+      else {
+        const req = this.legendReq(s, npc.id);
+        lines = req.ok ? [`The shrine hums with power...`, `Guardian ${spName} appears! Weaken it and catch it to seal the bond.`] : [req.hint];
+      }
+    }
     await this.overlays.showDialog(npc.name, lines);
     if (npc.kind === 'tower') {
       this.mode = 'world';
       await this.runTower();
+      return;
+    }
+    if (npc.kind === 'breed') {
+      this.mode = 'world';
+      if (s.daycare) {
+        if (s.daycare.steps >= DAYCARE_STEPS) {
+          const child = hatchDaycare(s);
+          if (child) {
+            if (s.party.length < 6) s.party.push(child); else s.box.push(child);
+            s.flags['hatched_egg'] = true;
+            s.dex = s.dex ?? {};
+            if (s.dex[child.species] !== 'caught') s.dex[child.species] = 'caught';
+            this.audio.sfx.evolution();
+            this.overlays.confetti();
+            this.overlays.showToast(`The egg hatched into ${child.shiny ? '★ ' : ''}${pukiName(child)}!`);
+            this.checkMedals(s);
+            this.overlays.updateHud(s);
+            this.updateFollower(true);
+            this.persist(s);
+          }
+        } else {
+          this.overlays.showToast(`Egg progress: ${s.daycare.steps}/${DAYCARE_STEPS} steps.`);
+        }
+      } else {
+        const i1 = await this.overlays.choosePartyMember(s.party);
+        if (i1 !== null) {
+          const i2 = await this.overlays.choosePartyMember(s.party, s.party[i1].uid);
+          if (i2 !== null) {
+            s.daycare = { a: s.party[i1].uid, b: s.party[i2].uid, steps: 0 };
+            this.audio.sfx.confirm();
+            this.overlays.showToast(`${pukiName(s.party[i1])} and ${pukiName(s.party[i2])} are spending time together! Walk to hatch an egg.`);
+            this.persist(s);
+          }
+        }
+      }
+      this.overlays.updateHud(s);
+      return;
+    }
+    if (npc.kind === 'relearner') {
+      this.mode = 'world';
+      const idx = await this.overlays.choosePartyMember(s.party);
+      if (idx === null) return;
+      const p = s.party[idx];
+      const opts = relearnOptions(p);
+      if (!opts.length) { this.overlays.showToast(`${pukiName(p)} has no moves to relearn.`); return; }
+      if (s.coins < 150) { this.overlays.showToast('Need 150 coins for a lesson.'); return; }
+      const mv = await this.overlays.chooseRelearnMove(p, opts);
+      if (!mv) return;
+      let replaceIdx: number | undefined;
+      if (p.moves.length >= 4) {
+        const r = await this.overlays.chooseReplaceMove(p, mv);
+        if (r === null) return;
+        replaceIdx = r;
+      }
+      learnMove(p, mv, replaceIdx);
+      s.coins -= 150;
+      this.audio.sfx.confirm();
+      this.overlays.showToast(`${pukiName(p)} relearned ${MOVES[mv].name}!`);
+      this.overlays.updateHud(s);
+      this.persist(s);
+      return;
+    }
+    if (npc.kind === 'legend') {
+      this.mode = 'world';
+      const spId = npc.legendSpecies ?? '';
+      if (!spId || !SPECIES[spId] || s.flags['legend_' + spId]) return;
+      const req = this.legendReq(s, npc.id);
+      if (!req.ok) { this.overlays.showToast(req.hint); return; }
+      const enemy = createPuki(spId, 30, false);
+      const res = await this.startBattle(undefined, enemy);
+      if (!res.blackout && s.dex?.[spId] === 'caught') {
+        s.flags['legend_' + spId] = true;
+        this.audio.sfx.confirm();
+        this.overlays.confetti();
+        this.overlays.showToast(`${SPECIES[spId].name} joined your cause!`);
+        this.checkMedals(s);
+        this.persist(s);
+      } else if (!res.blackout) {
+        this.overlays.showToast(`${SPECIES[spId].name} slipped back into the shrine. Weaken and catch it!`);
+      }
       return;
     }
     if (npc.kind === 'minigame') {
@@ -1089,7 +1273,7 @@ class Game {
           : ['All side quests complete! You are a true Palmwind legend.']);
       }
       this.overlays.updateHud(s);
-      saveGame(s, this.activeSlot);
+      this.persist(s);
       this.mode = 'world';
       return;
     }
@@ -1124,7 +1308,7 @@ class Game {
       healParty(s);
       this.audio.sfx.heal();
       this.overlays.showToast('Your Pukimon are fully healed!');
-      saveGame(s, this.activeSlot);
+      this.persist(s);
     } else if (npc.kind === 'gift' && npc.giftFlag && !s.flags[npc.giftFlag]) {
       s.flags[npc.giftFlag] = true;
       s.bag.orb += 5;
@@ -1133,6 +1317,27 @@ class Game {
     }
     this.overlays.updateHud(s);
     this.mode = 'world';
+  }
+
+  private pollGamepad(): void {
+    if (this.mode !== 'world' || typeof navigator === 'undefined' || !navigator.getGamepads) { this.gamepadMove.x = 0; this.gamepadMove.y = 0; return; }
+    const pads = navigator.getGamepads();
+    let pad: Gamepad | null = null;
+    for (const p of pads) { if (p && p.connected) { pad = p; break; } }
+    if (!pad) { this.gamepadMove.x = 0; this.gamepadMove.y = 0; this.padPrev = []; return; }
+    const ax = pad.axes[0] ?? 0;
+    const ay = pad.axes[1] ?? 0;
+    const dead = 0.22;
+    this.gamepadMove.x = Math.abs(ax) > dead ? ax : 0;
+    this.gamepadMove.y = Math.abs(ay) > dead ? -ay : 0;
+    const press = (i: number) => !!pad!.buttons[i]?.pressed;
+    const edge = (i: number) => press(i) && !this.padPrev[i];
+    if (edge(0)) this.tryInteract();
+    else if (edge(1)) this.setPetHidden(!this.petHidden);
+    else if (edge(2)) void this.startFishing();
+    else if (edge(3)) this.toggleHint();
+    else if (edge(9)) this.openMenu();
+    this.padPrev = pad.buttons.map((b) => b.pressed);
   }
 
   private updateWorld(dt: number): void {
@@ -1146,8 +1351,8 @@ class Game {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
-    fwd += this.touchMove.y;
-    strafe += this.touchMove.x;
+    fwd += this.touchMove.y + this.gamepadMove.y;
+    strafe += this.touchMove.x + this.gamepadMove.x;
 
     let mx = 0;
     let mz = 0;
@@ -1212,6 +1417,9 @@ class Game {
       if (lead && this.friendshipSteps >= 120) {
         this.friendshipSteps = 0;
         lead.friendship = Math.min(255, (lead.friendship ?? 70) + 1);
+      }
+      if (advanceDaycare(s, moved)) {
+        this.overlays.showToast('An egg is ready! Visit Breeder Nia at Home.');
       }
     }
 
@@ -1365,7 +1573,7 @@ class Game {
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.updateFollower(true);
-    saveGame(s, this.activeSlot);
+    this.persist(s);
   }
 
   private updateCamera(dt: number): void {
@@ -1410,6 +1618,7 @@ class Game {
         return t;
       });
       for (const t of team) { ensurePuki(t); resetStages(t); }
+      if (team[0] && (rematch > 0 || npc.id.startsWith('tower_'))) team[0].held = npc.id.startsWith('tower_') && isTowerBoss(rematch) ? 'band' : rematch > 0 ? 'shell' : 'band';
       enemy = team[0];
     } else if (forcedEnemy) {
       enemy = forcedEnemy;
@@ -1454,6 +1663,8 @@ class Game {
       team,
       weather: bw.weather,
       weatherLabel: bw.label,
+      rematch,
+      boss: !!npc?.id.startsWith('tower_') && isTowerBoss(rematch),
     });
     this.battleUI.hide();
     this.checkMedals(s);
@@ -1498,7 +1709,7 @@ class Game {
       this.updateFollower(true);
       this.showEmote('♪');
     }
-    saveGame(s, this.activeSlot);
+    this.persist(s);
     return { blackout: res.blackout };
   }
 
@@ -1506,37 +1717,41 @@ class Game {
     const s = this.state;
     if (!s) return;
     let streak = 0;
-    while (streak < TOWER_ROUNDS) {
+    while (true) {
+      const boss = isTowerBoss(streak);
       const npc: NpcDef = {
         id: `tower_${streak}`,
-        name: `Tower Challenger ${streak + 1}/${TOWER_ROUNDS}`,
+        name: boss ? `Tower Boss ${Math.floor(streak / 5) + 1}` : `Tower Challenger ${streak + 1}`,
         x: 0,
         z: 0,
-        color: 0xff6a3d,
+        color: boss ? 0xff3d6a : 0xff6a3d,
         dialog: [],
         team: towerTeam(streak, s.towerBest ?? 0),
       };
       const res = await this.startBattle(npc);
       if (res.blackout) {
+        recordTowerStreak(streak);
         this.overlays.showToast(`Tower run ended at ${streak} win${streak === 1 ? '' : 's'}.`);
+        this.overlays.updateHud(s);
         return;
       }
       streak += 1;
       s.towerBest = Math.max(s.towerBest ?? 0, streak);
-      saveGame(s, this.activeSlot);
-      if (streak >= TOWER_ROUNDS) {
-        const rw = towerReward(streak);
-        s.coins += rw.coins;
-        s.bag.orb += rw.orbs;
-        s.bag.evostone += rw.evostone;
-        this.overlays.showToast(`Tower cleared! +${rw.coins} coins, ${rw.orbs} Puki Orbs${rw.evostone ? ', Evolution Stone' : ''}!`);
-        this.overlays.confetti();
-        this.audio.sfx.confirm();
-        this.checkMedals(s);
-        this.overlays.updateHud(s);
-        saveGame(s, this.activeSlot);
-      } else {
-        this.overlays.showToast(`Round ${streak} cleared! Next: Round ${streak + 1}.`);
+      recordTowerStreak(streak);
+      const rw = towerReward(streak);
+      s.coins += rw.coins;
+      s.bag.orb += rw.orbs;
+      s.bag.evostone += rw.evostone;
+      this.overlays.showToast(`${boss ? 'Boss' : 'Round'} ${streak} cleared! +${rw.coins} coins, ${rw.orbs} Puki Orbs${rw.evostone ? ', Evolution Stone' : ''}!`);
+      if (boss) { this.overlays.confetti(); this.audio.sfx.confirm(); }
+      this.checkMedals(s);
+      this.overlays.updateHud(s);
+      this.persist(s);
+      const nextLevel = towerTeam(streak, s.towerBest ?? 0)[0]?.level ?? 1;
+      const keep = await this.overlays.askConfirm('Battle Tower', `Streak: ${streak}. Next: ${isTowerBoss(streak) ? 'BOSS' : 'Challenger'} (Lv.${nextLevel}). Continue?`, 'Continue', 'Cash out');
+      if (!keep) {
+        this.overlays.showToast(`Cashed out at ${streak} win${streak === 1 ? '' : 's'}! Best: ${s.towerBest}.`);
+        return;
       }
     }
   }
@@ -1567,7 +1782,7 @@ class Game {
   private async runBattle(
     enemy: PukiInst,
     startIdx: number,
-    opts: { trainerName?: string; team?: PukiInst[] | null; weather?: BattleWeather; weatherLabel?: string } = {},
+    opts: { trainerName?: string; team?: PukiInst[] | null; weather?: BattleWeather; weatherLabel?: string; rematch?: number; boss?: boolean } = {},
   ): Promise<{ blackout: boolean }> {
     const weather: BattleWeather = opts.weather ?? 'clear';
     const s = this.state!;
@@ -1581,11 +1796,14 @@ class Game {
     resetStages(p);
     resetStages(enemy);
     let blackout = false;
+    let enemySwitchCooldown = 0;
+    let trainerPotions = 0;
     const trainerName = opts.trainerName;
     const isTrainer = !!trainerName;
+    trainerPotions = isTrainer ? (opts.boss ? 2 : (opts.rematch ?? 0) > 0 || (trainerName ?? '').includes('Warden') ? 1 : 1) : 0;
     const team = opts.team ?? null;
-    const enemyName = () => SPECIES[enemy.species].name;
-    const pName = () => SPECIES[p.species].name;
+    const enemyName = () => pukiName(enemy);
+    const pName = () => pukiName(p);
     const enemyLabel = () => (isTrainer ? enemyName() : `Wild ${enemyName()}`);
     const statusVerb = (st: StatusKind) => st === 'burn' ? 'burned' : st === 'poison' ? 'poisoned' : st === 'para' ? 'paralyzed' : 'put to sleep';
     const statusHurt = (st: StatusKind) => st === 'burn' ? 'burn' : st === 'poison' ? 'poison' : 'status';
@@ -1867,6 +2085,14 @@ class Game {
         }
         bui.setInfo(targetSide, targetObj);
       }
+      if (targetObj.held === 'berry' && targetObj.hp > 0 && targetObj.hp <= targetObj.maxHp / 3) {
+        delete targetObj.held;
+        const heal = Math.min(20, targetObj.maxHp - targetObj.hp);
+        targetObj.hp += heal;
+        bui.setInfo(targetSide, targetObj, 'happy');
+        this.audio.sfx.heal();
+        await bui.message(`${dLabel} ate its Oran Berry and recovered ${heal} HP!`);
+      }
       const defAbility = SPECIES[defender.species].ability;
       if (defAbility === 'static' && defender.hp > 0 && attacker.hp > 0 && !attacker.status && (move.type === 'normal' || move.type === 'rock') && Math.random() < 0.3) {
         if (applyStatus(attacker, 'para', Math.random)) {
@@ -1891,6 +2117,14 @@ class Game {
         bui.setInfo(side, who, who.hp <= 0 ? 'faint' : 'hurt');
         this.audio.sfx.hit(1);
         await sleep(80);
+        if (who.held === 'berry' && who.hp > 0 && who.hp <= who.maxHp / 3) {
+          delete who.held;
+          const heal = Math.min(20, who.maxHp - who.hp);
+          who.hp += heal;
+          bui.setInfo(side, who, 'happy');
+          this.audio.sfx.heal();
+          await bui.message(`${label} ate its Oran Berry and recovered ${heal} HP!`);
+        }
         if (who.hp <= 0) {
           if (side === 'enemy') {
             const ended = await handleEnemyFaint();
@@ -1906,6 +2140,7 @@ class Game {
 
     let done = false;
     while (!done) {
+      enemySwitchCooldown = Math.max(0, enemySwitchCooldown - 1);
       p = s.party[curIdx];
       ensurePuki(p);
       const action = await bui.chooseAction(!isTrainer);
@@ -2036,14 +2271,51 @@ class Game {
 
       const enemyAct = async (): Promise<'none' | 'fainted' | 'ended'> => {
         if (enemy.hp <= 0) return 'none';
+        if (isTrainer) {
+          if (enemy.hp < enemy.maxHp * 0.32 && trainerPotions > 0 && Math.random() < 0.7) {
+            trainerPotions -= 1;
+            const heal = Math.min(30, enemy.maxHp - enemy.hp);
+            enemy.hp += heal;
+            bui.setInfo('enemy', enemy, 'happy');
+            this.audio.sfx.heal();
+            await bui.message(`${trainerName} used a Potion! ${enemyName()} recovered ${heal} HP!`);
+            return 'none';
+          }
+          if (team && team.length > 1 && enemySwitchCooldown <= 0) {
+            const threat = effectiveness(SPECIES[p.species].type, SPECIES[enemy.species].type);
+            if (threat > 1 && Math.random() < 0.55) {
+              const alt = team.find((t) => t !== enemy && t.hp > 0 && effectiveness(SPECIES[p.species].type, SPECIES[t.species].type) <= 1);
+              if (alt) {
+                await bui.message(`${trainerName} withdrew ${enemyName()}!`);
+                enemy = alt;
+                ensurePuki(enemy);
+                resetStages(enemy);
+                bs.setEnemySpecies(enemy.species, !!enemy.shiny);
+                bui.setInfo('enemy', enemy);
+                this.audio.sfx.boing();
+                await bs.sendOut('enemy');
+                await bui.message(`${trainerName} sent out ${enemyName()}!`);
+                if (SPECIES[enemy.species].ability === 'intimidate' && changeStage(p, 'atk', -1) !== 0) {
+                  this.audio.sfx.boing();
+                  await bui.message(`${enemyName()}'s Intimidate lowered ${pName()}'s Attack!`);
+                  bui.setInfo('player', p);
+                  bui.setInfo('enemy', enemy);
+                }
+                enemySwitchCooldown = 3;
+                return 'none';
+              }
+            }
+          }
+        }
         if (!(await canAct(enemy, enemyLabel()))) return 'none';
         if (Math.random() < 0.06) {
           this.audio.sfx.giggle();
           await bui.message(`${enemyLabel()} got distracted doing a silly dance!`);
           return 'none';
         }
-        const eIdx = enemy.moves.findIndex((m, i) => m === enemyMoveId && (enemy.pp?.[i] ?? 1) > 0);
-        const fainted = await performMove(enemy, p, enemyMoveId, 'enemy', false, eIdx);
+        const em = chooseEnemyMove(enemy, Math.random, p);
+        const eIdx = enemy.moves.findIndex((m, i) => m === em && (enemy.pp?.[i] ?? 1) > 0);
+        const fainted = await performMove(enemy, p, em, 'enemy', false, eIdx);
         if (!fainted) return 'none';
         const ended = await handlePlayerFaint();
         return ended ? 'ended' : 'fainted';
@@ -2129,7 +2401,7 @@ class Game {
       this.battleScene.update(dt);
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
-      if (this.mode === 'world') this.updateWorld(dt);
+      if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
       this.world?.update(dt);
       this.renderFrame(this.worldScene, this.camera);
     }

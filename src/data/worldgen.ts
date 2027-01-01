@@ -155,6 +155,16 @@ export function generateMosswood(): MapDef {
       color: 0x8f5bb8,
       dialog: ['Mossling hide in the deepest grass here.', 'They are calm, but stubborn in battle.'],
     },
+    {
+      id: 'shrine_moss',
+      name: 'Moss Shrine',
+      x: 29,
+      z: 35,
+      color: 0x3fa858,
+      kind: 'legend',
+      legendSpecies: 'verdantle',
+      dialog: ['An ancient moss-covered shrine hums softly.', 'Defeat Warden Fern and the cave keeper, then return to seek Verdantle.'],
+    },
   ];
   const signs: SignDef[] = [
     { x: 33, z: 61, text: 'MOSS-WOOD — East: Ember Ridge. South: Palmwind Town.' },
@@ -236,6 +246,16 @@ export function generateEmber(): MapDef {
       color: 0x7a6a5a,
       dialog: ['Lava pools are too hot to cross.', 'Emberhorn love the warm stones near them.'],
     },
+    {
+      id: 'shrine_ember',
+      name: 'Ember Shrine',
+      x: 36,
+      z: 30,
+      color: 0xd94f1e,
+      kind: 'legend',
+      legendSpecies: 'cindrake',
+      dialog: ['A warm stone altar smolders with old embers.', 'Bring the blessing of Verdantle to wake Cindrake.'],
+    },
   ];
   const signs: SignDef[] = [
     { x: 3, z: 31, text: 'EMBER RIDGE — West: Mosswood. South: Tidal Shore.' },
@@ -294,6 +314,7 @@ export function generateTidal(): MapDef {
   const warps: WarpDef[] = [
     { x: 32, z: 0, to: 'pond', toX: 8, toZ: 19, label: 'Stillwater Pond' },
     { x: 1, z: 32, to: 'ember', toX: 32, toZ: 62, label: 'Ember Ridge' },
+    { x: 62, z: 30, to: 'frostpeak', toX: 2, toZ: 32, label: 'Frostpeak' },
   ];
   const npcs: NpcDef[] = [
     {
@@ -319,9 +340,19 @@ export function generateTidal(): MapDef {
       color: 0x4a7bd1,
       dialog: ['Coralisk comb the shallows for shiny pebbles.', 'The pier is a good place to watch them.'],
     },
+    {
+      id: 'shrine_tidal',
+      name: 'Tidal Shrine',
+      x: 46,
+      z: 32,
+      color: 0x2f7fe0,
+      kind: 'legend',
+      legendSpecies: 'abyssaur',
+      dialog: ['A tide-worn shrine glistens with salt crystals.', 'Only after Cindrake answers may Abyssaur surface.'],
+    },
   ];
   const signs: SignDef[] = [
-    { x: 33, z: 2, text: 'TIDAL SHORE — North: Stillwater Pond. West: Ember Ridge.' },
+    { x: 33, z: 2, text: 'TIDAL SHORE — North: Stillwater Pond. West: Ember Ridge. East: Frostpeak.' },
     { x: 3, z: 31, text: 'TIDAL SHORE — Mind the tide line.' },
   ];
   const hidden = [
@@ -335,6 +366,7 @@ export function generateTidal(): MapDef {
     ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 32, z: 0, r: 3 },
     { x: 1, z: 32, r: 3 },
+    { x: 62, z: 30, r: 3 },
   ];
   for (let z = 1; z < H - 1; z++) {
     for (let x = 1; x < W - 1; x++) {
@@ -343,7 +375,8 @@ export function generateTidal(): MapDef {
     }
   }
   g.carve([[32, 0], [32, 32], [1, 32]]);
-  g.carve([[32, 30], [44, 30], [54, 30], [54, 40]]);
+  g.carve([[32, 30], [62, 30]]);
+  g.carve([[54, 30], [54, 40]]);
   for (const n of npcs) g.reserve(n.x, n.z, 2);
   for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
   for (const h of hidden) g.reserve(h.x, h.z, 1);
@@ -365,6 +398,85 @@ export function generateTidal(): MapDef {
       { species: 'tidepup', weight: 20, min: 7, max: 10 },
       { species: 'sparkit', weight: 10, min: 7, max: 10 },
       { species: 'wispurr', weight: 10, min: 6, max: 9 },
+    ],
+    hidden,
+  };
+}
+
+
+export function generateFrostpeak(): MapDef {
+  const g = new Grid('.');
+  const rnd = rng(9090);
+  const warps: WarpDef[] = [
+    { x: 1, z: 32, to: 'tidal', toX: 61, toZ: 30, label: 'Tidal Shore' },
+  ];
+  const npcs: NpcDef[] = [
+    {
+      id: 'warden_frost',
+      name: 'Warden Bora',
+      x: 44,
+      z: 18,
+      color: 0x4a9fd8,
+      dialog: ['The peak only respects a warm heart in cold wind.', 'Show me your team can weather the frost!'],
+      dialogAfter: ['The snows part for you, trainer.'],
+      team: [
+        { species: 'snowhare', level: 14 },
+        { species: 'icibird', level: 15 },
+        { species: 'glacierox', level: 16 },
+      ],
+      reward: { orb: 4, potion: 3, coins: 600 },
+    },
+    {
+      id: 'explorer',
+      name: 'Explorer Tala',
+      x: 24,
+      z: 34,
+      color: 0x8f5bb8,
+      dialog: ['Frostkit love to play near the frozen ponds.', 'Pinewisp hums when the snow is about to fall.'],
+    },
+  ];
+  const signs: SignDef[] = [
+    { x: 3, z: 31, text: 'FROSTPEAK — West: Tidal Shore. Cold winds ahead.' },
+    { x: 33, z: 61, text: 'FROSTPEAK — Watch for icy rocks and deep snow.' },
+  ];
+  const hidden = [
+    { x: 34, z: 30, item: 'orb' as const, amount: 2 },
+    { x: 43, z: 15, item: 'coins' as const, amount: 200 },
+    { x: 20, z: 40, item: 'potion' as const, amount: 2 },
+  ];
+  const reserved: Reserved[] = [
+    ...npcs.map((n) => ({ x: n.x, z: n.z, r: 3 })),
+    ...signs.map((s) => ({ x: s.x, z: s.z, r: 1 })),
+    ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
+    { x: 1, z: 32, r: 3 },
+  ];
+  g.circle(14, 44, 4, '~');
+  g.circle(48, 48, 3, '~');
+  g.carve([[1, 32], [32, 32], [32, 20], [44, 20]]);
+  g.carve([[32, 32], [44, 32], [44, 20]]);
+  g.carve([[32, 32], [32, 52], [34, 52]]);
+  for (const n of npcs) g.reserve(n.x, n.z, 2);
+  for (const s of signs) { g.reserve(s.x, s.z, 1); g.set(s.x, s.z, 'S'); }
+  for (const h of hidden) g.reserve(h.x, h.z, 1);
+  scatter(g, rnd, reserved, 'T', 0.22);
+  scatter(g, rnd, reserved, '#', 0.06);
+  scatter(g, rnd, reserved, 'F', 0.015);
+  grassPatches(g, rnd, reserved, 26);
+  return {
+    id: 'frostpeak',
+    name: 'Frostpeak',
+    region: 'frostpeak',
+    music: 'frostpeak',
+    rows: g.toStrings(),
+    warps,
+    npcs,
+    signs,
+    encounters: [
+      { species: 'frostkit', weight: 30, min: 12, max: 16 },
+      { species: 'snowhare', weight: 25, min: 11, max: 15 },
+      { species: 'icibird', weight: 20, min: 12, max: 16 },
+      { species: 'glacierox', weight: 15, min: 13, max: 17 },
+      { species: 'pinewisp', weight: 10, min: 11, max: 15 },
     ],
     hidden,
   };

@@ -132,3 +132,69 @@ export function loadHintHidden(): boolean {
 export function saveHintHidden(v: boolean): void {
   try { localStorage.setItem('pukimon3d_hint_hidden', v ? '1' : '0'); } catch { /* ignore */ }
 }
+
+export interface ExportedSettings {
+  v: 1;
+  a11y: A11ySettings;
+  keys: KeyMap;
+  quality: GraphicsQuality;
+  fast: boolean;
+  petHidden: boolean;
+  hintHidden: boolean;
+}
+
+export function exportSettings(): string {
+  const data: ExportedSettings = {
+    v: 1,
+    a11y: loadA11y(),
+    keys: loadKeys(),
+    quality: loadQuality(),
+    fast: loadFast(),
+    petHidden: loadPetHidden(),
+    hintHidden: loadHintHidden(),
+  };
+  return JSON.stringify(data);
+}
+
+export function importSettings(raw: string): ExportedSettings | null {
+  try {
+    const d = JSON.parse(raw) as Partial<ExportedSettings>;
+    if (!d || typeof d !== 'object') return null;
+    const a = d.a11y ?? ({} as Partial<A11ySettings>);
+    const a11y: A11ySettings = { reduceMotion: !!a.reduceMotion, largeText: !!a.largeText, contrast: !!a.contrast };
+    const keys = d.keys && typeof d.keys === 'object' ? { ...DEFAULT_KEYS, ...d.keys } : { ...DEFAULT_KEYS };
+    const quality: GraphicsQuality = d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : 'high';
+    const out: ExportedSettings = {
+      v: 1,
+      a11y,
+      keys: loadKeysFrom(keys),
+      quality,
+      fast: !!d.fast,
+      petHidden: !!d.petHidden,
+      hintHidden: !!d.hintHidden,
+    };
+    saveA11y(out.a11y);
+    saveKeys(out.keys);
+    saveQuality(out.quality);
+    saveFast(out.fast);
+    savePetHidden(out.petHidden);
+    saveHintHidden(out.hintHidden);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function loadKeysFrom(k: Partial<KeyMap>): KeyMap {
+  const valid = (v: unknown, def: string) => (typeof v === 'string' && KEY_OPTIONS.some((o) => o.code === v) ? v : def);
+  return {
+    interact: valid(k.interact, DEFAULT_KEYS.interact),
+    fish: valid(k.fish, DEFAULT_KEYS.fish),
+    journal: valid(k.journal, DEFAULT_KEYS.journal),
+    map: valid(k.map, DEFAULT_KEYS.map),
+    sound: valid(k.sound, DEFAULT_KEYS.sound),
+    menu: valid(k.menu, DEFAULT_KEYS.menu),
+    pet: valid(k.pet, DEFAULT_KEYS.pet),
+    hint: valid(k.hint, DEFAULT_KEYS.hint),
+  };
+}

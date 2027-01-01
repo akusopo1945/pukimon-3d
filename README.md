@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 1.0.0
+- **Version:** 1.2.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -27,6 +27,7 @@ npm run preview  # serve dist/
 | `F` | Fish when standing next to water (timing minigame) |
 | `B` | Tuck follower into / pop out of your bag (remappable in Menu → Settings) |
 | `H` | Hide / show the on-screen hint bar (remappable) |
+| Gamepad | Left stick move · A interact · B bag · X fish · Y hide hint · Start menu |
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
@@ -52,17 +53,19 @@ npm run preview  # serve dist/
 13. Challenge trainers by walking into their sightline, rematch them for scaling levels and rewards, and claim side quests from Quest Clerk Rani in Palmwind Town. Explore the two cave dungeons — **Mossy Cave** (Mosswood) and **Ember Mine** (Ember Ridge) — each with a keeper boss, guide NPC, signs, and hidden items.
 14. Hold **Power Band** (+15% attack) or **Guard Shell** (+15% defense) on a party Pukimon, or use an **Evolution Stone** from the party menu to evolve it immediately.
 15. Battle depth: moves have **PP**, STAB (+50%), priority, multi-hit, status conditions (burn/poison/para/sleep), stat stages (Atk/Def/Spd ±6) and species **abilities** (Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye, Intimidate, Regenerator, Pickup, Swift Swim). Enemy AI scores moves by effectiveness and utility. Pukimon learn new moves on level-up (pick a move to replace when the 4 slots are full); the move menu shows PP and effectiveness hints. Drain, recoil and high-crit signature moves give each species a distinct role.
-16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (or press `B`) — the follower shrinks, spins into your bag and pops back out with a bounce; press `H` to hide the hint bar; Puki Box supports sorting by level/name/type.
-17. **Battle Tower:** talk to Tower Ace Vex in Palmwind Town to challenge 3 back-to-back battles with no healing between rounds. Win streaks award coins, Puki Orbs and an Evolution Stone. Best streak is saved and tracked in the Journal. Three new Guardian quests (one per region) and a Tower Conqueror medal round out the endgame.
+16. Companion & collection: your lead Pukimon follows you in the world and builds **friendship** as you walk, win battles, and level up. Wild Pukimon can appear as rare **shiny** variants (1/120, alternate colors, ★ marker) and night brings different species. Pause menu has fast-text toggle and **Pukimon in bag** option (or press `B`) — the follower shrinks, spins into your bag and pops back out with a bounce; press `H` to hide the hint bar; Puki Box supports sorting by level/name/type, plus **nickname** and **release** for party/box Pukimon.
+17. **Battle Tower (endless):** talk to Tower Ace Vex in Palmwind Town for an endless win streak with no healing between rounds. A **Boss** appears every 5 rounds (stronger team, extra rewards); after each win you can continue or cash out. Best streak is saved and a local top-5 leaderboard lives in `localStorage` (`pukimon3d_tower_lb`).
+18. **Frostpeak:** a fifth region east of Tidal Shore with snowfields, frozen ponds, pines and 5 new species (**Frostkit, Snowhare, Icibird, Glacierox, Pinewisp**), Warden Bora, and 5 new moves. **Legendary chain:** catch **Verdantle** at Moss Shrine (after Warden Fern + Mossy Cave keeper), then **Cindrake** at Ember Shrine (after Warden Ignis + Ember Mine keeper), then **Abyssaur** at Tidal Shrine (after Warden Coral).
+19. **Nursery & Tutor:** leave two Pukimon with **Breeder Nia** in Your Home, walk around to hatch an egg (inherits a move, boosted shiny chance); **Move Tutor Odo** in the Puki Center relearns forgotten moves for 150 coins. **Oran Berry** can be held and auto-heals 20 HP when HP drops below 1/3. Menu also has **Export/Import Settings** and an auto-save indicator; trainers now switch on type disadvantage and use potions.
 
 ## Content
 
-- **Species (18):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, Cindercub → Flamemane, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk, Zapbun, Duneworm, Tidebub.
+- **Species (26):** Emberkit → Blazefang, Tidepup → Tidalon, Leafling → Thornleaf, Cindercub → Flamemane, plus Sparkit, Pebblo, Wispurr, Dewfin, Mossling, Emberhorn, Coralisk, Zapbun, Duneworm, Tidebub, Frostkit, Snowhare, Icibird, Glacierox, Pinewisp, and guardians Cindrake, Verdantle, Abyssaur.
 - **Types:** Normal, Fire, Water, Grass, Spark, Rock with a simple effectiveness chart.
-- **Moves (42):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`, `emberbite`, `aquajet`, `thornwhip`, `zapzap`, `rockroll`, `comettail`, plus `growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`, and signature moves `flarefang`, `riptide`, `drainbloom`, `staticburst`, `ironhide`, `shadowpounce`, `bubbleburst`, `rootdrain`, `magmacharge`, `tidalwave`, `voltcrash`, `sandtomb`, `manecyclone`.
+- **Moves (47):** `bump`, `swipe`, `cinder`, `blazepounce`, `splashdash`, `tidalcrash`, `vinelash`, `bloom`, `sparknip`, `thunderroll`, `pebble`, `boulder`, `mosspulse`, `flamehorn`, `coralcannon`, `emberbite`, `aquajet`, `thornwhip`, `zapzap`, `rockroll`, `comettail`, plus `growl`, `harden`, `agility`, `willowisp`, `thunderwave`, `toxicspores`, `quickpounce`, `doubletap`, and signature moves `flarefang`, `riptide`, `drainbloom`, `staticburst`, `ironhide`, `shadowpounce`, `bubbleburst`, `rootdrain`, `magmacharge`, `tidalwave`, `voltcrash`, `sandtomb`, `manecyclone`, plus `snowpuff`, `icicles`, `frostfang`, `aurorabeam`, `pinecrush`.
 - **Abilities (11):** Blaze, Torrent, Overgrow (1.5× same-type move below 1/3 HP), Static (30% para on contact), Sturdy (survive lethal hit at full HP with 1 HP), Thick Fat (−25% Fire/Rock damage), Keen Eye (+10% accuracy), Intimidate (−1 foe Atk on entry), Regenerator (heal 25% on switch-out), Pickup (bonus coins after wins), Swift Swim (2× Speed in rain). Every species has a unique learnset and 4 distinct moves.
-- **Regions (4):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore.
-- **Maps (10):** 5 small Palmwind maps + 3 generated 64×64 regions with landmarks, trainers, wardens, signs, and encounter tables + 2 cave dungeons (Mossy Cave, Ember Mine).
+- **Regions (5):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore, Frostpeak.
+- **Maps (11):** 5 small Palmwind maps + 4 generated 64×64 regions (Mosswood, Ember Ridge, Tidal Shore, Frostpeak) with landmarks, trainers, wardens, signs, shrines and encounter tables + 2 cave dungeons (Mossy Cave, Ember Mine).
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.
 - **Visual & animation overhaul (v0.8.0):** post-processing pipeline (bloom, color grading, vignette) with Low/Medium/High graphics quality; animated 3D title diorama with starter, trainer and clouds; living world (waving flags, chimney smoke, butterflies, circling birds, night fireflies, pulsing lava, flickering cave torches, rotating lighthouse beam, wild Pukimon wandering in tall grass); procedural character animation (tail wag, ear twitch, breathing, blinking, trainer arm swing/run lean, throw pose); battle cinematics (per-biome 3D arenas, 3D weather particles, projectile arcs, electric bolts, impact rings, crit zoom, hit-stop, dynamic camera); expressive SVG portraits (hurt/happy/faint), battle HUD slide-ins, typewriter battle/dialog text, iris region transitions, animated title card, confetti, HP low pulse, dynamic FOV on sprint; reduces motion and respects accessibility settings.
 - **Gameplay depth (v0.7.0):** trainer sightline auto-challenges; rematch scaling (+2 levels per rematch, capped 40, scaled rewards); 5 side quests claimed from Quest Clerk Rani; 2 cave dungeons with dark lighting/fog, keeper bosses, and guide NPCs; held items and Evolution Stone; accessibility settings (reduce motion, large text, high contrast) and remappable action keys persisted in localStorage; dynamic HUD key hints.
@@ -74,7 +77,8 @@ npm run preview  # serve dist/
 - **Daily minigame:** Game Host Pip in Palmwind Town; once per day, alternates Pukimon Dance (timing bar) and Berry Guess.
 - **Medals & hat:** 8 achievements with toast unlocks; 3 medals unlock a cosmetic Propeller Hat toggle.
 - **Save slots & PWA:** 3 localStorage slots (`pukimon3d_save_slot_N`, legacy slot 1 migration), JSON export/import, manifest + service worker offline cache.
-- **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests and warden progress.
+- **Dex, Box, Journal, Coins:** pause menu shows dex/coins/items, box swaps party↔box, journal tracks quests, warden progress, legends, nursery and tower board.
+- **Visual fixes (v1.2.0):** reduced night critters (fireflies 90→26, butterflies 8→4, birds 3→2, butterflies/birds hide at night); map edges are filled with biome-appropriate terrain (forests around Palmwind/Mosswood, rock/lava crags at Ember, sea/sand at Tidal, snowy pines at Frostpeak, rock walls for caves/indoors) instead of empty gray blocks.
 
 ## Project structure
 

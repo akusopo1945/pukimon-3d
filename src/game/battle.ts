@@ -17,6 +17,7 @@ const NIGHT_POOL: Record<string, string[]> = {
   mosswood: ['mossling', 'wispurr'],
   ember: ['emberhorn', 'duneworm'],
   tidal: ['tidebub', 'coralisk'],
+  frostpeak: ['frostkit', 'snowhare', 'pinewisp'],
 };
 
 export function battleWeatherForMap(mapId: string): { weather: BattleWeather; label: string } {
@@ -24,6 +25,7 @@ export function battleWeatherForMap(mapId: string): { weather: BattleWeather; la
   if (region === 'tidal') return { weather: 'rain', label: 'Rain — Water moves are stronger!' };
   if (region === 'mosswood') return { weather: 'storm', label: 'Storm — Spark moves are stronger!' };
   if (region === 'ember') return { weather: 'sun', label: 'Sun — Fire moves are stronger!' };
+  if (region === 'frostpeak') return { weather: 'clear', label: 'Snow drifts across the field!' };
   return { weather: 'clear', label: '' };
 }
 

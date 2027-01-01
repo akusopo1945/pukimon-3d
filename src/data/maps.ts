@@ -1,4 +1,4 @@
-import { generateEmber, generateMosswood, generateTidal } from './worldgen';
+import { generateEmber, generateFrostpeak, generateMosswood, generateTidal } from './worldgen';
 import { generateEmberMine, generateMossyCave } from './dungeons';
 
 export interface NpcDef {
@@ -8,7 +8,8 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest' | 'tower';
+  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest' | 'tower' | 'breed' | 'relearner' | 'legend';
+  legendSpecies?: string;
   giftFlag?: string;
   facing?: number;
   team?: { species: string; level: number }[];
@@ -268,6 +269,15 @@ export const MAPS: Record<string, MapDef> = {
         kind: 'heal',
         dialog: ['Welcome home! You look tired.', 'Let me patch up your Pukimon.'],
       },
+      {
+        id: 'breeder',
+        name: 'Breeder Nia',
+        x: 6,
+        z: 1,
+        color: 0xe08a4a,
+        kind: 'breed',
+        dialog: ['I run the Pukimon Nursery!', 'Pick two partners and walk around — an egg may hatch from their bond.'],
+      },
     ],
     signs: [],
     encounters: [],
@@ -310,6 +320,15 @@ export const MAPS: Record<string, MapDef> = {
         giftFlag: 'gift_orbs',
         dialog: ['New trainer? Take these Puki Orbs!', 'Press B in battle to open your bag.'],
       },
+      {
+        id: 'relearner',
+        name: 'Move Tutor Odo',
+        x: 8,
+        z: 2,
+        color: 0x7a5bd8,
+        kind: 'relearner',
+        dialog: ['Forgotten a move? I can help your Pukimon remember.', 'It costs 150 coins per lesson.'],
+      },
     ],
     signs: [],
     encounters: [],
@@ -319,6 +338,7 @@ export const MAPS: Record<string, MapDef> = {
 MAPS.mosswood = generateMosswood();
 MAPS.ember = generateEmber();
 MAPS.tidal = generateTidal();
+MAPS.frostpeak = generateFrostpeak();
 MAPS.mossycave = generateMossyCave();
 MAPS.embermine = generateEmberMine();
 

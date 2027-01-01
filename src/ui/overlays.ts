@@ -1,7 +1,8 @@
 import { ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, maxPp } from '../data/species';
 import { getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
-import type { GameState, PukiInst } from '../game/state';
+import { pukiName, type GameState, type PukiInst } from '../game/state';
+import { loadTowerBoard } from '../game/tower';
 import type { AudioSettings } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
@@ -27,6 +28,10 @@ export interface MenuCallbacks {
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
+  onRename: (idx: number) => void;
+  onRelease: (idx: number) => void;
+  onExportSettings: () => void;
+  onImportSettings: () => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -144,6 +149,7 @@ export class Overlays {
         <div class="party-mini" data-party></div>
       </div>
       <div class="hud-topright">
+        <div class="save-chip" data-saved>✓ Saved</div>
         <button class="icon-btn" data-menu>${icon('journal', 14)} Menu (${keyLabel(k.menu)})</button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
@@ -247,7 +253,7 @@ export class Overlays {
       return `<div class="party-chip">
         <img class="portrait-xs${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
         <div class="party-body">
-          <div class="row"><span>${p.shiny ? '★ ' : ''}${sp.name} ${status}</span><span>Lv.${p.level}</span></div>
+          <div class="row"><span>${p.shiny ? '★ ' : ''}${pukiName(p)} ${status}</span><span>Lv.${p.level}</span></div>
           <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span><span>${TYPE_NAMES[sp.type]}</span></div>
         </div>
@@ -263,6 +269,13 @@ export class Overlays {
     }
     this.promptEl.textContent = text;
     this.promptEl.classList.remove('hidden');
+  }
+
+  flashSaved(): void {
+    const el = this.hud?.querySelector<HTMLElement>('[data-saved]');
+    if (!el) return;
+    el.classList.add('show');
+    window.setTimeout(() => el.classList.remove('show'), 1200);
   }
 
   showToast(text: string): void {
@@ -363,13 +376,15 @@ export class Overlays {
         return `<div class="menu-row">
           <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
           <div class="info">
-            <b>${p.shiny ? '★ ' : ''}${sp.name}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP · ♥${p.friendship ?? 70} · ${ABILITY_NAMES[sp.ability]}</span>
+            <b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ${p.xp}/${p.level * p.level * 6} XP · ♥${p.friendship ?? 70} · ${ABILITY_NAMES[sp.ability]}</span>
             <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           </div>
           <div class="row-actions">
             <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} Potion</button>
-            <button class="btn alt" data-hold="${i}" ${p.held || state.bag.band > 0 || state.bag.shell > 0 ? '' : 'disabled'}>${p.held ? `Held: ${p.held === 'band' ? 'Band' : 'Shell'}` : 'Hold'}</button>
+            <button class="btn alt" data-hold="${i}" ${p.held || state.bag.band > 0 || state.bag.shell > 0 || state.bag.berry > 0 ? '' : 'disabled'}>${p.held ? `Held: ${p.held === 'band' ? 'Band' : p.held === 'shell' ? 'Shell' : 'Berry'}` : 'Hold'}</button>
             <button class="btn alt" data-evolve="${i}" ${state.bag.evostone > 0 && SPECIES[p.species].evolvesTo ? '' : 'disabled'}>${icon('medal', 13)} Stone</button>
+            <button class="btn alt" data-rename="${i}">✎ Name</button>
+            <button class="btn alt" data-release="${i}" ${state.party.length <= 1 ? 'disabled' : ''}>Release</button>
           </div>
         </div>`;
       }).join('');
@@ -424,6 +439,8 @@ export class Overlays {
           ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">Save Slot ${sl}</button>`).join('')}
           <button class="btn alt" data-export>Export</button>
           <button class="btn alt" data-import>Import</button>
+          <button class="btn alt" data-export-settings>Export Settings</button>
+          <button class="btn alt" data-import-settings>Import Settings</button>
           <button class="btn" data-close>Resume</button>
         </div>`;
       panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
@@ -444,6 +461,20 @@ export class Overlays {
           render();
         };
       });
+      panel.querySelectorAll<HTMLButtonElement>('[data-rename]').forEach((b) => {
+        b.onclick = () => {
+          cb.onRename(Number(b.dataset.rename));
+          render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-release]').forEach((b) => {
+        b.onclick = () => {
+          cb.onRelease(Number(b.dataset.release));
+          render();
+        };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-export-settings]')!.onclick = () => cb.onExportSettings();
+      panel.querySelector<HTMLButtonElement>('[data-import-settings]')!.onclick = () => cb.onImportSettings();
       const audioNow = (): AudioSettings => ({
         musicOn: panel.querySelector<HTMLInputElement>('[data-music-on]')!.checked,
         sfxOn: panel.querySelector<HTMLInputElement>('[data-sfx-on]')!.checked,
@@ -550,6 +581,90 @@ export class Overlays {
     });
   }
 
+  promptText(title: string, initial = '', placeholder = 'Enter name'): Promise<string | null> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:420px">
+        <div class="menu-head"><h2>${title}</h2></div>
+        <input class="text-input" data-text value="${initial.replace(/"/g, '&quot;')}" placeholder="${placeholder}" maxlength="16" style="width:100%;margin:10px 0">
+        <div class="menu-actions"><button class="btn alt" data-cancel>Cancel</button><button class="btn" data-ok>OK</button></div>
+      </div>`;
+      const inp = el.querySelector<HTMLInputElement>('[data-text]')!;
+      const finish = (v: string | null) => { el.remove(); resolve(v); };
+      el.querySelector<HTMLButtonElement>('[data-ok]')!.onclick = () => finish(inp.value);
+      el.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = () => finish(null);
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') finish(inp.value);
+        if (e.key === 'Escape') finish(null);
+      };
+      this.root.append(el);
+      inp.focus();
+      inp.select();
+    });
+  }
+
+  chooseRelearnMove(p: PukiInst, options: string[]): Promise<string | null> {
+    return new Promise((resolve) => {
+      const rows = options.map((id) => {
+        const m = MOVES[id];
+        return `<button class="btn alt" data-mv="${id}" style="width:100%;justify-content:space-between">${m.name} <span class="sub">${TYPE_NAMES[m.type]} · PWR ${m.power || '—'} · PP ${m.pp}</span></button>`;
+      }).join('');
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:520px">
+        <div class="menu-head"><h2>Relearn a move — ${pukiName(p)}</h2><span class="sub" style="color:#9fb2c8">150 coins</span></div>
+        <div class="menu-list">${rows || '<div class="menu-row"><div class="info"><span class="sub">No moves to relearn.</span></div></div>'}</div>
+        <div class="menu-actions"><button class="btn" data-cancel>Cancel</button></div>
+      </div>`;
+      const finish = (v: string | null) => { el.remove(); resolve(v); };
+      el.querySelectorAll<HTMLButtonElement>('[data-mv]').forEach((b) => {
+        b.onclick = () => finish(b.dataset.mv!);
+      });
+      el.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = () => finish(null);
+      this.root.append(el);
+    });
+  }
+
+  askConfirm(title: string, text: string, yesLabel = 'Yes', noLabel = 'No'): Promise<boolean> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:440px">
+        <div class="menu-head"><h2>${title}</h2></div>
+        <p class="sub" style="margin:8px 0 14px;color:#c8d6e6">${text}</p>
+        <div class="menu-actions"><button class="btn alt" data-no>${noLabel}</button><button class="btn" data-yes>${yesLabel}</button></div>
+      </div>`;
+      const finish = (v: boolean) => { el.remove(); resolve(v); };
+      el.querySelector<HTMLButtonElement>('[data-yes]')!.onclick = () => finish(true);
+      el.querySelector<HTMLButtonElement>('[data-no]')!.onclick = () => finish(false);
+      this.root.append(el);
+    });
+  }
+
+  choosePartyMember(party: PukiInst[], excludeUid?: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      const rows = party.map((p, i) => {
+        const sp = SPECIES[p.species];
+        const disabled = p.uid === excludeUid;
+        return `<button class="btn alt" data-pm="${i}" style="width:100%;justify-content:space-between" ${disabled ? 'disabled' : ''}>${pukiName(p)} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]}${disabled ? ' · selected' : ''}</span></button>`;
+      }).join('');
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:520px">
+        <div class="menu-head"><h2>Choose a partner</h2></div>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-actions"><button class="btn" data-cancel>Cancel</button></div>
+      </div>`;
+      const finish = (v: number | null) => { el.remove(); resolve(v); };
+      el.querySelectorAll<HTMLButtonElement>('[data-pm]').forEach((b) => {
+        b.onclick = () => finish(Number(b.dataset.pm));
+      });
+      el.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = () => finish(null);
+      this.root.append(el);
+    });
+  }
+
   showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb') => void, onClose: () => void): void {
     const items: { id: 'orb' | 'potion' | 'greatorb'; name: string; price: number; desc: string }[] = [
       { id: 'orb', name: 'Puki Orb', price: 100, desc: 'Standard catch orb.' },
@@ -592,7 +707,13 @@ export class Overlays {
       { title: 'Visit Tidal Shore', done: !!state.flags['visited_tidal'], hint: 'South from Ember Ridge, or south from Stillwater Pond.' },
       { title: 'Defeat Warden Coral of Tidal Shore', done: !!state.flags['defeated_warden_tidal'], hint: 'Near the pier on the beach.' },
       { title: 'Catch 3 Pukimon', done: caught >= 3, hint: `Caught so far: ${caught}` },
-      { title: `Battle Tower best streak: ${state.towerBest ?? 0}/3`, done: (state.towerBest ?? 0) >= 3, hint: 'Talk to Tower Ace Vex in Palmwind Town.' },
+      { title: 'Visit Frostpeak', done: !!state.flags['visited_frostpeak'], hint: 'Head east from Tidal Shore.' },
+      { title: 'Defeat Warden Bora of Frostpeak', done: !!state.flags['defeated_warden_frost'], hint: 'Find her near the frozen peak path.' },
+      { title: `Battle Tower best streak: ${state.towerBest ?? 0}`, done: (state.towerBest ?? 0) >= 3, hint: `Endless mode — boss every 5 rounds. Local board: ${loadTowerBoard().map((e) => e.streak).join(', ') || 'empty'}` },
+      { title: 'Legend: Verdantle', done: !!state.flags['legend_verdantle'], hint: 'Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.' },
+      { title: 'Legend: Cindrake', done: !!state.flags['legend_cindrake'], hint: 'Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.' },
+      { title: 'Legend: Abyssaur', done: !!state.flags['legend_abyssaur'], hint: 'Defeat Warden Coral after Cindrake, then visit Tidal Shrine.' },
+      { title: 'Nursery: hatch an egg', done: !!state.flags['hatched_egg'], hint: 'Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.' },
       { title: 'Win a daily minigame', done: (state.stats?.minigames ?? 0) >= 1, hint: 'Talk to Game Host Pip in Palmwind Town.' },
       { title: 'Harvest berries at home', done: (state.stats?.harvests ?? 0) >= 1, hint: 'Plant, water, then harvest a garden plot in Your Home.' },
       { title: 'Collect 3 hidden sparkles', done: (state.stats?.hidden ?? 0) >= 3, hint: `Found so far: ${state.stats?.hidden ?? 0}` },
@@ -659,17 +780,18 @@ export class Overlays {
             const full = state.party.length >= 6;
             return `<div class="menu-row">
               <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
-              <div class="info"><b>${p.shiny ? '★ ' : ''}${sp.name}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${sp.type} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
+              <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${sp.type} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}${p.held ? ` · ${p.held === 'band' ? 'Band' : p.held === 'shell' ? 'Shell' : 'Berry'}` : ''}</span></div>
               <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
+              <button class="btn alt" data-boxname="${i}">✎</button>
+              <button class="btn alt" data-boxrelease="${i}">Release</button>
             </div>`;
           }).join('')
         : '<div class="menu-row"><div class="info"><span class="sub">Box is empty. Caught Pukimon go here when your party is full.</span></div></div>';
       const partyRows = state.party.map((p, i) => {
-        const sp = SPECIES[p.species];
         const last = state.party.length <= 1;
         return `<div class="menu-row">
           <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
-          <div class="info"><b>${p.shiny ? '★ ' : ''}${sp.name}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
+          <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> <span class="sub">Lv.${p.level} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span></div>
           <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
         </div>`;
       }).join('');
@@ -712,6 +834,33 @@ export class Overlays {
           if (p) state.box.push(p);
           onChange();
           render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-boxname]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.boxname);
+          const p = state.box[i];
+          if (!p) return;
+          void this.promptText('Nickname', p.nick ?? SPECIES[p.species].name).then((v) => {
+            if (v === null) return;
+            const t = v.trim();
+            if (t) p.nick = t; else delete p.nick;
+            onChange();
+            render();
+          });
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-boxrelease]').forEach((b) => {
+        b.onclick = () => {
+          const i = Number(b.dataset.boxrelease);
+          const p = state.box[i];
+          if (!p) return;
+          void this.askConfirm('Release Pukimon?', `Let ${pukiName(p)} go free? This cannot be undone.`, 'Release', 'Keep').then((ok) => {
+            if (!ok) return;
+            state.box.splice(i, 1);
+            onChange();
+            render();
+          });
         };
       });
       panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
@@ -835,7 +984,9 @@ export class Overlays {
       ctx.fillStyle = '#0d1520';
       ctx.fillRect(0, 0, 480, 480);
       const region = map.region;
-      const colors: Record<string, string> = region === 'tidal'
+      const colors: Record<string, string> = region === 'frostpeak'
+        ? { '.': '#e6f0f7', ',': '#9fd8c0', '=': '#b9c9d8', '~': '#7fd4e8', 'T': '#3f7f6a', '#': '#9fb4c4', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff9fb8' }
+        : region === 'tidal'
         ? { '.': '#e8d5a3', ',': '#6fae4f', '=': '#d6b87a', '~': '#2fa8d8', 'T': '#2f9f6a', '#': '#a8a29a', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff6f91' }
         : region === 'ember'
           ? { '.': '#7d6353', ',': '#5aa04f', '=': '#5c4b44', '~': '#8a5a3f', 'T': '#6b5a3a', '#': '#6f6a68', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }

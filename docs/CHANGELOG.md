@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.0 — Collection, endgame & living world
+
+- **Visual fixes:** night critters toned down (fireflies 26 instead of 90, butterflies 4, birds 2; butterflies/birds hide at night). Map borders now render biome filler tiles around every map: forests (Palmwind/Mosswood), rock/lava crags (Ember), sea/sand (Tidal), snowy pines (Frostpeak), cave/indoor rock walls — no more gray void edges.
+- **Collection & comfort:** Pukimon Nursery with Breeder Nia in Home (pick two party partners, walk 220 steps, hatch an egg inheriting a move with boosted shiny chance); Move Tutor Odo in Puki Center (150 coins to relearn learnset moves); nickname & release for party/box Pukimon (`pukiName`); Oran Berry as held item auto-heals 20 HP below 1/3 HP; gamepad support (stick + A/B/X/Y/Start); auto-save HUD indicator; Export/Import Settings (`exportSettings`/`importSettings`).
+- **Endgame+:** Battle Tower is now endless with a Boss every 5 rounds, cash-out prompt after each win, scaled rewards, and a local top-5 leaderboard (`pukimon3d_tower_lb`). Legendary chain: Verdantle (Moss Shrine) → Cindrake (Ember Shrine) → Abyssaur (Tidal Shrine), each requiring the region warden/cave flags and previous guardian, caught in a wild-style battle. Smarter trainers: switch out on type disadvantage, use potions at low HP, and hold items on rematch/tower teams.
+- **Frostpeak:** new 64×64 region east of Tidal Shore (snow palette, frozen ponds, pines, Warden Bora, explorer, hidden items) with 5 new species (Frostkit, Snowhare, Icibird, Glacierox, Pinewisp) and 5 new moves (Snow Puff, Icicle Volley, Frost Fang, Aurora Beam, Pine Crush); 26 species / 47 moves total. Night pool for Frostpeak; world map colors; audio theme.
+- **Docs/PWA:** service worker cache `pukimon3d-v10`; README/PRD/changelog/workflow updated; package version 1.2.0.
+- **Verified:** `npm run build` passes; validate (11 maps ALL OK), runtime2–7, models (26 species / 563 meshes) pass; live URL serves new asset hashes and `sw.js` v10.
+
 ## v1.0.0 — Species identity & endgame
 
 - **Species differentiation:** every species now has 4 unique moves (no shared generic pools), a distinct per-species `learnset`, and 4 new signature moves with drain, recoil, high-crit, and stat-changing effects (`flarefang`, `riptide`, `drainbloom`, `staticburst`, `ironhide`, `shadowpounce`, `bubbleburst`, `rootdrain`, `magmacharge`, `tidalwave`, `voltcrash`, `sandtomb`, `manecyclone`). Total moves 42.

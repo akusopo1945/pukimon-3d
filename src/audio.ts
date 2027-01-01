@@ -1,4 +1,4 @@
-type ThemeName = 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'center' | 'battle';
+type ThemeName = 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak' | 'center' | 'battle';
 
 interface ThemeDef {
   stepMs: number;
@@ -14,6 +14,7 @@ const THEMES: Record<ThemeName, ThemeDef> = {
   mosswood: { stepMs: 240, melody: [57, 60, 64, 67, 64, 60, 62, 64, 55, 59, 62, 67, 62, 59, 57, 60], bass: [45, 0, 0, 41, 0, 0, 43, 0, 45, 0, 0, 40, 0, 0, 43, 0] },
   ember: { stepMs: 170, melody: [50, 53, 57, 62, 57, 53, 55, 57, 48, 52, 55, 60, 55, 52, 50, 53], bass: [38, 38, 0, 45, 0, 38, 0, 43, 38, 38, 0, 45, 0, 36, 0, 43] },
   tidal: { stepMs: 205, melody: [65, 69, 72, 77, 72, 69, 67, 72, 65, 69, 72, 76, 72, 69, 67, 65], bass: [41, 0, 48, 0, 45, 0, 43, 0, 41, 0, 48, 0, 45, 0, 40, 0] },
+  frostpeak: { stepMs: 225, melody: [67, 71, 74, 79, 74, 71, 69, 74, 66, 69, 74, 78, 74, 69, 67, 66], bass: [43, 0, 50, 0, 47, 0, 45, 0, 43, 0, 50, 0, 47, 0, 42, 0] },
   center: { stepMs: 260, melody: [60, 64, 67, 64, 60, 64, 67, 64, 62, 65, 69, 65, 62, 65, 69, 65], bass: [48, 0, 0, 0, 45, 0, 0, 0, 43, 0, 0, 0, 41, 0, 0, 0] },
   battle: { stepMs: 150, melody: [57, 60, 64, 69, 64, 60, 59, 60, 57, 60, 64, 69, 71, 69, 67, 64], bass: [45, 45, 0, 45, 40, 0, 43, 0, 45, 45, 0, 45, 41, 0, 43, 0] },
 };

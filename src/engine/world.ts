@@ -56,6 +56,7 @@ export class World {
   private beam: THREE.Group | null = null;
   private lavaMats: THREE.MeshStandardMaterial[] = [];
   private torchFlames: { mesh: THREE.Mesh; light: THREE.PointLight | null; phase: number }[] = [];
+  private dayFactor = 1;
 
   constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
     this.map = getMap(mapId);
@@ -227,6 +228,53 @@ export class World {
     }
   }
 
+  private buildBorder(): void {
+    const rows = this.map.rows;
+    const H = rows.length;
+    const W = rows[0]?.length ?? 0;
+    const cave = !!this.map.cave;
+    const indoor = this.map.id === 'center' || this.map.id === 'home' || cave;
+    const region = this.map.region;
+    const margin = 7;
+    const filler = (x: number, z: number): string => {
+      if (cave || indoor) return '#';
+      const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+      const r = h - Math.floor(h);
+      if (region === 'tidal') {
+        if (x >= W) return '~';
+        if (r < 0.1) return 'T';
+        if (r < 0.16) return '#';
+        return '.';
+      }
+      if (region === 'mosswood') {
+        if (r < 0.62) return 'T';
+        if (r < 0.68) return '#';
+        if (r < 0.72) return 'F';
+        return '.';
+      }
+      if (region === 'ember') {
+        if (r < 0.34) return '#';
+        if (r < 0.38) return 'L';
+        return '.';
+      }
+      if (region === 'frostpeak') {
+        if (r < 0.32) return 'T';
+        if (r < 0.42) return '#';
+        return '.';
+      }
+      if (r < 0.34) return 'T';
+      if (r < 0.39) return 'F';
+      if (r < 0.42) return '#';
+      return '.';
+    };
+    for (let z = -margin; z < H + margin; z++) {
+      for (let x = -margin; x < W + margin; x++) {
+        if (x >= 0 && x < W && z >= 0 && z < H) continue;
+        this.addTile(x, z, filler(x, z));
+      }
+    }
+  }
+
   private finalize(): void {
     for (const [key, b] of this.buckets) {
       const mesh = new THREE.InstancedMesh(b.geo, b.material, b.matrices.length);
@@ -346,7 +394,7 @@ export class World {
         this.smokes.push({ puffs, base: new THREE.Vector3(r.x + 0.75, 2.55, r.z + 0.35), phase: this.smokes.length * 1.7, mat: sm });
       }
       // butterflies
-      for (let i = 0; i < Math.min(8, open.length); i++) {
+      for (let i = 0; i < Math.min(4, open.length); i++) {
         const spot = open[(i * 5 + 3) % open.length];
         const g = new THREE.Group();
         const col = [0xffd6e6, 0xfff2a8, 0xbfe9ff, 0xd9b8ff][i % 4];
@@ -362,7 +410,7 @@ export class World {
         this.butterflies.push({ group: g, cx: spot.x + 0.5, cz: spot.z + 0.5, r: 1.2 + (i % 3) * 0.6, phase: i * 1.3, speed: 0.7 + (i % 4) * 0.15, wings: [wl, wr] });
       }
       // birds
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         const g = new THREE.Group();
         const wm = mat(0x2b3440);
         const body = new THREE.Mesh(BOX, wm);
@@ -380,7 +428,7 @@ export class World {
         this.birds.push({ group: g, r: 11 + i * 4, phase: i * 2.1, speed: 0.16 + i * 0.03, y: 8.5 + i * 1.2 });
       }
       // fireflies
-      const n = 90;
+      const n = 26;
       const pos = new Float32Array(n * 3);
       const base = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -391,7 +439,7 @@ export class World {
       pos.set(base);
       const fg = new THREE.BufferGeometry();
       fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      this.fireflyMat = new THREE.PointsMaterial({ color: 0xfff2a8, size: 0.32, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      this.fireflyMat = new THREE.PointsMaterial({ color: 0xfff2a8, size: 0.24, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
       this.fireflies = new THREE.Points(fg, this.fireflyMat);
       this.fireflies.position.set(cx0, 0, cz0);
       this.fireflies.frustumCulled = false;
@@ -418,7 +466,7 @@ export class World {
 
     // wild Pukimon wandering in tall grass
     if (grass.length > 0) {
-      const species = cave ? ['duneworm', 'mossling', 'zapbun'] : map.region === 'mosswood' ? ['mossling', 'leafling', 'cindercub'] : map.region === 'ember' ? ['emberhorn', 'cindercub', 'duneworm'] : map.region === 'tidal' ? ['dewfin', 'tidebub', 'tidepup'] : ['wispurr', 'sparkit', 'pebblo'];
+      const species = cave ? ['duneworm', 'mossling', 'zapbun'] : map.region === 'mosswood' ? ['mossling', 'leafling', 'cindercub'] : map.region === 'ember' ? ['emberhorn', 'cindercub', 'duneworm'] : map.region === 'tidal' ? ['dewfin', 'tidebub', 'tidepup'] : map.region === 'frostpeak' ? ['frostkit', 'snowhare', 'pinewisp'] : ['wispurr', 'sparkit', 'pebblo'];
       this.grassSpots = grass;
       for (let i = 0; i < 5; i++) {
         const spot = grass[(i * 37 + 11) % grass.length];
@@ -545,6 +593,7 @@ export class World {
     for (let z = 0; z < rows.length; z++) {
       for (let x = 0; x < rows[z].length; x++) this.addTile(x, z, rows[z][x]);
     }
+    this.buildBorder();
     this.finalize();
     this.buildNpcs();
   }
@@ -560,6 +609,7 @@ export class World {
       onProgress((z1 / rows.length) * 0.85);
       await nextFrame();
     }
+    this.buildBorder();
     this.finalize();
     onProgress(0.95);
     await nextFrame();
@@ -568,7 +618,8 @@ export class World {
   }
 
   setDay(b: number): void {
-    if (this.fireflyMat) this.fireflyMat.opacity = Math.max(0, 1 - b * 1.5) * 0.9;
+    this.dayFactor = b;
+    if (this.fireflyMat) this.fireflyMat.opacity = Math.max(0, 1 - b * 1.5) * 0.65;
     if (this.beam) this.beam.visible = b < 0.45;
   }
 
@@ -601,6 +652,8 @@ export class World {
       s.mat.opacity = 0.32 * Math.max(0, 1 - (t * 0.32 + s.phase) % 1);
     }
     for (const b of this.butterflies) {
+      b.group.visible = this.dayFactor > 0.25;
+      if (!b.group.visible) continue;
       const a = t * b.speed + b.phase;
       b.group.position.set(b.cx + Math.cos(a) * b.r, 0.95 + Math.sin(t * 2.2 + b.phase) * 0.35, b.cz + Math.sin(a * 1.3) * b.r);
       b.group.rotation.y = -a;
@@ -609,6 +662,8 @@ export class World {
       b.wings[1].rotation.y = -flap;
     }
     for (const b of this.birds) {
+      b.group.visible = this.dayFactor > 0.2;
+      if (!b.group.visible) continue;
       const a = t * b.speed + b.phase;
       b.group.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * 0.7 + b.phase) * 0.6, Math.sin(a) * b.r);
       b.group.rotation.y = -a + Math.PI / 2;

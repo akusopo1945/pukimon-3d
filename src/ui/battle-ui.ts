@@ -1,5 +1,5 @@
 import { ABILITY_NAMES, MOVES, SPECIES, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, effectiveness } from '../data/species';
-import { ensurePuki, type Bag, type PukiInst } from '../game/state';
+import { ensurePuki, pukiName, type Bag, type PukiInst } from '../game/state';
 import { portraitUrl, type PortraitExpr } from './portraits';
 import { icon } from './icons';
 
@@ -116,7 +116,7 @@ export class BattleUI {
     el.innerHTML = `
       <div class="name-row">
         <img class="portrait-sm expr-${expr}${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species, expr)}" alt="">
-        <span>${p.shiny ? '★ ' : ''}${sp.name} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
+        <span>${p.shiny ? '★ ' : ''}${pukiName(p)} <small style="color:#c8d6e6">Lv.${p.level}</small></span>
         <span class="badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span>
       </div>
       <div class="info-sub">${ABILITY_NAMES[sp.ability]}${status}${stageTxt ? `<span class="stage-txt">${stageTxt}</span>` : ''}</div>
@@ -256,9 +256,8 @@ export class BattleUI {
   chooseParty(party: PukiInst[], activeIdx: number): Promise<number | null> {
     return new Promise((resolve) => {
       const rows = party.map((p, i) => {
-        const sp = SPECIES[p.species];
         const disabled = i === activeIdx || p.hp <= 0;
-        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${sp.name} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ' · active' : p.hp <= 0 ? ' · fainted' : ''}</small></button>`;
+        return `<button class="battle-btn move" data-p="${i}" ${disabled ? 'disabled' : ''}>${pukiName(p)} Lv.${p.level}<small>${p.hp}/${p.maxHp} HP${i === activeIdx ? ' · active' : p.hp <= 0 ? ' · fainted' : ''}</small></button>`;
       }).join('');
       this.renderMenu(`${rows}<button class="battle-btn back" data-p="-1" style="grid-column:1/-1">Back</button>`);
       this.menu.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => {

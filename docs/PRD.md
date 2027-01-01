@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 0.8.0 · Status: active prototype
+Version 1.2.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -163,6 +163,14 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Battle Tower:** `src/game/tower.ts` exports `TOWER_ROUNDS=3`, `towerTeam(streak, best, rng)` (2 Pukimon rounds 1–2, 3 Pukimon round 3, levels scale with streak and best, capped 45), `towerReward(streak)`. Tower Ace Vex NPC (`kind: 'tower'`) in Palmwind Town triggers `runTower()` in `main.ts` — loops 3 `startBattle` rounds with no healing; blackout ends run, clearing awards coins + orbs + Evolution Stone and confetti. `towerBest` on `GameState`, persisted in save/normalize.
 - **Quests & medal:** 4 new quests (`guardian_moss`, `guardian_ember`, `guardian_tidal`, `tower_conqueror`) and a `tower` achievement; Journal shows tower best streak.
 - **QoL:** `H` key (remappable "Hide hints", `loadHintHidden`/`saveHintHidden`, `pukimon3d_hint_hidden`) toggles the on-screen hint bar; touch controls gain B and H buttons; `teachLearnedMoves(p)` backfills learned moves for evolved/NPC Pukimon.
+
+## 5.18 Collection, endgame & living world (v1.2.0)
+
+- **Night critters & map borders:** fireflies reduced to 26 points (size 0.24, night opacity 0.65); butterflies 4 and birds 2, hidden when `dayFactor` is low. `World.buildBorder()` fills a 7-tile margin outside every map with biome filler (forests, rock/lava crags, sea/sand, snowy pines, cave/indoor walls) using the existing instanced buckets.
+- **Collection & comfort:** `GameState.daycare` stores two party uids and steps; `advanceDaycare(s, moved)` reaches `DAYCARE_STEPS = 220`, `hatchDaycare` creates a Lv.5 child (parent species or 35% evolved form, inherits a parent move, shiny 1/50 or 1/12 with shiny parent, `hatched_egg` flag). `relearnOptions(p)` + Move Tutor Odo (`kind: 'relearner'`, 150 coins, uses `chooseRelearnMove` and `chooseReplaceMove`). `PukiInst.nick` + `pukiName(p)`; rename/release in menu and box (`promptText`, `askConfirm`). `held: 'berry'` (Oran Berry) auto-heals 20 HP below 1/3 HP in battle (consumed). Gamepad polling (`pollGamepad`: left stick, A interact, B bag, X fish, Y hint, Start menu). `overlays.flashSaved()` auto-save HUD chip; `exportSettings`/`importSettings` serialize a11y, keys, quality, fast, petHidden, hintHidden.
+- **Battle Tower endless:** `src/game/tower.ts` exports `TOWER_BOSS_EVERY = 5`, `isTowerBoss(streak)`, `towerTeam(streak, best, rng)` (boss every 5th round with boss pool and +4 levels, cap 55), `towerReward(streak)`, `loadTowerBoard`/`recordTowerStreak` (`pukimon3d_tower_lb` top 5). `runTower()` loops until blackout or cash-out (`overlays.askConfirm`), awarding per-round coins/orbs/Evolution Stones. Smarter trainer AI: uses 1–2 potions below 32% HP, switches out when the active Pukimon is weak to the player's type (`effectiveness`) with 3-turn cooldown, and rematch/tower leads hold items.
+- **Legendary chain:** shrines `shrine_moss`/`shrine_ember`/`shrine_tidal` (`kind: 'legend'`, `legendSpecies`) in Mosswood/Ember/Tidal; `legendReq` gates on region warden/cave flags and previous legend; battle is a catchable forced wild encounter Lv.30; catching sets `legend_<species>`.
+- **Frostpeak:** `generateFrostpeak()` 64×64 map with warps to/from Tidal Shore (Tidal warp at 62,30; Frostpeak warp at 1,32), Warden Bora, Explorer Tala, signs, hidden items, frozen ponds, pines, rocks; `REGIONS.frostpeak` palette; `regionOfMap`; audio theme `frostpeak`; `NIGHT_POOL.frostpeak`; 5 new species and 5 new moves; world map palette.
 
 ## 7. Technical architecture
 
