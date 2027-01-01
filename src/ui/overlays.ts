@@ -1309,16 +1309,16 @@ export class Overlays {
       const rows = ACHIEVEMENTS.map((a) => {
         const done = a.done(state);
         return `<div class="menu-row">
-          <div class="info"><b>${done ? '★' : '☆'} ${a.title}</b><div class="sub">${a.desc}</div></div>
-          <span class="sub" style="color:${done ? '#5fe08a' : '#6f8094'}">${done ? 'Unlocked' : 'Locked'}</span>
+          <div class="info"><b>${done ? '★' : '☆'} ${tr(a.title)}</b><div class="sub">${tr(a.desc)}</div></div>
+          <span class="sub" style="color:${done ? '#5fe08a' : '#6f8094'}">${done ? t('Unlocked') : t('Locked')}</span>
         </div>`;
       }).join('');
       const panel = this.openModalPanel(`
         <div class="menu-head"><h2>${icon('medal', 22)} ${t('Medals')}</h2><span class="sub" style="color:#9fb2c8">${achievementCount(state)}/${ACHIEVEMENTS.length} ${t('earned')}</span></div>
         <div class="menu-list">${rows}</div>
         <div class="menu-row">
-          <div class="info">${icon('hat', 18)} <b>Cosmetic Propeller Hat</b><div class="sub">${unlocked ? (equipped ? 'Equipped on your trainer.' : 'Unlocked! Put it on for maximum silliness.') : 'Unlock 3 medals to earn the hat.'}</div></div>
-          <button class="btn ${equipped ? 'danger' : ''}" data-hat ${unlocked ? '' : 'disabled'}>${equipped ? 'Take Off' : 'Wear Hat'}</button>
+          <div class="info">${icon('hat', 18)} <b>${t('Cosmetic Propeller Hat')}</b><div class="sub">${unlocked ? (equipped ? t('Equipped on your trainer.') : t('Unlocked! Put it on for maximum silliness.')) : t('Unlock 3 medals to earn the hat.')}</div></div>
+          <button class="btn ${equipped ? 'danger' : ''}" data-hat ${unlocked ? '' : 'disabled'}>${equipped ? t('Take Off') : t('Wear Hat')}</button>
         </div>
         <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
       `);
