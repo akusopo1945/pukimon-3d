@@ -292,3 +292,127 @@ export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THR
   g.userData.eyes = eyes;
   return g;
 }
+
+export function buildBike(): THREE.Group {
+  const g = new THREE.Group();
+  const frame = 0x2f8fd6;
+  const tire = 0x1d2633;
+  const metal = 0xb8c4cf;
+  const seatCol = 0x4a3222;
+  const basket = 0xd9b36a;
+
+  const tube = (y1: number, z1: number, y2: number, z2: number, w: number, color: number, x = 0): THREE.Mesh => {
+    const dy = y2 - y1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dy, dz);
+    const m = new THREE.Mesh(BOX, mat(color));
+    m.scale.set(w, len, w);
+    m.position.set(x, (y1 + y2) / 2, (z1 + z2) / 2);
+    m.rotation.x = Math.atan2(dz, dy);
+    m.castShadow = true;
+    return m;
+  };
+
+  const wheels: THREE.Group[] = [];
+  for (const z of [0.52, -0.52]) {
+    const wheel = new THREE.Group();
+    wheel.position.set(0, 0.32, z);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 6, 14), mat(tire));
+    t.rotation.y = Math.PI / 2;
+    t.castShadow = true;
+    wheel.add(t);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 6, 12), mat(metal));
+    rim.rotation.y = Math.PI / 2;
+    wheel.add(rim);
+    const spokeA = new THREE.Mesh(BOX, mat(metal));
+    spokeA.scale.set(0.02, 0.5, 0.02);
+    const spokeB = new THREE.Mesh(BOX, mat(metal));
+    spokeB.scale.set(0.02, 0.02, 0.5);
+    const hub = new THREE.Mesh(SPHERE, mat(0x6f7c88));
+    hub.scale.setScalar(0.09);
+    wheel.add(spokeA, spokeB, hub);
+    g.add(wheel);
+    wheels.push(wheel);
+  }
+
+  // frame
+  g.add(tube(0.36, 0.0, 0.86, -0.18, 0.05, frame));
+  g.add(tube(0.36, 0.0, 0.82, 0.4, 0.055, frame));
+  g.add(tube(0.86, -0.18, 0.92, 0.34, 0.05, frame));
+  for (const sx of [-0.055, 0.055]) {
+    g.add(tube(0.36, 0.0, 0.32, -0.52, 0.035, frame, sx));
+    g.add(tube(0.86, -0.18, 0.32, -0.52, 0.035, frame, sx));
+    g.add(tube(0.92, 0.34, 0.32, 0.52, 0.04, frame, sx));
+  }
+  g.add(tube(0.92, 0.34, 1.06, 0.34, 0.045, metal));
+
+  // handlebar + grips + bell
+  const bar = new THREE.Mesh(BOX, mat(tire));
+  bar.scale.set(0.54, 0.045, 0.045);
+  bar.position.set(0, 1.06, 0.34);
+  bar.castShadow = true;
+  g.add(bar);
+  for (const sx of [-0.24, 0.24]) {
+    const grip = new THREE.Mesh(BOX, mat(0x2a3340));
+    grip.scale.set(0.11, 0.055, 0.065);
+    grip.position.set(sx, 1.06, 0.34);
+    g.add(grip);
+  }
+  const bell = new THREE.Mesh(SPHERE, mat(0xffcf4a));
+  bell.scale.setScalar(0.09);
+  bell.position.set(0.14, 1.12, 0.34);
+  g.add(bell);
+
+  // seat, rear rack, front basket
+  const saddle = new THREE.Mesh(BOX, mat(seatCol));
+  saddle.scale.set(0.24, 0.07, 0.32);
+  saddle.position.set(0, 0.9, -0.2);
+  saddle.rotation.x = -0.05;
+  saddle.castShadow = true;
+  g.add(saddle);
+  const rack = new THREE.Mesh(BOX, mat(metal));
+  rack.scale.set(0.2, 0.03, 0.3);
+  rack.position.set(0, 0.7, -0.58);
+  rack.castShadow = true;
+  g.add(rack);
+  const basketMesh = new THREE.Mesh(BOX, mat(basket));
+  basketMesh.scale.set(0.32, 0.22, 0.26);
+  basketMesh.position.set(0, 0.82, 0.5);
+  basketMesh.castShadow = true;
+  g.add(basketMesh);
+  const basketInner = new THREE.Mesh(BOX, mat(0x8a6a3a));
+  basketInner.scale.set(0.26, 0.04, 0.2);
+  basketInner.position.set(0, 0.93, 0.5);
+  g.add(basketInner);
+
+  // crank + pedals
+  const crank = new THREE.Group();
+  crank.position.set(0, 0.36, 0);
+  const armA = new THREE.Mesh(BOX, mat(metal));
+  armA.scale.set(0.03, 0.035, 0.34);
+  armA.position.set(-0.1, 0, 0);
+  const armB = new THREE.Mesh(BOX, mat(metal));
+  armB.scale.set(0.03, 0.035, 0.34);
+  armB.position.set(0.1, 0, 0);
+  const pedalA = new THREE.Mesh(BOX, mat(tire));
+  pedalA.scale.set(0.14, 0.035, 0.09);
+  pedalA.position.set(-0.16, 0, 0.17);
+  const pedalB = new THREE.Mesh(BOX, mat(tire));
+  pedalB.scale.set(0.14, 0.035, 0.09);
+  pedalB.position.set(0.16, 0, -0.17);
+  crank.add(armA, armB, pedalA, pedalB);
+  g.add(crank);
+
+  // kickstand
+  const stand = new THREE.Mesh(BOX, mat(0x3b4652));
+  stand.scale.set(0.03, 0.03, 0.32);
+  stand.position.set(0.1, 0.18, -0.08);
+  stand.rotation.x = 0.5;
+  stand.rotation.z = 0.35;
+  g.add(stand);
+
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  g.userData.wheels = wheels;
+  g.userData.crank = crank;
+  return g;
+}

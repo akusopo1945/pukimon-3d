@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.7.0 — Real Puki Bike: parked model, mounting & riding animation
+
+- **Parked bike:** `buildBike()` in `src/engine/models.ts` builds a procedural bike (frame, spoked wheels, handlebar, bell, saddle, rack, basket, crank/pedals, kickstand). Once bought from Shopkeeper Mira it appears parked beside your Home in Palmwind Town (tile 19,5) and can be left parked anywhere you dismount (`state.bikePark` persisted/validated).
+- **Mount/dismount:** walk up to the parked bike and press `E` (`[E] Ride Puki Bike`); press `E` again in the world (`[E] Park bike`) to dismount. Auto-dismounts and parks safely before warps, region transitions, fast travel and battles.
+- **Riding animation:** seated rider pose with pedaling legs and handlebar grip arms, forward lean, mount hop, spinning spoked wheels, rotating crank/pedals, bigger/faster dust trail, wider FOV, lower wild encounter rate (9%). Ride speed 6.6, Shift sprint 8.8.
+- **Docs/PWA:** service worker cache `pukimon3d-v21`; version 1.7.0.
+
 ## v1.6.0 — Fast travel, Box presets, backups & battle juice
 
 - **Fast travel + interactive map:** visiting a map sets `visited_map_<id>`; World Map lists discovered destinations with `Travel` buttons (cross-region travel uses the region transition cinematic), marks uncollected hidden sparkles on the canvas, and highlights the current map.

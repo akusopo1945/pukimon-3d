@@ -557,6 +557,9 @@ const ID: Record<string, string> = {
   'Fast Travel': 'Perjalanan Cepat',
   'Explore new regions to unlock fast travel.': 'Jelajahi region baru untuk membuka perjalanan cepat.',
   'Snow — Water and Frost moves are stronger!': 'Salju — jurus Water dan Frost lebih kuat!',
+  '[E] Ride Puki Bike': '[E] Naik Sepeda Puki',
+  '[E] Park bike': '[E] Parkir sepeda',
+  'Puki Bike parked beside your Home!': 'Sepeda Puki diparkir di samping Rumahmu!',
 };
 
 const JV: Record<string, string> = {
@@ -1087,6 +1090,9 @@ const JV: Record<string, string> = {
   'Fast Travel': 'Mlayu Cepet',
   'Explore new regions to unlock fast travel.': 'Jajah region anyar ben mlayu cepet kebuka.',
   'Snow — Water and Frost moves are stronger!': 'Salju — jurus Water karo Frost dadi luwih kuat!',
+  '[E] Ride Puki Bike': '[E] Nunggang Sepeda Puki',
+  '[E] Park bike': '[E] Parkir sepeda',
+  'Puki Bike parked beside your Home!': 'Sepeda Puki diparkir nang jejere Omahmu!',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

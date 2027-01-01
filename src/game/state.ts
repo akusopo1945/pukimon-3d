@@ -65,6 +65,7 @@ export interface GameState {
   towerBest?: number;
   daycare?: { a: string; b: string; steps: number } | null;
   presets?: string[][];
+  bikePark?: { map: string; x: number; z: number; yaw: number } | null;
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -327,6 +328,7 @@ function normalizeState(raw: unknown): GameState | null {
   if (data.daycare && (typeof data.daycare !== 'object' || typeof data.daycare.a !== 'string' || typeof data.daycare.b !== 'string' || typeof data.daycare.steps !== 'number')) data.daycare = null;
   const presets = Array.isArray(data.presets) ? data.presets : [];
   data.presets = [0, 1, 2].map((i) => Array.isArray(presets[i]) ? presets[i].filter((u) => typeof u === 'string').slice(0, 6) : []);
+  if (data.bikePark && (typeof data.bikePark !== 'object' || typeof data.bikePark.map !== 'string' || typeof data.bikePark.x !== 'number' || typeof data.bikePark.z !== 'number' || typeof data.bikePark.yaw !== 'number')) data.bikePark = null;
   return data;
 }
 

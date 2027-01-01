@@ -4,7 +4,7 @@ import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type 
 import { REGIONS } from './data/regions';
 import { MOVES, SPECIES, TYPE_COLORS, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
-import { buildCreature, buildTrainer, mat } from './engine/models';
+import { buildCreature, buildTrainer, buildBike, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
 import { Weather } from './engine/weather';
 import { Sky } from './engine/sky';
@@ -61,7 +61,8 @@ type Target =
   | { type: 'npc'; npc: NpcDef }
   | { type: 'sign'; sign: SignDef }
   | { type: 'hidden'; item: HiddenItemDef }
-  | { type: 'garden'; plot: { x: number; z: number } };
+  | { type: 'garden'; plot: { x: number; z: number } }
+  | { type: 'bike' };
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
@@ -152,6 +153,12 @@ class Game {
   private gamepadMove = { x: 0, y: 0 };
   private padPrev: boolean[] = [];
   private deferredInstall: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
+  private bike: THREE.Group;
+  private bikeWheels: THREE.Group[] = [];
+  private bikeCrank: THREE.Group | null = null;
+  private rideBike = false;
+  private pedalT = 0;
+  private mountHop = 0;
 
   constructor() {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -220,6 +227,12 @@ class Game {
     this.hat.visible = false;
     this.player.add(this.hat);
     this.worldScene.add(this.player);
+
+    this.bike = buildBike();
+    this.bike.visible = false;
+    this.bikeWheels = (this.bike.userData.wheels as THREE.Group[] | undefined) ?? [];
+    this.bikeCrank = (this.bike.userData.crank as THREE.Group | null | undefined) ?? null;
+    this.worldScene.add(this.bike);
 
     this.overlays = new Overlays(uiRoot);
     this.overlays.setFast(this.fast);
@@ -573,6 +586,8 @@ class Game {
     this.overlays.hideHud();
     this.player.visible = false;
     this.hat.visible = false;
+    if (this.rideBike) { this.rideBike = false; this.player.remove(this.bike); this.worldScene.add(this.bike); }
+    this.bike.visible = false;
     this.overlays.showTitle(
       SAVE_SLOTS.map((slot) => slotInfo(slot)),
       {
@@ -701,7 +716,13 @@ class Game {
     this.state.pz = pz;
     this.state.flags['visited_' + getMap(mapId).region] = true;
     this.state.flags['visited_map_' + mapId] = true;
+    if (this.rideBike) {
+      this.rideBike = false;
+      this.player.remove(this.bike);
+      this.worldScene.add(this.bike);
+    }
     this.loadWorld(mapId);
+    this.syncParkedBike();
     const region = getMap(mapId).region;
     this.weather.setTheme(mapId === 'center' || mapId === 'home' || getMap(mapId).cave ? 'none' : region);
     this.audio.startMusic(this.worldMusicTheme());
@@ -715,6 +736,7 @@ class Game {
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
+    this.syncParkedBike();
     this.snapCamera();
     this.updateHat();
     this.applyOutfit();
@@ -1126,6 +1148,7 @@ class Game {
   private fastTravel(mapId: string): void {
     const s = this.state;
     if (!s || mapId === s.map || !s.flags['visited_map_' + mapId]) return;
+    if (this.rideBike) this.dismountBike(true, false);
     const dest = getMap(mapId);
     const spot = FAST_TRAVEL_SPOTS[mapId];
     if (!spot || !canStand(dest, spot.x + 0.5, spot.z + 0.5)) return;
@@ -1154,6 +1177,80 @@ class Game {
     if (this.state) this.overlays.updateHud(this.state);
   }
 
+  private bikePark(): { map: string; x: number; z: number; yaw: number } {
+    return this.state?.bikePark ?? { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
+  }
+
+  private syncParkedBike(): void {
+    const s = this.state;
+    const w = this.world;
+    if (!s || !w || this.rideBike) {
+      if (!this.rideBike) this.bike.visible = false;
+      return;
+    }
+    const park = this.bikePark();
+    const show = !!s.flags['has_bike'] && park.map === w.map.id && (this.mode === 'world' || this.mode === 'dialog');
+    this.bike.visible = show;
+    if (!show) return;
+    if (this.bike.parent !== this.worldScene) {
+      this.player.remove(this.bike);
+      this.worldScene.add(this.bike);
+    }
+    this.bike.position.set(park.x, 0, park.z);
+    this.bike.rotation.set(0, park.yaw, 0.14);
+  }
+
+  private mountBike(): void {
+    const s = this.state;
+    if (!s || !s.flags['has_bike'] || this.rideBike) return;
+    this.rideBike = true;
+    this.mountHop = 0.26;
+    this.bike.visible = true;
+    this.player.add(this.bike);
+    this.bike.position.set(0, -0.16, 0.02);
+    this.bike.rotation.set(0, 0, 0);
+    this.audio.sfx.boing();
+    this.showEmote('♪', 900);
+    this.overlays.setPrompt(null);
+  }
+
+  private dismountBike(parkHere = true, save = true): void {
+    if (!this.rideBike) return;
+    const s = this.state;
+    const yaw = this.player.rotation.y;
+    this.rideBike = false;
+    this.player.remove(this.bike);
+    this.worldScene.add(this.bike);
+    if (parkHere && s) {
+      s.bikePark = { map: s.map, x: s.px, z: s.pz, yaw };
+    }
+    this.bike.position.set(s?.px ?? 0, 0, s?.pz ?? 0);
+    this.bike.rotation.set(0, yaw, 0.14);
+    this.audio.sfx.click();
+    this.syncParkedBike();
+    if (save && s) this.persist(s);
+  }
+
+  private updateBike(dt: number, moved: number, speed: number): void {
+    const s = this.state;
+    if (!s) return;
+    const riding = this.rideBike && !!s.flags['has_bike'];
+    this.mountHop = Math.max(0, this.mountHop - dt);
+    if (riding) {
+      this.pedalT += dt * (moved > 0 ? speed * 1.9 : 2.2);
+      const wheelSpin = (moved > 0 ? speed : 0) * dt / 0.315;
+      for (const w of this.bikeWheels) w.rotation.x += wheelSpin;
+      if (this.bikeCrank) this.bikeCrank.rotation.x = this.pedalT;
+      const bob = moved > 0 ? 0.16 + Math.sin(this.pedalT * 2) * 0.012 : 0.16;
+      const hop = this.mountHop > 0 ? Math.sin((1 - this.mountHop / 0.26) * Math.PI) * 0.22 : 0;
+      this.player.position.y = bob + hop;
+      this.bike.position.y = -0.16;
+    } else {
+      for (const w of this.bikeWheels) w.rotation.x *= Math.exp(-dt * 6);
+      this.bike.position.y = 0;
+    }
+  }
+
   private findTarget(): Target | null {
     if (!this.state || !this.world) return null;
     const s = this.state;
@@ -1177,6 +1274,13 @@ class Game {
     for (const g of map.garden ?? []) {
       const d = Math.hypot(g.x + 0.5 - s.px, g.z + 0.5 - s.pz);
       if (d < bestD) { bestD = d; best = { type: 'garden', plot: g }; }
+    }
+    if (s.flags['has_bike'] && !this.rideBike) {
+      const park = this.bikePark();
+      if (park.map === map.id) {
+        const d = Math.hypot(park.x - s.px, park.z - s.pz);
+        if (d < Math.min(bestD, 1.9)) { bestD = d; best = { type: 'bike' }; }
+      }
     }
     return best;
   }
@@ -1352,7 +1456,10 @@ class Game {
   private tryInteract(): void {
     if (this.mode !== 'world' || !this.state) return;
     const t = this.findTarget();
-    if (!t) return;
+    if (!t) {
+      if (this.rideBike) this.dismountBike();
+      return;
+    }
     void this.interact(t);
   }
 
@@ -1400,6 +1507,10 @@ class Game {
     }
     if (t.type === 'garden') {
       await this.interactGarden(t.plot);
+      return;
+    }
+    if (t.type === 'bike') {
+      this.mountBike();
       return;
     }
     this.mode = 'dialog';
@@ -1566,7 +1677,9 @@ class Game {
           const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : item === 'potion' ? 'Potion' : 'Puki Bike';
           this.audio.sfx.buy();
           this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
+          if (item === 'bike') this.overlays.showToast(i18nT('Puki Bike parked beside your Home!'));
           this.overlays.updateHud(s);
+          this.syncParkedBike();
           this.persist(s);
         },
         () => this.closeMenu(),
@@ -1639,8 +1752,8 @@ class Game {
     }
 
     const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const bike = running && !!s.flags['has_bike'];
-    const speed = bike ? 8.2 : running ? 6.2 : 4.2;
+    const riding = this.rideBike && !!s.flags['has_bike'];
+    const speed = riding ? (running ? 8.8 : 6.6) : running ? 6.2 : 4.2;
     let moved = 0;
     if (mx !== 0 || mz !== 0) {
       const dx = mx * speed * dt;
@@ -1651,13 +1764,34 @@ class Game {
       if (canStand(map, s.px, nz) && !this.blockedByNpc(map, s.px, nz)) { s.pz = nz; moved += Math.abs(dz); }
       this.player.rotation.y = Math.atan2(mx, mz);
       this.walkT += dt * speed * 1.6;
-      const sw = Math.sin(this.walkT);
-      const amp = running ? 1.15 : 0.75;
-      this.legs[0].rotation.x = sw * 0.7 * amp;
-      this.legs[1].rotation.x = -sw * 0.7 * amp;
-      this.arms[0].rotation.x = -sw * 0.55 * amp;
-      this.arms[1].rotation.x = sw * 0.55 * amp;
-      this.player.rotation.x = running ? 0.07 : 0.02;
+      if (riding) {
+        this.pedalT += dt * speed * 1.9;
+        const ped = Math.sin(this.pedalT);
+        this.legs[0].rotation.x = -0.95 + ped * 0.55;
+        this.legs[1].rotation.x = -0.95 - ped * 0.55;
+        this.arms[0].rotation.x = -1.05;
+        this.arms[1].rotation.x = -1.05;
+        this.arms[0].rotation.z = 0.08;
+        this.arms[1].rotation.z = -0.08;
+        this.player.rotation.x = running ? 0.1 : 0.05;
+      } else {
+        const sw = Math.sin(this.walkT);
+        const amp = running ? 1.15 : 0.75;
+        this.legs[0].rotation.x = sw * 0.7 * amp;
+        this.legs[1].rotation.x = -sw * 0.7 * amp;
+        this.arms[0].rotation.x = -sw * 0.55 * amp;
+        this.arms[1].rotation.x = sw * 0.55 * amp;
+        this.arms[0].rotation.z = 0;
+        this.arms[1].rotation.z = 0;
+        this.player.rotation.x = running ? 0.07 : 0.02;
+      }
+    } else if (riding) {
+      const ped = Math.sin(this.pedalT);
+      this.legs[0].rotation.x = -0.95 + ped * 0.12;
+      this.legs[1].rotation.x = -0.95 - ped * 0.12;
+      this.arms[0].rotation.x = -1.05;
+      this.arms[1].rotation.x = -1.05;
+      this.player.rotation.x *= Math.exp(-dt * 12);
     } else {
       const damp = Math.exp(-dt * 12);
       for (const limb of [...this.legs, ...this.arms]) limb.rotation.x *= damp;
@@ -1666,14 +1800,17 @@ class Game {
       this.arms[0].rotation.z = 0.05 + idle;
       this.arms[1].rotation.z = -0.05 - idle;
     }
-    this.fovTarget = bike && moved > 0 ? 60 : running && moved > 0 ? 56 : 52;
+    this.fovTarget = riding && moved > 0 ? (running ? 62 : 58) : running && moved > 0 ? 56 : 52;
 
-    this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * (running ? 0.07 : 0.04) : 0, s.pz);
+    const footBob = moved > 0 ? Math.abs(Math.sin(this.walkT)) * (running ? 0.07 : 0.04) : 0;
+    this.player.position.set(s.px, riding ? this.player.position.y : footBob, s.pz);
+    this.updateBike(dt, moved, speed);
     if (moved > 0) {
       this.footAccum += moved;
-      if (this.footAccum > 0.34) {
+      const dustGap = riding ? 0.22 : 0.34;
+      if (this.footAccum > dustGap) {
         this.footAccum = 0;
-        this.spawnDust(s.px, s.pz, map.region === 'frostpeak' ? 0xeaf6ff : map.region === 'tidal' ? 0xf0dfb8 : map.region === 'ember' ? 0x7a6a5c : 0xc9b98a);
+        this.spawnDust(s.px, s.pz, map.region === 'frostpeak' ? 0xeaf6ff : map.region === 'tidal' ? 0xf0dfb8 : map.region === 'ember' ? 0x7a6a5c : 0xc9b98a, riding ? 1.7 : 1);
       }
     }
 
@@ -1733,7 +1870,7 @@ class Game {
         this.stepAccum += moved;
         if (this.stepAccum >= 0.55) {
           this.stepAccum = 0;
-          if (Math.random() < (bike ? 0.09 : 0.14)) {
+          if (Math.random() < (riding ? 0.09 : 0.14)) {
             void this.startBattle();
             return;
           }
@@ -1749,8 +1886,12 @@ class Game {
           ? i18nT('[E] Read sign')
           : t.type === 'hidden'
             ? i18nT('[E] Inspect sparkle')
-            : this.gardenPrompt(t.plot.x, t.plot.z);
+            : t.type === 'bike'
+              ? i18nT('[E] Ride Puki Bike')
+              : this.gardenPrompt(t.plot.x, t.plot.z);
       this.overlays.setPrompt(text);
+    } else if (riding) {
+      this.overlays.setPrompt(i18nT('[E] Park bike'));
     } else if (this.nearWater()) {
       this.overlays.setPrompt(i18nT('[F] Fish'));
     } else {
@@ -1807,6 +1948,7 @@ class Game {
   private doWarp(warp: WarpDef): void {
     const s = this.state;
     if (!s) return;
+    if (this.rideBike) this.dismountBike(true, false);
     this.keys.clear();
     this.overlays.setPrompt(null);
     const fromRegion = getMap(s.map).region;
@@ -1822,6 +1964,7 @@ class Game {
   private async transitionToRegion(warp: WarpDef): Promise<void> {
     const s = this.state;
     if (!s) return;
+    if (this.rideBike) this.dismountBike(true, false);
     this.mode = 'transition';
     this.keys.clear();
     this.dragging = false;
@@ -1904,6 +2047,7 @@ class Game {
     if (!npc && !forcedEnemy && !mapHasEncounters(mapId)) return { blackout: false };
     const activeIdx = firstAliveIndex(s.party);
     if (activeIdx < 0) return { blackout: false };
+    if (this.rideBike) this.dismountBike(true, false);
     this.mode = 'battle';
     this.keys.clear();
     this.dragging = false;
@@ -2683,13 +2827,13 @@ class Game {
     return { blackout };
   }
 
-  private spawnDust(x: number, z: number, color: number): void {
+  private spawnDust(x: number, z: number, color: number, scale = 1): void {
     const slot = this.footFx.find((f) => f.life <= 0);
     if (!slot) return;
     slot.life = 0.45;
     slot.mesh.visible = true;
     slot.mesh.position.set(x + (Math.random() - 0.5) * 0.25, 0.08, z + (Math.random() - 0.5) * 0.25);
-    slot.mesh.scale.setScalar(0.7 + Math.random() * 0.6);
+    slot.mesh.scale.setScalar((0.7 + Math.random() * 0.6) * scale);
     (slot.mesh.material as THREE.MeshBasicMaterial).color.setHex(color);
     (slot.mesh.material as THREE.MeshBasicMaterial).opacity = 0.6;
     slot.vel.set((Math.random() - 0.5) * 0.5, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.5);
@@ -2722,6 +2866,7 @@ class Game {
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
       if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
+      if (this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
       this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);
       if (this.mode === 'world') this.updateNpcTags(); else this.overlays.setNpcTags([]);
       this.renderFrame(this.worldScene, this.camera);
