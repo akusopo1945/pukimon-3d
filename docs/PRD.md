@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.3.1 · Status: active prototype
+Version 2.3.2 · Status: active prototype
 
 ## 1. Vision
 
@@ -279,6 +279,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Respawn:** blackout/faint now resets `bikePark` to `HOME_BIKE_PARK` when the player owns the bike, so the bike returns beside Home in Palmwind Town instead of staying on the route/cave where the player fainted.
 - **Fallback sync:** `bikePark()` writes the home fallback back into `state.bikePark` when stored park data is missing/invalid, keeping saves consistent.
 - **Docs/PWA:** service worker cache `pukimon3d-v30`; version 2.3.1.
+
+## 5.34 Cave door blocking & night schedule fix (v2.3.2)
+
+- **Root cause:** cave NPCs (Scout Nela, Scout Fen) followed the outdoor night schedule. `computeNightSpot()` picked the walkable tile adjacent to the nearest warp, so at night they stood in front of the 1-tile cave exit and blocked it (`blockedByNpc` radius 0.55).
+- **Fix (`src/engine/world.ts`):** night relocation now skips cave maps entirely; `computeNightSpot()` searches walkable tiles near the NPC's base and excludes all tiles on or adjacent to any warp.
+- **Door safety (`src/main.ts`):** `blockedByNpc()` never blocks warp tiles, so NPCs cannot seal a doorway.
+- **Lower floors (`src/data/dungeons.ts`):** `DEEP_ROWS` no longer has a decorative dead-end right door; Scout Fen's dialog now points to the south door back up.
+- **i18n:** new Scout Fen line in ID/JV.
+- **Docs/PWA:** service worker cache `pukimon3d-v31`; version 2.3.2.
 
 ## 7. Technical architecture
 

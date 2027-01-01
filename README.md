@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 2.3.1
+- **Version:** 2.3.2
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally

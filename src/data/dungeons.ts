@@ -171,6 +171,8 @@ const DEEP_ROWS = [
   '###########D############',
 ];
 
+const LOWER_ROWS = DEEP_ROWS.map((r, z) => (z === 17 ? r.slice(0, 21) + '.' + r.slice(22) : r));
+
 export function generateMossyCaveB2(): MapDef {
   return {
     id: 'mossycave_b2',
@@ -178,7 +180,7 @@ export function generateMossyCaveB2(): MapDef {
     region: 'mosswood',
     music: 'mosswood',
     cave: true,
-    rows: DEEP_ROWS,
+    rows: LOWER_ROWS,
     warps: [
       { x: 11, z: 19, to: 'mossycave', toX: 21, toZ: 18, label: 'Mossy Cave' },
     ],
@@ -204,7 +206,7 @@ export function generateMossyCaveB2(): MapDef {
         x: 4,
         z: 17,
         color: 0x8f5bb8,
-        dialog: ['The door on the far right leads to the lower floor.', 'Deep Warden Mire waits by the old roots.'],
+        dialog: ['The south door leads back up to the main cave.', 'Deep Warden Mire waits by the old roots.'],
       },
     ],
     signs: [{ x: 12, z: 1, text: 'MOSSY CAVE B2 — Deep roots, deeper shadows.' }],
@@ -231,7 +233,7 @@ export function generateEmberMineB2(): MapDef {
     region: 'ember',
     music: 'ember',
     cave: true,
-    rows: DEEP_ROWS,
+    rows: LOWER_ROWS,
     warps: [
       { x: 11, z: 19, to: 'embermine', toX: 21, toZ: 18, label: 'Ember Mine' },
     ],
@@ -337,7 +339,7 @@ export function generateFrostHollowB2(): MapDef {
     region: 'frostpeak',
     music: 'frostpeak',
     cave: true,
-    rows: DEEP_ROWS,
+    rows: LOWER_ROWS,
     warps: [
       { x: 11, z: 19, to: 'frosthollow', toX: 21, toZ: 18, label: 'Frost Hollow' },
     ],

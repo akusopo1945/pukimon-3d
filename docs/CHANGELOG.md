@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.3.2 — Cave exit blocked by NPC fix
+
+- **Night schedule:** cave NPCs no longer follow the outdoor night relocation; previously `computeNightSpot()` sent Scout Nela/Scout Fen to the tile in front of the cave exit, blocking it. Night spots now stay near the NPC's base and never pick tiles on or adjacent to a warp.
+- **Door safety:** warp tiles are exempt from NPC collision blocking.
+- **Lower floors:** removed the non-functional decorative right door from shared `DEEP_ROWS`; Scout Fen's dialog now mentions the south door back to the main cave (EN/ID/JV).
+- **Docs/PWA:** service worker cache `pukimon3d-v31`; version 2.3.2.
+
+
 ## v2.3.1 — Bike respawn fix
 
 - **Respawn:** blacking out now returns the owned Puki Bike to its park spot beside Home in Palmwind Town (`HOME_BIKE_PARK`), even if it was parked in another map or the player was riding it.

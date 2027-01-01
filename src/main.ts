@@ -2010,6 +2010,9 @@ class Game {
   }
 
   private blockedByNpc(map: ReturnType<typeof getMap>, x: number, z: number): boolean {
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    if (map.warps.some((w) => w.x === tx && w.z === tz)) return false;
     for (const npc of map.npcs) {
       const pos = this.world?.npcPos(npc.id) ?? { x: npc.x + 0.5, z: npc.z + 0.5 };
       if (Math.hypot(pos.x - x, pos.z - z) < 0.55) return true;

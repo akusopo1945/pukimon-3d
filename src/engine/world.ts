@@ -805,22 +805,25 @@ export class World {
 
   private computeNightSpot(n: NpcRuntime): { x: number; z: number } {
     if (n.nightSpot) return n.nightSpot;
+    const bx = Math.floor(n.baseX);
+    const bz = Math.floor(n.baseZ);
+    const nearWarp = (tx: number, tz: number) => this.map.warps.some((w) => Math.abs(w.x - tx) <= 1 && Math.abs(w.z - tz) <= 1);
     let best: { x: number; z: number } | null = null;
     let bestD = Infinity;
-    for (const w of this.map.warps) {
-      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
-        const tx = w.x + dx;
-        const tz = w.z + dz;
-        if (!this.walkableTile(tx, tz)) continue;
-        const d = Math.hypot(tx + 0.5 - n.baseX, tz + 0.5 - n.baseZ);
-        if (d < bestD) { bestD = d; best = { x: tx + 0.5, z: tz + 0.5 }; }
+    for (let r = 1; r <= 5; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const tx = bx + dx;
+          const tz = bz + dz;
+          if (!this.walkableTile(tx, tz) || !canStand(this.map, tx + 0.5, tz + 0.5, 0.3) || nearWarp(tx, tz)) continue;
+          if (this.npcRuntimes.some((o) => o !== n && Math.hypot(o.x - (tx + 0.5), o.z - (tz + 0.5)) < 0.9)) continue;
+          const d = Math.hypot(tx + 0.5 - n.baseX, tz + 0.5 - n.baseZ);
+          if (d < bestD) { bestD = d; best = { x: tx + 0.5, z: tz + 0.5 }; }
+        }
       }
     }
-    if (!best) {
-      const cx = Math.floor(this.map.rows[0].length / 2);
-      const cz = Math.floor(this.map.rows.length / 2);
-      best = this.walkableTile(cx, cz) ? { x: cx + 0.5, z: cz + 0.5 } : { x: n.baseX, z: n.baseZ };
-    }
+    if (!best) best = { x: n.baseX, z: n.baseZ };
     n.nightSpot = best;
     return best;
   }
@@ -885,8 +888,8 @@ export class World {
       n.reactCd = Math.max(0, n.reactCd - dt);
       n.chatCd = Math.max(0, n.chatCd - dt);
 
-      // night schedule for outdoor wanderers
-      if (n.isWanderer && n.nightSeen !== this.night) {
+      // night schedule for outdoor wanderers (caves have no day/night schedule)
+      if (n.isWanderer && !this.map.cave && n.nightSeen !== this.night) {
         n.nightSeen = this.night;
         if (n.chatWith) { n.chatWith.chatWith = null; n.chatWith = null; n.chatT = 0; }
         if (this.night) {
@@ -976,7 +979,7 @@ export class World {
           }
         } else {
           n.timer -= dt;
-          const wantsNight = this.night && !n.stationary;
+          const wantsNight = this.night && !n.stationary && !this.map.cave;
           if (active && n.timer <= 0 && !playerNear && n.actT <= 0) {
             if (wantsNight) {
               if (!n.atNightSpot) {
