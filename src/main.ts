@@ -1249,7 +1249,9 @@ class Game {
   private bikePark(): { map: string; x: number; z: number; yaw: number } {
     const p = this.state?.bikePark;
     if (p && MAPS[p.map] && this.canRideInto(p.map) && canStand(getMap(p.map), p.x, p.z)) return p;
-    return { ...HOME_BIKE_PARK };
+    const home = { ...HOME_BIKE_PARK };
+    if (this.state) this.state.bikePark = home;
+    return home;
   }
 
   private canRideInto(mapId: string): boolean {
@@ -2232,6 +2234,7 @@ class Game {
 
     if (res.blackout) {
       this.audio.sfx.sadTrombone();
+      if (s.flags['has_bike']) s.bikePark = { ...HOME_BIKE_PARK };
       this.enterWorld('center', 5.5, 6.5);
       this.overlays.showToast('Your Pukimon were healed.');
     } else {

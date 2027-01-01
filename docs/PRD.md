@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.3.0 · Status: active prototype
+Version 2.3.1 · Status: active prototype
 
 ## 1. Vision
 
@@ -273,6 +273,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Clean screen:** `html.gamepad-active` is toggled on connection; CSS hides `.touch-controls` while active. Connecting shows a toast; disconnecting clears focus. `handleGamepad` runs every frame for all modes.
 - **i18n:** `Gamepad connected — touch controls hidden.` in ID/JV.
 - **Docs/PWA:** service worker cache `pukimon3d-v29`; version 2.3.0.
+
+## 5.33 Bike respawn fix (v2.3.1)
+
+- **Respawn:** blackout/faint now resets `bikePark` to `HOME_BIKE_PARK` when the player owns the bike, so the bike returns beside Home in Palmwind Town instead of staying on the route/cave where the player fainted.
+- **Fallback sync:** `bikePark()` writes the home fallback back into `state.bikePark` when stored park data is missing/invalid, keeping saves consistent.
+- **Docs/PWA:** service worker cache `pukimon3d-v30`; version 2.3.1.
 
 ## 7. Technical architecture
 

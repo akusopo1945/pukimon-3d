@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.3.1 — Bike respawn fix
+
+- **Respawn:** blacking out now returns the owned Puki Bike to its park spot beside Home in Palmwind Town (`HOME_BIKE_PARK`), even if it was parked in another map or the player was riding it.
+- **Fallback sync:** invalid/missing `bikePark` data falls back to the home spot and updates saved state.
+- **Docs/PWA:** service worker cache `pukimon3d-v30`; version 2.3.1.
+
+
 ## v2.3.0 — Gamepad support & clean screen
 
 - **Gamepad module (`src/ui/gamepad.ts`):** `GamepadTracker` polls the first connected standard gamepad for movement, camera, button edges and repeated UI navigation edges; spatial focus helpers navigate menus, starter selection, battle menus, dialogs and fishing timing overlays.
