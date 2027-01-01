@@ -27,7 +27,7 @@ npm run build      # typecheck + build dist/
 
 Before committing:
 
-1. `npm test` — bundles `tests/run.ts` with rolldown and runs data/logic tests: all maps rows/warps/signs/hidden/fast travel, cave dungeons, content counts, economy/tower/quests/achievements, save slots/backups/export/import, settings/i18n parity, battle/weather/friendship/capture/sturdy, bike model, PWA manifest/icons/SW.
+1. `npm test` — bundles `tests/run.ts` with rolldown and runs data/logic tests: all maps rows/warps/signs/hidden/fast travel, cave dungeons, content counts, economy/tower/quests/achievements, save slots/backups/export/import, settings/pad config/i18n parity, battle/weather/friendship/capture/sturdy, bike model, PWA manifest/icons/SW.
 2. `npm run build` — strict TypeScript + Vite production build.
 3. If possible, manual browser smoke test: New Game → starter → move → encounter → battle → catch → save/continue, cave entry, sightline challenge, rematch, quest claim, a11y/key remap, mobile touch, gamepad.
 4. Public check after deploy: fetch the live URL and confirm the new asset hash returns HTTP 200 (service worker cache is versioned; hard refresh if stale).

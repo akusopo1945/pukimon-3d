@@ -1,3 +1,5 @@
+import { PAD_ACTIONS, normalizePadSettings, type PadAction, type PadSettings } from './settings';
+
 export type NavDir = 'up' | 'down' | 'left' | 'right';
 
 export interface PadSnapshot {
@@ -6,36 +8,71 @@ export interface PadSnapshot {
   moveY: number;
   camX: number;
   camY: number;
-  edges: Set<number>;
+  actions: Set<PadAction>;
   uiEdges: Set<NavDir>;
 }
 
-const DEAD = 0.22;
-const UI_DEAD = 0.55;
-const FOCUSABLE = 'button:not([disabled]), [role="button"]:not([aria-disabled="true"]), select:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]), [role="button"]:not([aria-disabled="true"]), select:not([disabled]), input:not([disabled]):not([type="hidden"]):not([readonly]), textarea:not([disabled]):not([readonly]), a[href], [tabindex]:not([tabindex="-1"])';
+
+type VibrationPad = Gamepad & {
+  vibrationActuator?: { playEffect?: (type: string, params: Record<string, number>) => Promise<unknown> };
+};
 
 export class GamepadTracker {
   private prev: boolean[] = [];
   private navDir: NavDir | null = null;
   private navHold = 0;
   private navNext = 0;
+  private cfg: PadSettings = normalizePadSettings(null);
+  private activePad: Gamepad | null = null;
+
+  setSettings(settings: PadSettings): void {
+    this.cfg = normalizePadSettings(settings);
+  }
+
+  rumble(strong: number, weak: number, duration: number): void {
+    if (!this.cfg.rumble) return;
+    const act = (this.activePad as VibrationPad | null)?.vibrationActuator;
+    if (!act?.playEffect) return;
+    const clamp = (v: number) => Math.max(0, Math.min(1, v));
+    try {
+      const res = act.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: Math.max(20, duration),
+        strongMagnitude: clamp(strong),
+        weakMagnitude: clamp(weak),
+      });
+      if (res && typeof (res as Promise<unknown>).catch === 'function') void (res as Promise<unknown>).catch(() => {});
+    } catch { /* ignore */ }
+  }
 
   poll(dt: number): PadSnapshot {
-    const empty: PadSnapshot = { connected: false, moveX: 0, moveY: 0, camX: 0, camY: 0, edges: new Set(), uiEdges: new Set() };
+    const empty: PadSnapshot = { connected: false, moveX: 0, moveY: 0, camX: 0, camY: 0, actions: new Set(), uiEdges: new Set() };
     if (typeof navigator === 'undefined' || !navigator.getGamepads) {
       this.prev = [];
       this.navDir = null;
+      this.activePad = null;
       return empty;
     }
+    const pads = navigator.getGamepads();
     let pad: Gamepad | null = null;
-    for (const p of navigator.getGamepads()) {
-      if (p && p.connected) { pad = p; break; }
+    if (this.cfg.controller >= 0) {
+      const want = pads[this.cfg.controller];
+      if (want && want.connected) pad = want;
     }
+    if (!pad) {
+      for (const p of pads) {
+        if (p && p.connected) { pad = p; break; }
+      }
+    }
+    this.activePad = pad;
     if (!pad) {
       this.prev = [];
       this.navDir = null;
       return empty;
     }
+    const dead = this.cfg.deadzone;
+    const uiDead = Math.min(0.85, Math.max(0.45, dead + 0.3));
     const press = (i: number) => !!pad!.buttons[i]?.pressed;
     const down = pad.buttons.map((b) => !!b.pressed);
     const edges = new Set<number>();
@@ -43,11 +80,15 @@ export class GamepadTracker {
       if (down[i] && !this.prev[i]) edges.add(i);
     }
     this.prev = down;
+    const actions = new Set<PadAction>();
+    for (const a of PAD_ACTIONS) {
+      if (edges.has(this.cfg.buttons[a.key])) actions.add(a.key);
+    }
 
     const ax = pad.axes[0] ?? 0;
     const ay = pad.axes[1] ?? 0;
-    let moveX = Math.abs(ax) > DEAD ? ax : 0;
-    let moveY = Math.abs(ay) > DEAD ? -ay : 0;
+    let moveX = Math.abs(ax) > dead ? ax : 0;
+    let moveY = Math.abs(ay) > dead ? -ay : 0;
     if (press(14)) moveX -= 1;
     if (press(15)) moveX += 1;
     if (press(12)) moveY += 1;
@@ -56,14 +97,14 @@ export class GamepadTracker {
     moveY = Math.max(-1, Math.min(1, moveY));
     const rx = pad.axes[2] ?? 0;
     const ry = pad.axes[3] ?? 0;
-    const camX = Math.abs(rx) > DEAD ? rx : 0;
-    const camY = Math.abs(ry) > DEAD ? ry : 0;
+    const camX = Math.abs(rx) > dead ? rx : 0;
+    const camY = Math.abs(ry) > dead ? ry : 0;
 
     let want: NavDir | null = null;
-    if (press(12) || (ay < -UI_DEAD && Math.abs(ay) > Math.abs(ax))) want = 'up';
-    else if (press(13) || (ay > UI_DEAD && Math.abs(ay) > Math.abs(ax))) want = 'down';
-    else if (press(14) || (ax < -UI_DEAD && Math.abs(ax) >= Math.abs(ay))) want = 'left';
-    else if (press(15) || (ax > UI_DEAD && Math.abs(ax) >= Math.abs(ay))) want = 'right';
+    if (press(12) || (ay < -uiDead && Math.abs(ay) > Math.abs(ax))) want = 'up';
+    else if (press(13) || (ay > uiDead && Math.abs(ay) > Math.abs(ax))) want = 'down';
+    else if (press(14) || (ax < -uiDead && Math.abs(ax) >= Math.abs(ay))) want = 'left';
+    else if (press(15) || (ax > uiDead && Math.abs(ax) >= Math.abs(ay))) want = 'right';
     const uiEdges = new Set<NavDir>();
     if (want !== this.navDir) {
       this.navDir = want;
@@ -79,7 +120,7 @@ export class GamepadTracker {
         this.navNext = this.navHold + 0.13;
       }
     }
-    return { connected: true, moveX, moveY, camX, camY, edges, uiEdges };
+    return { connected: true, moveX, moveY, camX, camY, actions, uiEdges };
   }
 }
 
@@ -202,6 +243,14 @@ export function activateFocused(): boolean {
         ok.click();
         return true;
       }
+    }
+    return false;
+  }
+  if (el instanceof HTMLTextAreaElement) {
+    const ok = el.closest('.overlay')?.querySelector<HTMLButtonElement>('[data-ok]');
+    if (ok) {
+      ok.click();
+      return true;
     }
     return false;
   }

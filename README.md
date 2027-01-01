@@ -5,7 +5,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://pukimon.indo.dev
-- **Version:** 2.4.0
+- **Version:** 2.5.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [Audit](docs/AUDIT.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -30,7 +30,7 @@ npm run preview  # serve dist/
 | `B` | Open bag: view items, use Potion/Evolution Stone, manage held items (remappable) |
 | `P` | Show / hide follower (tuck Pukimon into / pop out of bag) (remappable) |
 | `H` | Hide / show the on-screen hint bar (remappable) |
-| Gamepad | Left stick/D-pad move & UI navigate · right stick camera · A interact/confirm/advance · B back/bag · X fish/advance · Y hint · LB journal · Select/Back map · Start menu |
+| Gamepad | Left stick/D-pad move & UI navigate · right stick camera · A interact/confirm/advance · B back/bag · X fish/advance · Y hint · LB journal · Select/Back map · Start menu · rumble on hits/catches; controller select, deadzone and button remap in Settings → Controls |
 | `J` | Quest journal |
 | `Tab` | World map (current map overview) |
 | `N` | Mute / unmute music & SFX |
@@ -65,7 +65,8 @@ npm run preview  # serve dist/
 21. **Nursery & Tutor:** leave two Pukimon with **Breeder Nia** in Your Home, walk around to hatch an egg (inherits a move, boosted shiny chance); **Move Tutor Odo** in the Puki Center relearns forgotten moves for 250 coins. **Berry** can be held and auto-heals 20 HP when HP drops below 1/3. Menu also has **Export/Import Settings** and a timestamped auto-save indicator; trainers now switch on type disadvantage and use potions.
 22. **Shop & economy balance:** Shopkeeper Mira sells Puki Orbs (100), Great Orbs (300), Potions (150), Berries (80), Power Bands (600), Guard Shells (600) and the Puki Bike (1500). Wild wins give 12 coins per enemy level (+25 with Pickup), trainer battles give 1.5× XP, rematch coin bonuses cap at 3×, and the Battle Tower / side quests / daily minigame pay more to match the added sinks.
 23. **Mobile & fullscreen:** starting a New Game or Continue enters fullscreen automatically (Fullscreen API with webkit fallback; HUD has a fullscreen toggle button). Coarse-pointer devices get a redesigned virtual gamepad — large analog stick on the left, primary Interact button plus Fish/Bag/Pet arc on the right, duplicate Menu/Hint buttons removed — compact horizontal party chips, safe-area-aware HUD/dialogs/battle cards, touch controls hidden during dialogs, pinch-to-zoom camera, and larger mobile menus/buttons. `viewport-fit=cover` supports notched screens.
-24. **Gamepad support:** plug in a standard controller (D-pad/left stick to move and navigate menus, right stick to orbit the camera, A confirm/interact, B back/bag, X fish/advance, Y hint, LB journal, Select/Back map, Start menu). Menus, starter pick, dialog, battle and fishing timing all work with the pad via spatial focus highlighting. While a gamepad is connected, mobile touch controls are hidden automatically for a clean full-screen view.
+24. **Gamepad support:** plug in a standard controller (D-pad/left stick to move and navigate menus, right stick to orbit the camera, A confirm/interact, B back/bag, X fish/advance, Y hint, LB journal, Select/Back map, Start menu). Menus, starter pick, dialog, battle and fishing timing all work with the pad via spatial focus highlighting. While a gamepad is connected, mobile touch controls are hidden automatically for a clean full-screen view. Settings → Controls lets you pick the active controller, toggle rumble (hits, crits, captures, encounters), tune stick deadzone and remap all gamepad actions; settings export/import includes pad config.
+25. **Stability & internal modals:** WebGL startup retries safer renderer options (antialias off, low-power) and shows a localized reload screen instead of crashing when context creation fails; context loss pauses rendering and recovers on restore. Copy/paste of save/settings JSON and nickname entry use internal modals (clipboard buttons, gamepad-navigable) — no native `window.prompt`.
 
 ## Content
 
@@ -76,7 +77,7 @@ npm run preview  # serve dist/
 - **Regions (5):** Palmwind (town, route, pond, center, home), Mosswood, Ember Ridge, Tidal Shore, Frostpeak.
 - **Quests & medals:** 11 side quests (Journal) and 10 achievements/medals; 3 medals unlock the Propeller Hat.
 - **Not yet realized:** trading/link battles, online accounts/cloud saves, global leaderboards, and other roadmap items are listed in [docs/AUDIT.md](docs/AUDIT.md).
-- **Automated tests:** `npm test` runs `tests/run.ts` (map/dungeon validation, i18n, save/export, battle logic, PWA assets); CI runs it before build.
+- **Automated tests:** `npm test` runs `tests/run.ts` (map/dungeon validation, i18n, save/export, settings/pad config, battle logic, PWA assets); CI runs it before build.
 - **Maps (15):** 5 small Palmwind maps + 4 generated 64×64 regions (Mosswood, Ember Ridge, Tidal Shore, Frostpeak) with landmarks, trainers, wardens, signs, shrines and encounter tables + 6 cave dungeon floors (Mossy Cave, Mossy Cave B2, Ember Mine, Ember Mine B2, Frost Hollow, Frost Hollow B2).
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP, or held to auto-heal below 1/3 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution), Puki Bike (1500, parks beside Home; mount/dismount with E for faster travel + fewer encounters). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.
 - **Visual & animation overhaul (v0.8.0):** post-processing pipeline (bloom, color grading, vignette) with Low/Medium/High graphics quality; animated 3D title diorama with starter, trainer and clouds; living world (waving flags, chimney smoke, butterflies, circling birds, night fireflies, pulsing lava, flickering cave torches, rotating lighthouse beam, wild Pukimon wandering in tall grass); procedural character animation (tail wag, ear twitch, breathing, blinking, trainer arm swing/run lean, throw pose); battle cinematics (per-biome 3D arenas, 3D weather particles, projectile arcs, electric bolts, impact rings, crit zoom, hit-stop, dynamic camera); expressive SVG portraits (hurt/happy/faint), battle HUD slide-ins, typewriter battle/dialog text, iris region transitions, animated title card, confetti, HP low pulse, dynamic FOV on sprint; reduces motion and respects accessibility settings.

@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.4.0
+# Audit Implementasi — PUKIMON 3D v2.5.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.4.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.5.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -15,7 +15,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Ekonomi | 7 item toko (`orb 100`, `greatorb 300`, `potion 150`, `berry 80`, `band 600`, `shell 600`, `bike 1500`), relearn 250 | `src/game/economy.ts` |
 | Dunia | Day/night, encounter malam, cuaca, fishing, hidden sparkle, garden, bike, fast travel, nursery/egg, move tutor, minigame harian | `src/main.ts`, `src/engine/world.ts` |
 | UI/UX | Save 3 slot + 2 backup, `.puki`/JSON export-import, Box (sort/search/preset/drag-drop), Journal, World Map, i18n EN/ID/JV, a11y, key remap, quality preset | `src/ui/overlays.ts`, `settings.ts`, `i18n.ts` |
-| Platform | PWA offline cache + icon PNG 192/512/maskable, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch, `npm test` di CI | `public/sw.js`, `public/manifest.webmanifest`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts`, `tests/run.ts` |
+| Platform | PWA offline cache + icon PNG 192/512/maskable, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch + rumble/pilih controller/remap/deadzone, fallback WebGL + pemulihan context loss, modal internal, `npm test` di CI | `public/sw.js`, `public/manifest.webmanifest`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts`, `src/ui/settings.ts`, `src/main.ts`, `tests/run.ts` |
 | Perbaikan v2.3.x | Bike kembali ke samping Home saat respawn; NPC gua tidak memblokir pintu; pintu kanan palsu lantai bawah dihapus | `src/main.ts`, `src/engine/world.ts`, `src/data/dungeons.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
@@ -31,15 +31,17 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Tuning ekonomi/level lanjutan | Parsial | Angka sudah dipusatkan di `economy.ts`, belum ada laporan tuning berbasis data. |
 | Polish animasi lanjutan | Berkelanjutan | Bergantung feedback browser; belum ada daftar backlog khusus. |
 
-## 3. Mekanisme parsial / celah kecil (status v2.4.0)
+## 3. Mekanisme parsial / celah kecil (status v2.5.0)
 
-1. **Gamepad belum punya fitur lanjutan.**
-   - Hanya membaca controller pertama (`src/ui/gamepad.ts:31-34`), tanpa rumble, tanpa remap tombol gamepad, tanpa pengaturan deadzone.
-   - Navigasi UI, dialog, battle, fishing, dan auto-hide tombol mobile sudah jalan.
-2. **Prompt clipboard masih memakai dialog native browser.**
-   - Label sudah diterjemahkan ID/JV (`src/main.ts`), tetapi masih `window.prompt`, bukan modal internal.
-3. **Penyimpanan lokal saja.**
+1. **Penyimpanan lokal saja.**
    - Pindah perangkat/browser tidak membawa save kecuali export/import manual `.puki`/JSON.
+2. **QA browser manual dan tuning lanjutan** masih berupa backlog (lihat bagian 5).
+
+### Sudah diselesaikan di v2.5.0
+
+- **WebGL resilience:** renderer mencoba opsi fallback (`antialias: false`, `low-power`); jika semua gagal tampil overlay lokal + Reload, bukan uncaught error. `webglcontextlost`/`webglcontextrestored` menjeda dan memulihkan render + kualitas.
+- **Gamepad polish:** rumble (`vibrationActuator`), pilih controller (`pukimon3d_pad`), deadzone 8–60%, remap 8 aksi, UI di Settings → Controls dan Pause Menu, ikut export/import settings (v2).
+- **Modal internal:** `showCopyModal` dan `promptTextarea` menggantikan seluruh `window.prompt` clipboard; dukungan navigasi/aktivasi gamepad untuk textarea.
 
 ### Sudah diselesaikan di v2.4.0
 
@@ -68,8 +70,8 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 
 ## 5. Rekomendasi prioritas berikutnya
 
-1. **Gamepad polish** — rumble, pilih controller, remap/deadzone.
-2. **Modal input internal** — ganti `window.prompt` fallback dengan `promptText`.
+1. ~~**Gamepad polish**~~ — selesai di v2.5.0.
+2. ~~**Modal input internal**~~ — selesai di v2.5.0.
 3. **QA browser manual** — checklist dan evidence untuk desktop/mobile/gamepad.
 4. **Tuning ekonomi/level** — kumpulkan data sesi dan seimbangkan kurva.
 5. **Backlog fitur besar** — trading/link battle, cloud save, leaderboard global, region/dungeon baru.

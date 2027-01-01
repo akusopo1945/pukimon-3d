@@ -1,4 +1,4 @@
-const CACHE = 'pukimon3d-v32';
+const CACHE = 'pukimon3d-v33';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './og-image.jpg', './fonts/fredoka-latin.woff2'];
 
 self.addEventListener('install', (event) => {

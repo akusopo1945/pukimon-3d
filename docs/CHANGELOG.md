@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.5.0 — Gamepad polish, internal modals & WebGL resilience
+
+- **WebGL startup resilience:** renderer creation retries fallback options (`antialias: false`, `powerPreference: 'low-power'`); if all fail, a localized fallback overlay with Reload is shown instead of an uncaught `THREE.WebGLRenderer` error. `webglcontextlost` prevents default, pauses rendering, and `webglcontextrestored` reapplies quality settings. Toasts for context lost/restored in EN/ID/JV.
+- **Gamepad polish (`src/ui/gamepad.ts`, `src/ui/settings.ts`):** rumble via `vibrationActuator.playEffect` on encounters, hits/crits, player damage, capture success/fail (toggleable); selectable active controller (`pukimon3d_pad`) with auto fallback; deadzone slider (8–60%); remappable actions (Confirm/Interact, Back/Bag, Special/Fish, Hint, Pet, Journal, Map, Menu); gamepad config included in settings export/import (v2).
+- **Internal modals (`src/ui/overlays.ts`):** replaced all `window.prompt` clipboard fallbacks with internal copy/paste modals (`showCopyModal`, `promptTextarea`) with Copy/Paste/OK/Cancel, clipboard fallback to manual select, and gamepad focus/activate support for textareas. Nickname uses the existing internal `promptText`.
+- **Gamepad settings UI:** title Settings → Controls and Pause Menu → Accessibility & Controls now include Gamepad section (controller, rumble, deadzone, button remap).
+- **i18n:** new strings for gamepad settings, modals and WebGL fallback in EN/ID/JV.
+- **Tests:** pad defaults, normalization, export/import roundtrip, and new i18n keys covered in `tests/run.ts`.
+- **Docs/PWA:** README/PRD/AUDIT/CHANGELOG updated; service worker cache `pukimon3d-v33`; version 2.5.0.
+
 ## v2.4.0 — Audit follow-up
 
 - **Frostpeak integration:** `explore4` now requires visiting Frostpeak (Five Corners / Visit all five regions); `warden_trio` now requires Warden Bora (Warden Quartet / Defeat all four region Wardens); added `guardian_frost` quest (Warden Bora + Hollow Guard Soren, Evolution Stone + 2 Great Orbs + 550 coins). ID/JV translations added.

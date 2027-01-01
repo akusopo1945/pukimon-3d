@@ -26,7 +26,7 @@ import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
 import { DAILY_MINIGAME_COINS, PICKUP_BONUS, RELEARN_COST, REMATCH_COIN_CAP, TRAINER_XP_MULT, WILD_COIN_PER_LEVEL, shopPrice, type ShopItemId } from './game/economy';
 import { isTowerBoss, loadTowerBoard, recordTowerStreak, towerReward, towerTeam } from './game/tower';
-import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap } from './ui/settings';
+import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
   SAVE_SLOTS,
@@ -155,6 +155,8 @@ class Game {
   private footAccum = 0;
   private a11y: A11ySettings = loadA11y();
   private keyMap: KeyMap = loadKeys();
+  private padSettings: PadSettings = loadPadSettings();
+  private contextLost = false;
   private sightCooldown = 0;
   private pad = new GamepadTracker();
   private padSnap: PadSnapshot | null = null;
@@ -167,11 +169,10 @@ class Game {
   private pedalT = 0;
   private mountHop = 0;
 
-  constructor() {
-    const canvas = document.getElementById('game') as HTMLCanvasElement;
+  constructor(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer) {
     const uiRoot = document.getElementById('ui') as HTMLElement;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = renderer;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -242,6 +243,17 @@ class Game {
     this.worldScene.add(this.bike);
 
     this.overlays = new Overlays(uiRoot);
+    this.pad.setSettings(this.padSettings);
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      this.overlays?.showToast(i18nT('Graphics context lost — restoring...'));
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.applyQuality(this.quality);
+      this.overlays?.showToast(i18nT('Graphics restored.'));
+    });
     this.overlays.setFast(this.fast);
     this.overlays.setHintHidden(this.hintHidden);
     this.battleUI = new BattleUI(uiRoot);
@@ -277,6 +289,7 @@ class Game {
   private applyQuality(q: GraphicsQuality): void {
     this.quality = q;
     saveQuality(q);
+    if (this.contextLost) return;
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
     this.renderer.shadowMap.enabled = q !== 'low';
@@ -286,6 +299,7 @@ class Game {
   }
 
   private renderFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    if (this.contextLost) return;
     if (this.quality === 'low') {
       this.renderer.render(scene, camera);
       return;
@@ -644,6 +658,7 @@ class Game {
         onAudio: (cfg) => { this.audio.applySettings(cfg); },
         onA11y: (cfg) => { this.a11y = cfg; saveA11y(cfg); applyA11y(cfg); },
         onKeys: (keys) => { this.keyMap = keys; saveKeys(keys); this.overlays.setKeyHints(keys); },
+        onPad: (cfg) => { this.padSettings = cfg; savePadSettings(cfg); this.pad.setSettings(cfg); },
         onQuality: (q) => { this.applyQuality(q); },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
@@ -674,6 +689,7 @@ class Game {
       this.audio.getSettings(),
       this.a11y,
       this.keyMap,
+      this.padSettings,
       this.quality,
       this.fast,
       this.petHidden,
@@ -682,34 +698,30 @@ class Game {
   }
 
   private copySettings(): void {
-    const json = exportSettings();
-    const fallback = () => window.prompt(i18nT('Copy your settings JSON:'), json);
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(json).then(
-        () => this.overlays.showToast('Settings copied to clipboard!'),
-        fallback,
-      );
-    } else fallback();
+    void this.overlays.showCopyModal('Copy your settings JSON:', exportSettings());
   }
 
   private pasteSettings(): void {
-    const raw = window.prompt(i18nT('Paste settings JSON:'));
-    if (!raw) return;
-    const cfg = importSettings(raw);
-    if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
-    this.a11y = cfg.a11y;
-    applyA11y(cfg.a11y);
-    this.keyMap = cfg.keys;
-    this.overlays.setKeyHints(cfg.keys);
-    this.applyQuality(cfg.quality);
-    this.fast = cfg.fast;
-    this.battleUI.setFast(cfg.fast);
-    this.overlays.setFast(cfg.fast);
-    this.petHidden = cfg.petHidden;
-    this.hintHidden = cfg.hintHidden;
-    this.overlays.setHintHidden(cfg.hintHidden);
-    this.updateFollower();
-    this.overlays.showToast('Settings imported!');
+    void this.overlays.promptTextarea('Paste settings JSON:', i18nT('Paste settings JSON:')).then((raw) => {
+      if (!raw) return;
+      const cfg = importSettings(raw);
+      if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
+      this.a11y = cfg.a11y;
+      applyA11y(cfg.a11y);
+      this.keyMap = cfg.keys;
+      this.overlays.setKeyHints(cfg.keys);
+      this.padSettings = cfg.pad;
+      this.pad.setSettings(cfg.pad);
+      this.applyQuality(cfg.quality);
+      this.fast = cfg.fast;
+      this.battleUI.setFast(cfg.fast);
+      this.overlays.setFast(cfg.fast);
+      this.petHidden = cfg.petHidden;
+      this.hintHidden = cfg.hintHidden;
+      this.overlays.setHintHidden(cfg.hintHidden);
+      this.updateFollower();
+      this.overlays.showToast('Settings imported!');
+    });
   }
 
   private onNewGame(): void {
@@ -977,30 +989,24 @@ class Game {
         },
         onExport: () => {
           if (!this.state) return;
-          const json = exportSave(this.state);
-          const fallback = () => window.prompt(i18nT('Copy your save JSON:'), json);
-          if (navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(json).then(
-              () => this.overlays.showToast('Save copied to clipboard!'),
-              fallback,
-            );
-          } else fallback();
+          void this.overlays.showCopyModal('Copy your save JSON:', exportSave(this.state));
         },
         onImport: () => {
-          const raw = window.prompt(i18nT('Paste save JSON:'));
-          if (!raw) return;
-          const s = importSave(raw);
-          if (!s || !MAPS[s.map]) {
-            this.overlays.showToast('Invalid save data.');
-            return;
-          }
-          this.state = s;
-          this.persist(s);
-          this.dayTime = s.timeOfDay ?? 0.3;
-          this.camYaw = s.camYaw ?? 0;
-          this.closeMenu();
-          this.enterWorld(s.map, s.px, s.pz);
-          this.overlays.showToast(i18nT('Save imported into Slot {slot}!', { slot: this.activeSlot }));
+          void this.overlays.promptTextarea('Paste save JSON:', i18nT('Paste save JSON:')).then((raw) => {
+            if (!raw) return;
+            const s = importSave(raw);
+            if (!s || !MAPS[s.map]) {
+              this.overlays.showToast('Invalid save data.');
+              return;
+            }
+            this.state = s;
+            this.persist(s);
+            this.dayTime = s.timeOfDay ?? 0.3;
+            this.camYaw = s.camYaw ?? 0;
+            this.closeMenu();
+            this.enterWorld(s.map, s.px, s.pz);
+            this.overlays.showToast(i18nT('Save imported into Slot {slot}!', { slot: this.activeSlot }));
+          });
         },
         onClose: () => this.closeMenu(),
         onJournal: () => {
@@ -1141,6 +1147,11 @@ class Game {
           saveKeys(keys);
           this.overlays.setKeyHints(keys);
         },
+        onPad: (cfg) => {
+          this.padSettings = cfg;
+          savePadSettings(cfg);
+          this.pad.setSettings(cfg);
+        },
         onQuality: (q) => {
           this.applyQuality(q);
         },
@@ -1159,6 +1170,7 @@ class Game {
       this.activeSlot,
       this.a11y,
       this.keyMap,
+      this.padSettings,
       this.quality,
       this.fast,
       this.petHidden,
@@ -1789,22 +1801,22 @@ class Game {
     if (this.mode === 'world') {
       if (pad.camX !== 0) this.camYaw -= pad.camX * 2.4 * dt;
       if (pad.camY !== 0) this.camPitch = Math.min(1.15, Math.max(0.22, this.camPitch + pad.camY * 1.6 * dt));
-      if (pad.edges.has(0)) this.tryInteract();
-      else if (pad.edges.has(1)) this.openBag();
-      else if (pad.edges.has(2)) void this.startFishing();
-      else if (pad.edges.has(3)) this.toggleHint();
-      else if (pad.edges.has(4)) this.setPetHidden(!this.petHidden);
-      else if (pad.edges.has(5)) this.openJournal();
-      else if (pad.edges.has(8)) this.openMap();
-      else if (pad.edges.has(9)) this.openMenu();
+      if (pad.actions.has('confirm')) this.tryInteract();
+      else if (pad.actions.has('back')) this.openBag();
+      else if (pad.actions.has('special')) void this.startFishing();
+      else if (pad.actions.has('hint')) this.toggleHint();
+      else if (pad.actions.has('pet')) this.setPetHidden(!this.petHidden);
+      else if (pad.actions.has('journal')) this.openJournal();
+      else if (pad.actions.has('map')) this.openMap();
+      else if (pad.actions.has('menu')) this.openMenu();
       return;
     }
     if (this.mode === 'dialog') {
-      if (pad.edges.has(0) || pad.edges.has(2)) padAdvance();
+      if (pad.actions.has('confirm') || pad.actions.has('special')) padAdvance();
       return;
     }
     if (this.mode === 'fishing') {
-      if (pad.edges.has(0) || pad.edges.has(2)) padAdvance();
+      if (pad.actions.has('confirm') || pad.actions.has('special')) padAdvance();
       return;
     }
     if (this.mode === 'transition') return;
@@ -1812,13 +1824,13 @@ class Game {
       if ((dir === 'left' || dir === 'right') && adjustFocused(dir === 'left' ? -1 : 1)) continue;
       moveFocus(dir);
     }
-    if (pad.edges.has(0)) {
+    if (pad.actions.has('confirm')) {
       if (!activateFocused() && this.mode === 'battle') padAdvance();
-    } else if (pad.edges.has(2)) {
+    } else if (pad.actions.has('special')) {
       if (this.mode === 'battle') padAdvance();
-    } else if (pad.edges.has(1)) {
+    } else if (pad.actions.has('back')) {
       clickBack();
-    } else if (pad.edges.has(9)) {
+    } else if (pad.actions.has('menu')) {
       if (this.mode === 'menu') this.closeMenu();
     }
     ensureGamepadFocus();
@@ -2172,6 +2184,7 @@ class Game {
     this.overlays.setPrompt(null);
     this.overlays.hideHud();
     this.audio.sfx.encounter();
+    this.pad.rumble(0.35, 0.25, 120);
     this.audio.startMusic('battle');
 
     let enemy: PukiInst;
@@ -2717,6 +2730,8 @@ class Game {
       this.shake(lastCrit || lastEff > 1 ? 0.45 : 0.22);
       this.audio.sfx.hit(lastEff);
       if (lastEff > 1) this.audio.sfx.bonk();
+      this.pad.rumble(lastCrit ? 0.9 : lastEff > 1 ? 0.7 : 0.45, lastCrit ? 0.6 : lastEff > 1 ? 0.45 : 0.25, lastCrit ? 240 : 130);
+      if (targetSide === 'player') this.pad.rumble(0.8, 0.5, 180);
       await bs.knockback(targetSide);
       await bs.hurt(targetSide);
       const targetObj = targetSide === 'enemy' ? enemy : p;
@@ -2882,6 +2897,7 @@ class Game {
           await sleep(240);
           if (tryCapture(enemy, choice === 'greatorb' ? 1.6 : 1)) {
             this.audio.sfx.catchOk();
+            this.pad.rumble(0.3, 0.6, 260);
             this.audio.sfx.giggle();
             this.overlays.confetti();
             if (s.stats) s.stats.catches += 1;
@@ -2900,6 +2916,7 @@ class Game {
             break;
           }
           this.audio.sfx.catchFail();
+          this.pad.rumble(0.5, 0.2, 110);
           await bui.message(`${enemyName()} ${i18nT('broke free!')}`);
         } else if (choice === 'potion') {
           if (s.bag.potion <= 0) continue;
@@ -3122,4 +3139,34 @@ class Game {
   };
 }
 
-new Game();
+function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer | null {
+  const attempts: THREE.WebGLRendererParameters[] = [
+    { canvas, antialias: true },
+    { canvas, antialias: false },
+    { canvas, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false },
+  ];
+  for (const params of attempts) {
+    try {
+      return new THREE.WebGLRenderer(params);
+    } catch { /* try fallback options */ }
+  }
+  return null;
+}
+
+function showWebGLFallback(uiRoot: HTMLElement): void {
+  const el = document.createElement('div');
+  el.className = 'overlay webgl-fallback';
+  el.innerHTML = `<div class="panel" style="max-width:480px;text-align:center">
+    <div class="menu-head"><h2>${i18nT('3D graphics unavailable')}</h2></div>
+    <p class="sub" style="margin:8px 0 14px;color:#c8d6e6">${i18nT('WebGL could not start. Close other 3D tabs or extensions that block WebGL, then reload.')}</p>
+    <div class="menu-actions" style="justify-content:center"><button class="btn" data-reload>${i18nT('Reload')}</button></div>
+  </div>`;
+  el.querySelector<HTMLButtonElement>('[data-reload]')!.onclick = () => location.reload();
+  uiRoot.append(el);
+}
+
+const bootCanvas = document.getElementById('game') as HTMLCanvasElement;
+const bootUi = document.getElementById('ui') as HTMLElement;
+const bootRenderer = createRenderer(bootCanvas);
+if (bootRenderer) new Game(bootCanvas, bootRenderer);
+else showWebGLFallback(bootUi);

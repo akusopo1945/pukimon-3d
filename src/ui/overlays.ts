@@ -9,7 +9,7 @@ import { icon } from './icons';
 import { QUESTS } from '../game/quests';
 import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
-import { KEY_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap } from './settings';
+import { KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
 
 export interface TitleCallbacks {
@@ -20,6 +20,7 @@ export interface TitleCallbacks {
   onAudio: (settings: AudioSettings) => void;
   onA11y: (settings: A11ySettings) => void;
   onKeys: (keys: KeyMap) => void;
+  onPad: (pad: PadSettings) => void;
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
@@ -55,6 +56,7 @@ export interface MenuCallbacks {
   onAudio: (settings: AudioSettings) => void;
   onA11y: (settings: A11ySettings) => void;
   onKeys: (keys: KeyMap) => void;
+  onPad: (pad: PadSettings) => void;
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
@@ -73,6 +75,39 @@ const hintText = (k: KeyMap) =>
     interact: keyLabel(k.interact), fish: keyLabel(k.fish), bag: keyLabel(k.bag), pet: keyLabel(k.pet), journal: keyLabel(k.journal),
     map: keyLabel(k.map), sound: keyLabel(k.sound), hint: keyLabel(k.hint), menu: keyLabel(k.menu),
   });
+
+const escAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function padSettingsHtml(pad: PadSettings): string {
+  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+  const opts: string[] = [`<option value="-1" ${pad.controller < 0 ? 'selected' : ''}>${t('Auto (first connected)')}</option>`];
+  const seen = new Set<number>();
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i];
+    if (!p || !p.connected) continue;
+    seen.add(i);
+    const label = p.id.length > 28 ? p.id.slice(0, 28) + '…' : p.id;
+    opts.push(`<option value="${i}" ${pad.controller === i ? 'selected' : ''}>${t('Controller {n}', { n: i + 1 })} · ${escAttr(label)}</option>`);
+  }
+  if (pad.controller >= 0 && !seen.has(pad.controller)) {
+    opts.push(`<option value="${pad.controller}" selected>${t('Controller {n}', { n: pad.controller + 1 })}</option>`);
+  }
+  return `
+    <h3>${t('Gamepad')}</h3>
+    <div class="settings-grid">
+      <label class="setting-row">${t('Controller')}</label>
+      <select class="quality-select" data-pad-controller>${opts.join('')}</select>
+      <label class="setting-row"><input type="checkbox" data-pad-rumble ${pad.rumble ? 'checked' : ''}> ${t('Rumble')}</label>
+      <label class="setting-row">${t('Deadzone')} <span class="sub" data-pad-dz-label>${Math.round(pad.deadzone * 100)}%</span></label>
+      <input type="range" min="8" max="60" step="1" value="${Math.round(pad.deadzone * 100)}" data-pad-deadzone>
+    </div>
+    <div class="key-grid">
+      ${PAD_ACTIONS.map((a) => `
+        <label class="key-row">${t(a.label)}
+          <select data-pad-btn="${a.key}">${PAD_BUTTON_OPTIONS.map((o) => `<option value="${o.index}" ${pad.buttons[a.key] === o.index ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+        </label>`).join('')}
+    </div>`;
+}
 
 export class Overlays {
   private toastWrap: HTMLElement;
@@ -121,6 +156,7 @@ export class Overlays {
     audio: AudioSettings,
     a11y: A11ySettings,
     keys: KeyMap,
+    pad: PadSettings,
     quality: GraphicsQuality,
     fast: boolean,
     petHidden: boolean,
@@ -135,6 +171,7 @@ export class Overlays {
     let curAudio = { ...audio };
     let curA11y = { ...a11y };
     let curKeys = { ...keys };
+    let curPad: PadSettings = { ...pad, buttons: { ...pad.buttons } };
     let curQuality = quality;
     let curFast = fast;
     let curPetHidden = petHidden;
@@ -242,6 +279,7 @@ export class Overlays {
                     <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${curKeys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
                   </label>`).join('')}
               </div>
+              ${padSettingsHtml(curPad)}
             </details>
             <div class="menu-actions">
               <button class="btn alt" data-export-settings>${t('Export Settings')}</button>
@@ -256,7 +294,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.4.0' })}</p>
+              <p>${t('Version {v}', { v: '2.5.0' })}</p>
             </div>
           </div>`;
       }
@@ -354,6 +392,24 @@ export class Overlays {
           curKeys = { ...curKeys, [sel.dataset.key as keyof KeyMap]: sel.value };
           cb.onKeys(curKeys);
         };
+      });
+      const applyPad = (next: PadSettings) => { curPad = next; cb.onPad(next); };
+      const padCtrl = el.querySelector<HTMLSelectElement>('[data-pad-controller]');
+      if (padCtrl) padCtrl.onchange = () => applyPad({ ...curPad, controller: Number(padCtrl.value) });
+      const padRumble = el.querySelector<HTMLInputElement>('[data-pad-rumble]');
+      if (padRumble) padRumble.onchange = () => applyPad({ ...curPad, rumble: padRumble.checked });
+      const padDz = el.querySelector<HTMLInputElement>('[data-pad-deadzone]');
+      if (padDz) {
+        const applyDz = () => {
+          const out = el.querySelector<HTMLElement>('[data-pad-dz-label]');
+          if (out) out.textContent = `${padDz.value}%`;
+          applyPad({ ...curPad, deadzone: Number(padDz.value) / 100 });
+        };
+        padDz.oninput = applyDz;
+        padDz.onchange = applyDz;
+      }
+      el.querySelectorAll<HTMLSelectElement>('[data-pad-btn]').forEach((sel) => {
+        sel.onchange = () => applyPad({ ...curPad, buttons: { ...curPad.buttons, [sel.dataset.padBtn as PadAction]: Number(sel.value) } });
       });
       el.querySelector<HTMLButtonElement>('[data-export-settings]')?.addEventListener('click', () => cb.onExportSettings());
       el.querySelector<HTMLButtonElement>('[data-import-settings]')?.addEventListener('click', () => cb.onImportSettings());
@@ -764,7 +820,7 @@ export class Overlays {
     render();
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high', fast = false, petHidden = false): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, pad: PadSettings, quality: GraphicsQuality = 'high', fast = false, petHidden = false): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -835,6 +891,7 @@ export class Overlays {
                 <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
               </label>`).join('')}
           </div>
+          ${padSettingsHtml(pad)}
         </details>
         <div class="menu-actions">
           <button class="btn alt" data-map>${icon('map', 14)} ${t('Map')}</button>
@@ -929,6 +986,27 @@ export class Overlays {
           cb.onKeys(next);
         };
       });
+      const padCtrl = panel.querySelector<HTMLSelectElement>('[data-pad-controller]');
+      if (padCtrl) padCtrl.onchange = () => { pad = { ...pad, controller: Number(padCtrl.value) }; cb.onPad(pad); };
+      const padRumble = panel.querySelector<HTMLInputElement>('[data-pad-rumble]');
+      if (padRumble) padRumble.onchange = () => { pad = { ...pad, rumble: padRumble.checked }; cb.onPad(pad); };
+      const padDz = panel.querySelector<HTMLInputElement>('[data-pad-deadzone]');
+      if (padDz) {
+        const applyDz = () => {
+          const out = panel.querySelector<HTMLElement>('[data-pad-dz-label]');
+          if (out) out.textContent = `${padDz.value}%`;
+          pad = { ...pad, deadzone: Number(padDz.value) / 100 };
+          cb.onPad(pad);
+        };
+        padDz.oninput = applyDz;
+        padDz.onchange = applyDz;
+      }
+      panel.querySelectorAll<HTMLSelectElement>('[data-pad-btn]').forEach((sel) => {
+        sel.onchange = () => {
+          pad = { ...pad, buttons: { ...pad.buttons, [sel.dataset.padBtn as PadAction]: Number(sel.value) } };
+          cb.onPad(pad);
+        };
+      });
       panel.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => cb.onMap();
       panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
       panel.querySelector<HTMLButtonElement>('[data-ach]')!.onclick = () => cb.onAchievements();
@@ -1017,6 +1095,71 @@ export class Overlays {
       this.root.append(el);
       inp.focus();
       inp.select();
+    });
+  }
+
+  showCopyModal(title: string, text: string): Promise<void> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:560px">
+        <div class="menu-head"><h2>${tr(title)}</h2></div>
+        <textarea class="text-input text-area" data-text readonly rows="7" style="width:100%;margin:10px 0;resize:vertical"></textarea>
+        <div class="menu-actions"><button class="btn" data-copy>${t('Copy')}</button><button class="btn alt" data-close>${t('Done')}</button></div>
+      </div>`;
+      const ta = el.querySelector<HTMLTextAreaElement>('[data-text]')!;
+      ta.value = text;
+      const finish = () => { el.remove(); resolve(); };
+      el.querySelector<HTMLButtonElement>('[data-close]')!.onclick = finish;
+      el.querySelector<HTMLButtonElement>('[data-copy]')!.onclick = () => {
+        const ok = () => this.showToast(t('Copied!'));
+        const legacy = () => {
+          ta.focus();
+          ta.select();
+          try {
+            if (document.execCommand('copy')) ok();
+            else this.showToast(t('Copy failed — select the text and copy manually.'));
+          } catch {
+            this.showToast(t('Copy failed — select the text and copy manually.'));
+          }
+        };
+        if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(text).then(ok, legacy);
+        else legacy();
+      };
+      this.root.append(el);
+    });
+  }
+
+  promptTextarea(title: string, placeholder = ''): Promise<string | null> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'overlay';
+      el.innerHTML = `<div class="panel" style="max-width:560px">
+        <div class="menu-head"><h2>${tr(title)}</h2></div>
+        <textarea class="text-input text-area" data-text rows="7" placeholder="${escAttr(placeholder)}" style="width:100%;margin:10px 0;resize:vertical"></textarea>
+        <div class="menu-actions"><button class="btn alt" data-cancel>${t('Cancel')}</button><button class="btn alt" data-paste>${t('Paste')}</button><button class="btn" data-ok>${t('OK')}</button></div>
+      </div>`;
+      const ta = el.querySelector<HTMLTextAreaElement>('[data-text]')!;
+      const finish = (v: string | null) => { el.remove(); resolve(v); };
+      el.querySelector<HTMLButtonElement>('[data-ok]')!.onclick = () => finish(ta.value.trim() || null);
+      el.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick = () => finish(null);
+      el.querySelector<HTMLButtonElement>('[data-paste]')!.onclick = () => {
+        if (!navigator.clipboard?.readText) {
+          this.showToast(t('Clipboard unavailable — paste manually.'));
+          ta.focus();
+          return;
+        }
+        void navigator.clipboard.readText().then(
+          (v) => { ta.value = v; ta.focus(); },
+          () => { this.showToast(t('Clipboard unavailable — paste manually.')); ta.focus(); },
+        );
+      };
+      ta.onkeydown = (e) => {
+        if (e.key === 'Escape') finish(null);
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) finish(ta.value.trim() || null);
+      };
+      this.root.append(el);
+      ta.focus();
     });
   }
 

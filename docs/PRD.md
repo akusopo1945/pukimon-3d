@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.4.0 · Status: active prototype
+Version 2.5.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -340,6 +340,15 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 - **Tests/CI:** `tests/run.ts` bundled by rolldown and run via `npm test`; covers maps/warps/signs, dungeons, content counts, economy/tower/quests/achievements, save/backup/export, settings/i18n parity, battle/friendship/weather/capture/sturdy, bike model, PWA manifest/icons/SW. GitHub Actions runs `npm test` before build.
 - **Docs/PWA:** service worker cache `pukimon3d-v32`; version 2.4.0.
 
+## 5.36 Gamepad polish, internal modals & WebGL resilience (v2.5.0)
+
+- **WebGL resilience (`src/main.ts`):** `createRenderer()` tries `antialias: true`, `antialias: false`, then low-power without major performance caveat; if all fail, `showWebGLFallback()` renders a localized message + Reload button in `#ui` instead of throwing. `webglcontextlost` calls `preventDefault()`, sets `contextLost` (pauses `renderFrame`/`applyQuality`), and `webglcontextrestored` reapplies quality; toasts announce lost/restored.
+- **Gamepad config (`src/ui/settings.ts`):** `PadSettings { deadzone, controller, rumble, buttons }` persisted in `pukimon3d_pad`; `PAD_ACTIONS` (confirm, back, special, hint, pet, journal, map, menu), `PAD_BUTTON_OPTIONS` (0–15), `DEFAULT_PAD_BUTTONS` (0,1,2,3,4,5,8,9), `normalizePadSettings` clamps deadzone 0.08–0.6. Exported settings schema v2 includes `pad`; v1 imports normalize to defaults.
+- **Gamepad runtime (`src/ui/gamepad.ts`):** `GamepadTracker` selects configured controller index or first connected, derives logical `actions` from remapped physical edges, uses configurable deadzone (UI threshold = clamp(deadzone+0.3, 0.45, 0.85)), and exposes `rumble(strong, weak, ms)` via `vibrationActuator.playEffect('dual-rumble', ...)` respecting the rumble toggle. Main hooks rumble on encounter, damage hits/crits, player damage, capture success/fail.
+- **Gamepad settings UI (`src/ui/overlays.ts`):** shared `padSettingsHtml()` rendered in Title → Settings → Controls and Pause Menu → Accessibility & Controls: controller select (Auto + connected pads), Rumble checkbox, deadzone range with live %, and 8 action remap selects. Callbacks `onPad` persist and reconfigure tracker live.
+- **Internal modals:** `showCopyModal(title, text)` shows readonly textarea + Copy (clipboard API with `execCommand` fallback) + Done; `promptTextarea(title, placeholder)` shows textarea + Cancel/Paste/OK (clipboard readText with manual fallback). All four `window.prompt` fallbacks removed from `src/main.ts`; `activateFocused()` supports textarea via `[data-ok]`, and readonly fields are skipped in focus navigation.
+- **Tests/docs/PWA:** `tests/run.ts` covers pad defaults/export/import and new i18n keys; service worker cache `pukimon3d-v33`; version 2.5.0.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -359,6 +368,7 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 ## 9. Roadmap & implementation audit
 
 - **Not yet realized:** trading/link battles, online accounts/cloud saves, global leaderboards, more regions/dungeons, manual browser QA pass, economy/level balance tuning, further animation polish from browser feedback.
-- **Partial mechanisms:** gamepad lacks rumble/remapping/deadzone UI and supports one pad; `window.prompt` fallback strings are translated but still native browser prompts; friendship and Frostpeak integration are now complete.
+- **Partial mechanisms:** storage is local-only (manual `.puki`/JSON export/import); everything else from the previous partial list is resolved.
 - **Resolved in v2.4.0:** friendship Bond bonus; Frostpeak in `explore4` + `warden_trio` + new `guardian_frost` quest; PNG/maskable PWA icons; prompt fallback i18n; committed `tests/run.ts` + `npm test` + CI.
+- **Resolved in v2.5.0:** WebGL startup fallback + context-loss recovery; gamepad rumble, controller selection, deadzone and button remap with settings UI/export; internal copy/paste modals replacing `window.prompt`.
 - Full evidence, file references and prioritized gaps: [AUDIT.md](AUDIT.md).

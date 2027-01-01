@@ -15,7 +15,7 @@ import { towerReward, towerTeam, isTowerBoss, TOWER_BOSS_EVERY } from '../src/ga
 import { QUESTS, claimQuests } from '../src/game/quests';
 import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/achievements';
 import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
-import { exportSettings, importSettings, loadFast } from '../src/ui/settings';
+import { DEFAULT_PAD_BUTTONS, exportSettings, importSettings, loadFast, loadPadSettings, savePadSettings } from '../src/ui/settings';
 
 const store = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -168,6 +168,13 @@ const cfg = importSettings(j);
 assert(!!cfg && cfg.lang === 'jv' && getLang() === 'jv', 'import lang');
 assert(importSettings(JSON.stringify({ v: 1, lang: 'xx' }))!.lang === 'en', 'invalid lang fallback');
 assert(loadFast() === false, 'settings defaults');
+assert(loadPadSettings().deadzone === 0.22 && loadPadSettings().buttons.confirm === 0 && loadPadSettings().controller === -1, 'pad defaults');
+savePadSettings({ deadzone: 0.4, controller: 2, rumble: false, buttons: { ...DEFAULT_PAD_BUTTONS, confirm: 3 } });
+const jp = exportSettings();
+assert(jp.includes('"controller":2'), 'export pad');
+const cfgp = importSettings(jp);
+assert(!!cfgp && cfgp.pad.deadzone === 0.4 && cfgp.pad.buttons.confirm === 3 && cfgp.pad.rumble === false, 'import pad');
+savePadSettings({ ...loadPadSettings(), deadzone: 0.22, controller: -1, rumble: true, buttons: { ...DEFAULT_PAD_BUTTONS } });
 setLang('en');
 
 const strings = new Set<string>();
@@ -180,7 +187,7 @@ for (const m of Object.values(MAPS)) {
 }
 for (const q of QUESTS) { strings.add(q.title); strings.add(q.desc); }
 for (const a of ACHIEVEMENTS) { strings.add(a.title); strings.add(a.desc); }
-const extraKeys = ['Fullscreen', 'Exit Fullscreen', 'Move', 'Gamepad connected — touch controls hidden.', 'Copy your save JSON:', 'Paste save JSON:', 'Copy your settings JSON:', 'Paste settings JSON:', 'Five Corners', 'Visit all five regions.', 'Guardian of Frostpeak', 'Defeat Warden Bora and Hollow Guard Soren.', 'Warden Quartet', 'Defeat all four region Wardens.', 'CRITICAL!', 'SUPER EFFECTIVE!', 'NOT VERY EFFECTIVE...', 'STURDY!', '{n} HIT KO!', 'DRAINED HP!', 'BURN!', 'POISON!', 'PARALYZED!', 'ASLEEP!', 'WEATHER BOOST!', 'CLUTCH!', 'FIRST!', 'Daily win! +200 coins, +2 Berries', 'It costs 250 coins per lesson.', 'Need {n} coins for a lesson.'];
+const extraKeys = ['Fullscreen', 'Exit Fullscreen', 'Move', 'Gamepad connected — touch controls hidden.', 'Copy your save JSON:', 'Paste save JSON:', 'Copy your settings JSON:', 'Paste settings JSON:', 'Five Corners', 'Visit all five regions.', 'Guardian of Frostpeak', 'Defeat Warden Bora and Hollow Guard Soren.', 'Warden Quartet', 'Defeat all four region Wardens.', 'CRITICAL!', 'SUPER EFFECTIVE!', 'NOT VERY EFFECTIVE...', 'STURDY!', '{n} HIT KO!', 'DRAINED HP!', 'BURN!', 'POISON!', 'PARALYZED!', 'ASLEEP!', 'WEATHER BOOST!', 'CLUTCH!', 'FIRST!', 'Daily win! +200 coins, +2 Berries', 'It costs 250 coins per lesson.', 'Need {n} coins for a lesson.', 'Confirm / Interact', 'Back / Bag', 'Special / Fish', 'Gamepad', 'Controller', 'Rumble', 'Deadzone', 'Auto (first connected)', 'Controller {n}', 'Copy', 'Paste', 'Done', 'Copied!', 'Copy failed — select the text and copy manually.', 'Clipboard unavailable — paste manually.', '3D graphics unavailable', 'WebGL could not start. Close other 3D tabs or extensions that block WebGL, then reload.', 'Reload', 'Graphics context lost — restoring...', 'Graphics restored.'];
 for (const k of extraKeys) strings.add(k);
 for (const lang of ['id', 'jv'] as const) {
   setLang(lang);
