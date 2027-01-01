@@ -40,33 +40,28 @@ Before committing:
 - Findings are recorded in `docs/RE-FINDINGS.md`.
 - Boundary: use findings only to understand mechanics/formats; never copy original maps, sprites, scripts, names, or binaries into this repo. All shipped content is original.
 
-## 5. Public deployment (VPS Altare)
+## 5. Public deployment (GitHub Pages + custom domain)
 
-The VPS runs a container (PID 1 = tini, no systemd); persistence uses `tmux`.
+Live site: **https://pukimon.indo.dev** (repo `akusopo1945/pukimon-3d`, branch `master`).
+
+- Push ke `master` memicu `.github/workflows/pages.yml`: `npm ci` → `npm run build` → deploy `dist/` ke GitHub Pages.
+- `public/CNAME` berisi `pukimon.indo.dev`; DNS CNAME di OpenIndo: `pukimon.indo.dev` → `akusopo1945.github.io`.
+- `https_enforced` aktif (HTTPS + cert Let's Encrypt untuk `pukimon.indo.dev`).
+- `dist/` tetap git-ignored; jangan commit hasil build.
+- Detail setup, verifikasi, rollback, dan troubleshooting: [GITHUB_PAGES.md](GITHUB_PAGES.md).
+
+Hosting lama (VPS Altare `tmux` + `altr tunnel 8080`) sudah tidak dipakai. Matikan bila masih jalan:
 
 ```bash
-# 1. Build
-cd /root/game/pukimon-3d && npm run build
-
-# 2. Static server (port 8080, localhost only)
-tmux new -d -s pukimon-web 'python3 -m http.server 8080 --bind 127.0.0.1 --directory /root/game/pukimon-3d/dist'
-
-# 3. Public HTTPS tunnel (Altare quick tunnel)
-tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
+tmux kill-session -t pukimon-tunnel
+tmux kill-session -t pukimon-web
 ```
-
-- Current URL: https://t-tvnq5v9j.go.altare.global (quick tunnel keeps the same address when restarted).
-- `altr` is logged in as the VPS user; `altr tunnel ls` shows the tunnel.
-- Rebuilds are picked up automatically by the static server; no restart needed for `dist/` changes.
-- If a tmux session dies: `tmux ls`, then recreate the missing session with the commands above.
-- Custom domain options: `altr tunnel 8080 --name pukimon3d --domain game.example.com` (Altare Plus) or Cloudflare Tunnel using `cloudflared` (already installed). Never commit tunnel/API tokens.
-- Optional access protection: `altr tunnel 8080 --auth user:pass`.
 
 ### Troubleshooting
 
-- `502` / blank page: check `tmux ls`, `curl -I http://127.0.0.1:8080/`, restart missing session.
+- `502` / blank page (Altare lama): check `tmux ls`, `curl -I http://127.0.0.1:8080/`, restart missing session.
 - Stale content: confirm `dist/index.html` references the new hashed asset; hard refresh.
-- Port conflict: check the static server session pane with `tmux capture-pane -p -t pukimon-web`.
+- GitHub Pages / DNS / cert issues: see [GITHUB_PAGES.md](GITHUB_PAGES.md).
 
 ## 6. Save data
 

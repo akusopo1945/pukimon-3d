@@ -120,13 +120,14 @@ public/                   PWA manifest, service worker, icon, Fredoka font (OFL)
 docs/                     PRD, changelog, workflow, reverse-engineering notes
 ```
 
-## Public hosting (VPS Altare)
+## Public hosting (GitHub Pages)
 
-Two `tmux` sessions keep the site online:
+Live at **https://pukimon.indo.dev**, deployed automatically from `master` by `.github/workflows/pages.yml` (GitHub Actions → GitHub Pages). Custom domain is declared in `public/CNAME`; DNS CNAME at OpenIndo points `pukimon.indo.dev` to `akusopo1945.github.io`.
 
 ```bash
-tmux new -d -s pukimon-web 'python3 -m http.server 8080 --bind 127.0.0.1 --directory /root/game/pukimon-3d/dist'
-tmux new -d -s pukimon-tunnel 'altr tunnel 8080'
+npm run build        # verify locally
+git add -A && git commit -m "feat: ..."
+git push origin master   # triggers deploy
 ```
 
-`dist/` is rebuilt with `npm run build`; the static server serves the new files immediately. For a custom domain use `altr tunnel 8080 --name pukimon3d --domain game.example.com` (Altare Plus) or Cloudflare Tunnel with the installed `cloudflared`. See [docs/WORKFLOW.md](docs/WORKFLOW.md) for details and troubleshooting.
+See [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md) for full setup, verification, rollback, and troubleshooting (and [docs/WORKFLOW.md](docs/WORKFLOW.md) for the development workflow).
