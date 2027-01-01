@@ -213,7 +213,7 @@ export interface TrainerOptions {
   backpack?: boolean;
   cap?: boolean;
   gender?: 'male' | 'female';
-  /** 'mira' builds the Pukímon 3D trainer look (female: Mira canonical Meadow; male: matching counterpart). */
+  /** 'mira' builds the Pukímon 3D trainer look (female: Loki, canonical Meadow; male: Ush, matching counterpart). */
   style?: 'classic' | 'mira';
 }
 
@@ -231,19 +231,26 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
   const shirtMat = mat(shirtColor).clone();
   const shirtMats: THREE.MeshStandardMaterial[] = [shirtMat];
 
-  // legs & footwear
+  // hips & legs: full thighs connect under the belt down to knees, then calves/socks/shoes
+  g.add(ellip(0.21, pants, 0, 0.54, 0, 1.8, 0.55, 0.95));
   const legL = new THREE.Group();
   const legR = new THREE.Group();
-  legL.position.set(-0.15, 0.56, 0);
-  legR.position.set(0.15, 0.56, 0);
+  legL.position.set(female ? -0.15 : -0.16, 0.56, 0);
+  legR.position.set(female ? 0.15 : 0.16, 0.56, 0);
   for (const [leg, sx] of [[legL, -1], [legR, 1]] as const) {
-    leg.add(ellip(0.12, pants, 0, female ? -0.25 : -0.29, 0, 1, female ? 0.95 : 1.15, 1.0));
-    if (female) leg.add(ellip(0.085, skin, 0, -0.38, 0, 1, 1.05, 1));
-    leg.add(ellip(0.09, 0xffffff, 0, -0.47, 0, 1, 0.8, 1));
-    leg.add(ellip(0.092, accent, 0, -0.435, 0, 1, 0.12, 1.02));
-    leg.add(ellip(0.13, shoe, 0, -0.54, 0.06, 0.95, 0.52, 1.35));
-    leg.add(ellip(0.135, sole, 0, -0.575, 0.06, 1, 0.16, 1.36));
-    leg.add(box(0.09, 0.02, 0.12, 0xffffff, 0, -0.505, 0.11));
+    // upper thigh (denim shorts for Loki, long trousers for Ush)
+    leg.add(ellip(0.125, pants, 0, female ? -0.11 : -0.10, 0, 1, female ? 1.05 : 1.15, 1.0));
+    if (female) {
+      leg.add(ellip(0.128, 0xf0a03a, 0, -0.22, 0, 1.02, 0.12, 1.02));
+      leg.add(ellip(0.095, skin, 0, -0.29, 0, 1, 1.05, 1));
+    } else {
+      leg.add(ellip(0.115, pants, 0, -0.27, 0, 1, 1.0, 1));
+    }
+    leg.add(ellip(0.093, 0xffffff, 0, -0.41, 0, 1, 0.85, 1));
+    leg.add(ellip(0.095, accent, 0, -0.375, 0, 1, 0.12, 1.02));
+    leg.add(ellip(0.13, shoe, 0, -0.49, 0.06, 0.95, 0.50, 1.35));
+    leg.add(ellip(0.135, sole, 0, -0.535, 0.06, 1, 0.16, 1.36));
+    leg.add(box(0.09, 0.02, 0.12, 0xffffff, 0, -0.455, 0.11));
     leg.userData.side = sx;
   }
   g.add(legL, legR);
@@ -309,7 +316,7 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
     }
   }
 
-  // eyes: large amber-brown for Mira, dark brown for male
+  // eyes: large amber-brown for Loki, dark brown for Ush
   const eyes: THREE.Group[] = [];
   const eyeR = female ? 0.065 : 0.055;
   const irisCol = female ? 0x8a4b22 : 0x4a3124;

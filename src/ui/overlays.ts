@@ -423,10 +423,10 @@ export class Overlays {
     el.className = 'overlay title-overlay starter-overlay';
     const card = (gender: 'male' | 'female') => {
       const female = gender === 'female';
-      const title = female ? 'Mira' : t('Male Trainer');
+      const title = female ? 'Loki' : 'Ush';
       const badge = female ? t('Female') : t('Male');
-      const desc = female ? t("Silver hair · amber eyes · red Meadow cap") : t('Short dark hair · blue trainer cap · navy pants');
-      const note = female ? t('Canonical Mira look') : t('Matching trainer');
+      const desc = female ? t('Silver hair · amber eyes · red Meadow cap') : t('Short dark hair · blue trainer cap · navy pants');
+      const note = female ? t('Canonical Loki look') : t('Matching trainer');
       const color = female ? '#e04a4a' : '#2f6fdc';
       const hair = female ? '#e9ecf2' : '#2d2622';
       const eye = female ? '#8a4b22' : '#4a3124';
@@ -460,7 +460,7 @@ export class Overlays {
     el.innerHTML = `
       <div class="panel" style="max-width:720px">
         <div class="menu-head"><h2>${t('Choose your trainer')}</h2></div>
-        <p style="color:#b8c7d8;margin:6px 0 16px">${t('Play as Mira or a male trainer. You can change outfit colors later in the menu.')}</p>
+        <p style="color:#b8c7d8;margin:6px 0 16px">${t('Play as Loki or Ush. You can change outfit colors later in the menu.')}</p>
         <div class="starter-grid char-grid">${card('female')}${card('male')}</div>
       </div>`;
     el.querySelectorAll<HTMLElement>('.char-card').forEach((c) => {

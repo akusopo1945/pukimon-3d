@@ -42,7 +42,7 @@ npm run preview  # serve dist/
 
 ## Gameplay loop
 
-1. Choose your trainer (**Mira**, chibi silver-haired red Meadow look, or a matching male trainer), then pick a starter: **Emberkit** (Fire), **Tidepup** (Water), or **Leafling** (Grass). Outfit colors remain switchable in the Pause Menu.
+1. Choose your trainer (**Loki**, chibi silver-haired red Meadow look, or **Ush**, the matching male trainer), then pick a starter: **Emberkit** (Fire), **Tidepup** (Water), or **Leafling** (Grass). Outfit colors remain switchable in the Pause Menu.
 2. Explore **5 regions** and **15 maps**: Palmwind Town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ Stillwater Pond ↔ Route 29, plus Frostpeak east of Tidal Shore. Cross-region gates play a fade-to-black cutscene, a real render-progress loading screen, and a region title card.
 3. Big regions are 64×64 tiles, rendered in 32×32 chunks with `InstancedMesh` for low draw calls. The world runs a 4-minute day/night cycle.
 4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; party holds up to 6, extra catches and hatched eggs go to the unlimited **Puki Box** (HUD shows `Party x/6 · Box n`; move Box → party in the Pause Menu).
