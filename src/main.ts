@@ -1592,7 +1592,7 @@ class Game {
       const flag = `item_${s.map}_${h.x}_${h.z}`;
       if (s.flags[flag]) return;
       s.flags[flag] = true;
-      this.audio.sfx.pop();
+      this.audio.sfx.itemFound();
       let label: string;
       if (h.item === 'coins') {
         s.coins += h.amount;
@@ -1618,7 +1618,6 @@ class Game {
       }
       this.world?.removeHidden(h.x, h.z);
       if (s.stats) s.stats.hidden += 1;
-      this.audio.sfx.confirm();
       this.showEmote('!');
       this.overlays.showToast(i18nT('Found {item}!', { item: i18nT(label) }));
       this.checkMedals(s);

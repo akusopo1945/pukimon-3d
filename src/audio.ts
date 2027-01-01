@@ -26,8 +26,14 @@ const BGM_FILES: Partial<Record<ThemeName, string>> = {
   mosswood: './bgm/nature-song.mp3',
   tidal: './bgm/nature-song.mp3',
   ember: './bgm/legend-of-rock.mp3',
-  battle: './bgm/legend-of-rock.mp3',
+  battle: './bgm/battle-bgm.mp3',
   frostpeak: './bgm/beyond-the-final-gate.mp3',
+};
+
+/** Real SFX clips; procedural tone fallback is used if a file fails to load. */
+const SFX_FILES = {
+  catchOk: './bgm/caught-a-pukimon.mp3',
+  itemFound: './bgm/yellow-item-found.mp3',
 };
 
 const BGM_BASE_VOL = 0.55;
@@ -57,6 +63,8 @@ export class GameAudio {
   private bgmTargets = new Map<string, number>();
   private bgmFadeTimer: number | null = null;
   private bgmFailed = new Set<string>();
+  private sfxTracks = new Map<string, HTMLAudioElement>();
+  private sfxFailed = new Set<string>();
 
   constructor() {
     const num = (key: string, def: number, min: number, max: number) => {
@@ -299,6 +307,22 @@ export class GameAudio {
     if (this.ctx && this.musicOn) tick();
   }
 
+  private playSfxTrack(url: string, vol = 1): boolean {
+    if (!this.sfxOn || this.sfxFailed.has(url)) return false;
+    let probe = this.sfxTracks.get(url);
+    if (!probe) {
+      probe = new Audio(url);
+      probe.preload = 'auto';
+      probe.addEventListener('error', () => this.sfxFailed.add(url));
+      this.sfxTracks.set(url, probe);
+    }
+    const el = probe.cloneNode(true) as HTMLAudioElement;
+    el.volume = Math.min(1, this.sfxVol * vol);
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+    return true;
+  }
+
   sfx = {
     click: () => this.tone(520, 0.06, 'square', 0.05),
     confirm: () => { this.tone(520, 0.07, 'square', 0.05); this.tone(780, 0.1, 'square', 0.05, undefined, 0.06); },
@@ -309,7 +333,15 @@ export class GameAudio {
       if (eff > 1) this.tone(660, 0.12, 'square', 0.05, 330, 0.05);
     },
     orbThrow: () => { this.tone(300, 0.18, 'sine', 0.06, 720); },
-    catchOk: () => { this.tone(523, 0.1, 'square', 0.06); this.tone(659, 0.1, 'square', 0.06, undefined, 0.1); this.tone(784, 0.18, 'square', 0.07, undefined, 0.2); },
+    catchOk: () => {
+      if (this.playSfxTrack(SFX_FILES.catchOk, 0.9)) return;
+      this.tone(523, 0.1, 'square', 0.06); this.tone(659, 0.1, 'square', 0.06, undefined, 0.1); this.tone(784, 0.18, 'square', 0.07, undefined, 0.2);
+    },
+    itemFound: () => {
+      if (this.playSfxTrack(SFX_FILES.itemFound, 0.9)) return;
+      this.tone(700, 0.06, 'sine', 0.08, 1200);
+      this.tone(880, 0.1, 'square', 0.06, undefined, 0.08);
+    },
     catchFail: () => { this.tone(360, 0.12, 'square', 0.05, 240); this.noise(0.1, 0.08, 900); },
     heal: () => { this.tone(523, 0.12, 'sine', 0.06); this.tone(659, 0.12, 'sine', 0.06, undefined, 0.1); this.tone(784, 0.12, 'sine', 0.06, undefined, 0.2); this.tone(1046, 0.2, 'sine', 0.06, undefined, 0.3); },
     levelup: () => { this.tone(523, 0.09, 'square', 0.06); this.tone(659, 0.09, 'square', 0.06, undefined, 0.09); this.tone(784, 0.09, 'square', 0.06, undefined, 0.18); this.tone(1046, 0.22, 'square', 0.07, undefined, 0.27); },

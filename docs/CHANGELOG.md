@@ -7,6 +7,7 @@
 - **Localization:** 9 new EN/ID/JV strings for the character picker; updated About text; i18n regression keys added in `tests/run.ts` alongside gender roundtrip/normalization assertions.
 - **Docs/PWA:** README and CHANGELOG updated; service worker cache `pukimon3d-v34` precaches BGM best-effort; version 2.6.0.
 - **Follow-up:** trainer names set to **Loki** (♀) and **Ush** (♂); legs rebuilt with hips and upper thighs so the body connects naturally to the lower legs.
+- **Audio follow-up:** added dedicated `Battle BGM` for battles (`battle` theme), `caught-a-pukimon` SFX on successful capture, and `yellow-item-found` SFX on hidden sparkle pickups, each with procedural fallback; service worker cache `pukimon3d-v35`.
 
 ## v2.5.0 — Gamepad polish, internal modals & WebGL resilience
 
