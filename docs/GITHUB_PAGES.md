@@ -85,8 +85,4 @@ Push ke `master` otomatis memicu workflow **Deploy to GitHub Pages**. Tidak perl
 
 ## 8. Catatan hosting lama
 
-Deployment lama via VPS Altare (`tmux` + `altr tunnel 8080`, URL `https://t-tvnq5v9j.go.altare.global`) sudah tidak dipakai dan boleh dimatikan:
-```bash
-tmux kill-session -t pukimon-tunnel
-tmux kill-session -t pukimon-web
-```
+Hosting lama di VPS Altare sudah tidak dipakai. Semua akses publik diarahkan ke `https://pukimon.indo.dev` lewat GitHub Pages.
