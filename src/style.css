@@ -390,3 +390,7 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 .npc-tag { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
 .npc-name { font: 700 12px 'Fredoka', 'Trebuchet MS', sans-serif; color: #f4f1e8; background: rgba(12, 20, 30, .72); border: 2px solid rgba(255, 207, 74, .65); border-radius: 999px; padding: 2px 9px; text-shadow: 0 1px 2px #000; }
 .npc-marker { font: 700 14px 'Fredoka', sans-serif; color: #16202b; background: #ffcf4a; border: 2px solid #16202b; border-radius: 999px; min-width: 22px; height: 22px; display: grid; place-items: center; box-shadow: 0 2px 0 #b8891e; }
+
+/* ===== v1.5.0 save .puki & HUD box chip ===== */
+.box-chip { align-self: flex-start; display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px; background: rgba(13, 21, 32, .72); border: 2px solid #33475c; color: #d6e2ef; font: 600 12px 'Fredoka', 'Trebuchet MS', sans-serif; }
+.box-chip b { color: #ffcf4a; }

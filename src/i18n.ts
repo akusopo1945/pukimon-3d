@@ -527,6 +527,12 @@ const ID: Record<string, string> = {
   'WASD move · Shift run · Drag orbit · {interact} interact · {fish} fish · {bag} bag · {pet} pet · {journal} journal · {map} map · {sound} sound · {hint} hide hint · {menu} menu': 'WASD jalan · Shift lari · Drag putar kamera · {interact} interaksi · {fish} mancing · {bag} tas · {pet} pukimon · {journal} jurnal · {map} peta · {sound} suara · {hint} sembunyikan hint · {menu} menu',
   'Home': 'Rumah',
   'Battle Tower': 'Battle Tower',
+  'Export .puki': 'Ekspor .puki',
+  'Import .puki': 'Impor .puki',
+  'Exported {file}!': 'Mengekspor {file}!',
+  'Slot {n} already has a save. Import and overwrite it?': 'Slot {n} sudah berisi. Impor dan timpa?',
+  'Party full! {mon} sent to Box ({n}).': 'Party penuh! {mon} dikirim ke Kotak ({n}).',
+  'Sent to Box ({n}).': 'Dikirim ke Kotak ({n}).',
 };
 
 const JV: Record<string, string> = {
@@ -1027,6 +1033,12 @@ const JV: Record<string, string> = {
   'WASD move · Shift run · Drag orbit · {interact} interact · {fish} fish · {bag} bag · {pet} pet · {journal} journal · {map} map · {sound} sound · {hint} hide hint · {menu} menu': 'WASD mlaku · Shift mlayu · Drag muter kamera · {interact} interaksi · {fish} mancing · {bag} tas · {pet} pukimon · {journal} jurnal · {map} peta · {sound} swara · {hint} delikno hint · {menu} menu',
   'Home': 'Omah',
   'Battle Tower': 'Battle Tower',
+  'Export .puki': 'Ekspor .puki',
+  'Import .puki': 'Impor .puki',
+  'Exported {file}!': 'Wis diekspor {file}!',
+  'Slot {n} already has a save. Import and overwrite it?': 'Slot {n} wis onok isine. Impor terus timpa?',
+  'Party full! {mon} sent to Box ({n}).': 'Party wis kebak! {mon} tak kirim nang Kotak ({n}).',
+  'Sent to Box ({n}).': 'Dikirim nang Kotak ({n}).',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

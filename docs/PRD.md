@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.4.1 · Status: active prototype
+Version 1.5.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -195,6 +195,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Pathfinding & schedule:** `World.findPath` BFS over walkable tiles (excludes `BLOCKED`, `=`, `D`); `startNpcPath` drives waypoints. `setDay(b)` sets `night = b < 0.35`; wandering NPCs move to nearest door-adjacent tile (`computeNightSpot`) at night and back to base by day. Patrollers (trainers, wardens, scout/botanist/miner/fisher/guide/explorer) get 3 patrol waypoints.
 - **Chats & reactions:** idle NPCs within 2.0 tiles can start a timed chat (`chatWith`, `chatT`, `chatCd`) with talk pose/emotes. `World.onNpcEmote(x,z,text)` feeds `Game.showEmoteAt`. Reactions to `look` context (shiny, follower, outfit) with `reactCd`.
 - **Name tags:** `Game.updateNpcTags` projects nearby NPCs via camera and calls `Overlays.setNpcTags`; markers from `Game.npcMarker` (quest ready `!`/`?`, gift, egg ready, undefeated trainers). CSS `.npc-tags`/`.npc-tag`/`.npc-marker`.
+
+## 5.23 .puki save format & Box clarity (v1.5.0)
+
+- **Format:** `PUKI_FILE_FORMAT = 'pukimon3d-save'`, `PUKI_FILE_VERSION = 1`; file is JSON `{ format, version, savedAt, state }`. `exportPuki(state)` / `importPuki(raw)` (also accepts legacy raw state JSON, returns normalized state or `null`); `pukiFileName(slot)` → `pukimon3d-slotN-YYYYMMDD-HHMM.puki`.
+- **UI:** Title Load Game view has per-slot `Export .puki` and header `Import .puki`; Pause Menu Data section has `Export .puki` / `Import .puki`. Import fills an empty slot, otherwise confirms overwrite of active slot. Hidden `<input type=file accept=".puki,application/json">` picker.
+- **Storage:** party max 6; Box unlimited. Extra Puki Orb catches and hatched eggs from Breeder Nia go to Box when party is full, with `Sent to Box ({n})` toast. HUD chip shows `Party x/6 · Box n`.
 
 ## 7. Technical architecture
 

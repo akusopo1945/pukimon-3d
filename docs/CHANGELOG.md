@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5.0 — .puki save export/import & Box clarity
+
+- **`.puki` format:** `exportPuki` wraps save state as `{ format: 'pukimon3d-save', version: 1, savedAt, state }`; `importPuki` accepts `.puki` files and legacy raw state JSON, normalizes state, and rejects invalid files. Filename `pukimon3d-slotN-YYYYMMDD-HHMM.puki`.
+- **Export/Import UI:** Title screen → Load Game has per-slot `Export .puki` and header `Import .puki`; Pause Menu → Data has `Export .puki` / `Import .puki`. Import writes to an empty slot, or asks confirmation before overwriting the active slot.
+- **Storage clarity:** HUD shows `Party x/6 · Box n`; catches with full party and hatched eggs now toast `Party full! {mon} sent to Box (n).` / `Sent to Box (n).`. Party max 6, Box unlimited.
+- **Docs/PWA:** service worker cache `pukimon3d-v18`; version 1.5.0.
+
 ## v1.4.1 — Brilliant NPC life pack
 
 - **Night schedule:** outdoor wandering NPCs walk via BFS pathfinding to the nearest door/warp at night and idle there; at dawn they walk back to their home base. Trainers/wardens/scouts stay on patrol.

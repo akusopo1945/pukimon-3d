@@ -32,12 +32,15 @@ import {
   ensurePuki,
   evolveCheck,
   evolveNow,
+  exportPuki,
   exportSave,
   firstAliveIndex,
   gainXp,
   hatchDaycare,
   healParty,
+  importPuki,
   importSave,
+  pukiFileName,
   learnMove,
   loadGame,
   newGame,
@@ -603,6 +606,12 @@ class Game {
             this.overlays.showToast(i18nT('Install from your browser menu (Add to Home Screen).'));
           }
         },
+        onImportPuki: () => { this.importPukiAtTitle(); },
+        onExportSlot: (slot) => {
+          const st = loadGame(slot);
+          if (!st) { this.overlays.showToast('No save found.'); return; }
+          this.downloadPuki(st, slot);
+        },
       },
       this.audio.getSettings(),
       this.a11y,
@@ -721,6 +730,79 @@ class Game {
     const { pos, target } = this.cameraGoal();
     this.camera.position.copy(pos);
     this.camera.lookAt(target);
+  }
+
+  private downloadPuki(state: GameState, slot: number): void {
+    const name = pukiFileName(slot);
+    const blob = new Blob([exportPuki(state)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.overlays.showToast(i18nT('Exported {file}!', { file: name }));
+  }
+
+  private pickPukiFile(cb: (raw: string) => void): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.puki,application/json';
+    input.style.display = 'none';
+    document.body.append(input);
+    input.onchange = () => {
+      const f = input.files?.[0];
+      input.remove();
+      if (!f) return;
+      void f.text().then((raw) => cb(raw)).catch(() => this.overlays.showToast('Invalid save data.'));
+    };
+    input.click();
+  }
+
+  private loadImportedState(s: GameState, slot: number): void {
+    this.rememberSlot(slot);
+    this.state = s;
+    this.dayTime = s.timeOfDay ?? 0.3;
+    this.camYaw = s.camYaw ?? 0;
+    this.persist(s);
+    this.overlays.hideTitle();
+    this.overlays.closeMenu();
+    this.enterWorld(s.map, s.px, s.pz);
+    this.updateHat();
+    this.applyOutfit();
+    this.overlays.showToast(i18nT('Save imported into Slot {slot}!', { slot }));
+  }
+
+  private importPukiAtTitle(): void {
+    this.pickPukiFile((raw) => {
+      const s = importPuki(raw);
+      if (!s || !MAPS[s.map]) { this.overlays.showToast('Invalid save data.'); return; }
+      const slots = SAVE_SLOTS.map((slot) => slotInfo(slot));
+      const empty = slots.find((sl) => !sl.exists);
+      if (empty) {
+        saveGame(s, empty.slot);
+        this.loadImportedState(s, empty.slot);
+        return;
+      }
+      const target = this.activeSlot || 1;
+      void this.overlays.askConfirm(i18nT('Overwrite Slot?'), i18nT('Slot {n} already has a save. Import and overwrite it?', { n: target }), i18nT('Import'), i18nT('Cancel')).then((ok) => {
+        if (!ok) return;
+        saveGame(s, target);
+        this.loadImportedState(s, target);
+      });
+    });
+  }
+
+  private importPukiIntoActive(): void {
+    const slot = this.activeSlot;
+    this.pickPukiFile((raw) => {
+      const s = importPuki(raw);
+      if (!s || !MAPS[s.map]) { this.overlays.showToast('Invalid save data.'); return; }
+      saveGame(s, slot);
+      this.loadImportedState(s, slot);
+    });
   }
 
   private openBag(): void {
@@ -910,6 +992,10 @@ class Game {
         },
         onExportSettings: () => { this.copySettings(); },
         onImportSettings: () => { this.pasteSettings(); },
+        onExportPuki: () => {
+          if (this.state) this.downloadPuki(this.state, this.activeSlot);
+        },
+        onImportPuki: () => { this.importPukiIntoActive(); },
         onLang: (l: Lang) => {
           setLang(l);
           this.overlays.setKeyHints(this.keyMap);
@@ -1315,7 +1401,7 @@ class Game {
         if (s.daycare.steps >= DAYCARE_STEPS) {
           const child = hatchDaycare(s);
           if (child) {
-            if (s.party.length < 6) s.party.push(child); else s.box.push(child);
+            if (s.party.length < 6) s.party.push(child); else { s.box.push(child); this.overlays.showToast(i18nT('Sent to Box ({n}).', { n: s.box.length })); }
             s.flags['hatched_egg'] = true;
             s.dex = s.dex ?? {};
             if (s.dex[child.species] !== 'caught') s.dex[child.species] = 'caught';
@@ -2365,7 +2451,7 @@ class Game {
             } else {
               await bui.message(`Gotcha! ${enemyName()} ${i18nT('was sent to the Box!')}`);
               s.box.push(enemy);
-              this.overlays.showToast(i18nT('{mon} sent to Box!', { mon: enemyName() }));
+              this.overlays.showToast(i18nT('Party full! {mon} sent to Box ({n}).', { mon: enemyName(), n: s.box.length }));
             }
             done = true;
             break;

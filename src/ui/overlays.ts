@@ -24,6 +24,8 @@ export interface TitleCallbacks {
   onExportSettings: () => void;
   onImportSettings: () => void;
   onInstall: () => void;
+  onImportPuki: () => void;
+  onExportSlot: (slot: number) => void;
 }
 
 export interface BagCallbacks {
@@ -57,6 +59,8 @@ export interface MenuCallbacks {
   onExportSettings: () => void;
   onImportSettings: () => void;
   onLang: (l: Lang) => void;
+  onExportPuki: () => void;
+  onImportPuki: () => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -149,7 +153,8 @@ export class Overlays {
       } else if (view === 'new' || view === 'load') {
         const rows = curSlots.map((sl) => {
           const btns = view === 'load'
-            ? `${sl.exists ? `<button class="btn alt" data-continue="${sl.slot}">${t('Continue')}</button>` : ''}
+            ? `${sl.exists ? `<button class="btn alt" data-continue="${sl.slot}">${t('Continue')}</button>
+               <button class="btn alt" data-export-slot="${sl.slot}">${t('Export .puki')}</button>` : ''}
                <button class="btn alt" data-new="${sl.slot}">${t('New Game')}</button>
                ${sl.exists ? `<button class="btn danger" data-delete="${sl.slot}">${t('Delete')}</button>` : ''}`
             : `<button class="btn" data-new="${sl.slot}">${sl.exists ? t('New Game') : t('Start')}</button>`;
@@ -160,7 +165,7 @@ export class Overlays {
         }).join('');
         body = `
           <div class="panel title-menu">
-            <div class="menu-head"><h2>${view === 'new' ? t('New Game') : t('Load Game')}</h2><button class="btn alt" data-back>${t('Back')}</button></div>
+            <div class="menu-head"><h2>${view === 'new' ? t('New Game') : t('Load Game')}</h2><div class="row-actions"><button class="btn alt" data-import-puki>${t('Import .puki')}</button><button class="btn alt" data-back>${t('Back')}</button></div></div>
             <div class="menu-list">${rows}</div>
           </div>`;
       } else if (view === 'settings') {
@@ -274,6 +279,10 @@ export class Overlays {
           cb.onContinue(slot);
         };
       });
+      el.querySelectorAll<HTMLButtonElement>('[data-export-slot]').forEach((b) => {
+        b.onclick = () => cb.onExportSlot(Number(b.dataset.exportSlot));
+      });
+      el.querySelector<HTMLButtonElement>('[data-import-puki]')?.addEventListener('click', () => cb.onImportPuki());
       el.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((b) => {
         b.onclick = () => {
           const slot = Number(b.dataset.delete);
@@ -358,6 +367,11 @@ export class Overlays {
     this.root.append(el);
   }
 
+  hideTitle(): void {
+    this.titleOverlay?.remove();
+    this.titleOverlay = null;
+  }
+
   setFast(v: boolean): void {
     this.fast = v;
   }
@@ -392,6 +406,7 @@ export class Overlays {
     hud.innerHTML = `
       <div class="hud-topleft">
         <div class="map-chip">${icon('map', 15)} <span data-map></span></div>
+        <div class="box-chip">${icon('box', 13)} ${t('Party')} <b data-party-count></b> · ${t('Box')} <b data-box-count></b></div>
         <div class="party-mini" data-party></div>
       </div>
       <div class="hud-topright">
@@ -491,6 +506,10 @@ export class Overlays {
     if (!this.hud) return;
     const mapEl = this.hud.querySelector<HTMLElement>('[data-map]');
     if (mapEl) mapEl.textContent = t(getMap(state.map).name);
+    const partyCount = this.hud.querySelector<HTMLElement>('[data-party-count]');
+    if (partyCount) partyCount.textContent = `${state.party.length}/6`;
+    const boxCount = this.hud.querySelector<HTMLElement>('[data-box-count]');
+    if (boxCount) boxCount.textContent = String(state.box.length);
     const partyEl = this.hud.querySelector<HTMLElement>('[data-party]');
     if (!partyEl) return;
     partyEl.innerHTML = state.party.map((p) => {
@@ -748,6 +767,8 @@ export class Overlays {
           ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">${t('Save Slot {n}', { n: sl })}</button>`).join('')}
           <button class="btn alt" data-export>${t('Export')}</button>
           <button class="btn alt" data-import>${t('Import')}</button>
+          <button class="btn alt" data-export-puki>${t('Export .puki')}</button>
+          <button class="btn alt" data-import-puki>${t('Import .puki')}</button>
           <button class="btn alt" data-export-settings>${t('Export Settings')}</button>
           <button class="btn alt" data-import-settings>${t('Import Settings')}</button>
           <button class="btn" data-close>${t('Resume')}</button>
@@ -784,6 +805,8 @@ export class Overlays {
       });
       const langSel = panel.querySelector<HTMLSelectElement>('[data-lang]');
       if (langSel) langSel.onchange = () => { cb.onLang(langSel.value as Lang); render(); };
+      panel.querySelector<HTMLButtonElement>('[data-export-puki]')!.onclick = () => cb.onExportPuki();
+      panel.querySelector<HTMLButtonElement>('[data-import-puki]')!.onclick = () => cb.onImportPuki();
       panel.querySelector<HTMLButtonElement>('[data-export-settings]')!.onclick = () => cb.onExportSettings();
       panel.querySelector<HTMLButtonElement>('[data-import-settings]')!.onclick = () => cb.onImportSettings();
       const audioNow = (): AudioSettings => ({

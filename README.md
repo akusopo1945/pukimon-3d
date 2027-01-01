@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 1.4.1
+- **Version:** 1.5.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -42,7 +42,7 @@ npm run preview  # serve dist/
 1. Pick a starter: **Emberkit** (Fire), **Tidepup** (Water), or **Leafling** (Grass).
 2. Explore **4 regions** connected in a loop: Palmwind Town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ Stillwater Pond ↔ Route 29. Cross-region gates play a fade-to-black cutscene, a real render-progress loading screen, and a region title card.
 3. Big regions are 64×64 tiles, rendered in 32×32 chunks with `InstancedMesh` for low draw calls. The world runs a 4-minute day/night cycle.
-4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; overflow caught Pukimon go to the **Puki Box** (party limit 6).
+4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; party holds up to 6, extra catches and hatched eggs go to the unlimited **Puki Box** (HUD shows `Party x/6 · Box n`; move Box → party in the Pause Menu).
 5. Battle wild Pukimon, two route trainers, and three region Wardens (Fern, Ignis, Coral) in turn-based combat with type effectiveness, potions, switching, XP, level-ups, evolution at Lv.7, and coin drops.
 6. Heal at the Puki Center (Nurse Lila) or Home (Mom); buy items from Shopkeeper Mira in town; track goals in the Journal (`J`).
 7. Fish at water edges (`F`) for the timing minigame; a win triggers a water-Pukimon encounter. Collect hidden sparkle items (`E`) scattered across regions for orbs, potions, and coins.
@@ -50,7 +50,7 @@ npm run preview  # serve dist/
 9. Care for the 3 garden plots in Your Home: plant a Berry (`E`), water it, wait ~15s, then harvest 2 Berries. Berries heal 20 HP in battle.
 10. Play the daily minigame with Game Host Pip in Palmwind Town (alternates between Pukimon Dance timing and Berry Guess) for 150 coins + 2 Berries once per real day.
 11. Earn Medals for exploration, catches, fishing, hidden sparkles, gardening, minigames, and evolution. Unlock 3 Medals to earn a spinning Propeller Hat cosmetic.
-12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, JSON export/import, separate music/SFX mute + volume, accessibility options (reduce motion, large text, high contrast) and key remapping, and the game is installable as an offline PWA.
+12. Progress saves automatically to the active slot (1–3). Pause menu supports slot saves, `.puki` and JSON export/import, separate music/SFX mute + volume, accessibility options (reduce motion, large text, high contrast) and key remapping, and the game is installable as an offline PWA. Title screen → Load Game can also export any slot as `.puki` and import a `.puki` save (imports into an empty slot, or asks before overwriting the active slot).
 13. Challenge trainers by walking into their sightline, rematch them for scaling levels and rewards, and claim side quests from Quest Clerk Rani in Palmwind Town. Explore the two cave dungeons — **Mossy Cave** (Mosswood) and **Ember Mine** (Ember Ridge) — each with a keeper boss, guide NPC, signs, and hidden items.
 14. Hold **Power Band** (+15% attack) or **Guard Shell** (+15% defense) on a party Pukimon, or use an **Evolution Stone** from the party menu to evolve it immediately.
 15. Battle depth: moves have **PP**, STAB (+50%), priority, multi-hit, status conditions (burn/poison/para/sleep), stat stages (Atk/Def/Spd ±6) and species **abilities** (Blaze, Torrent, Overgrow, Static, Sturdy, Thick Fat, Keen Eye, Intimidate, Regenerator, Pickup, Swift Swim). Enemy AI scores moves by effectiveness and utility. Pukimon learn new moves on level-up (pick a move to replace when the 4 slots are full); the move menu shows PP and effectiveness hints. Drain, recoil and high-crit signature moves give each species a distinct role.

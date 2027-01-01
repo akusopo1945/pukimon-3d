@@ -375,6 +375,36 @@ export function importSave(json: string): GameState | null {
   }
 }
 
+export const PUKI_FILE_FORMAT = 'pukimon3d-save';
+export const PUKI_FILE_VERSION = 1;
+
+export function exportPuki(state: GameState): string {
+  return JSON.stringify({
+    format: PUKI_FILE_FORMAT,
+    version: PUKI_FILE_VERSION,
+    savedAt: new Date().toISOString(),
+    state,
+  }, null, 2);
+}
+
+export function importPuki(raw: string): GameState | null {
+  try {
+    const data = JSON.parse(raw);
+    if (data && typeof data === 'object' && data.format === PUKI_FILE_FORMAT && data.state) {
+      return normalizeState(data.state);
+    }
+    return normalizeState(data);
+  } catch {
+    return null;
+  }
+}
+
+export function pukiFileName(slot: number): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `pukimon3d-slot${slot}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.puki`;
+}
+
 export function clearSave(slot: number = 1): void {
   try {
     localStorage.removeItem(slotKey(slot));
