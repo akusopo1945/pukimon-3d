@@ -188,6 +188,7 @@ export function hatchDaycare(s: GameState, rng: () => number = Math.random): Puk
   if (pool.length) {
     const inherited = pool[Math.floor(rng() * pool.length)];
     if (child.moves.length < 4) learnMove(child, inherited);
+    else learnMove(child, inherited, child.moves.length - 1);
   }
   if (rng() < 0.5) child.friendship = 90;
   s.daycare = null;

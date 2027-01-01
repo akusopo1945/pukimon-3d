@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.2.0 · Status: active prototype
+Version 1.2.1 · Status: active prototype
 
 ## 1. Vision
 

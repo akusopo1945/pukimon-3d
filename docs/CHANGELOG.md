@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.1 — Talk crash hotfix
+
+- **Fix:** `Game.persist()` accidentally called itself (from a bulk saveGame replacement), causing `RangeError: Maximum call stack size exceeded` whenever talking to any NPC. It now calls `saveGame` + `flashSaved`.
+- **Fix:** Nursery egg now actually inherits a parent move even when the child starts with 4 moves (replaces the last slot); Move Tutor cancel now restores `world` mode; battle tower cash-out confirm pauses world updates.
+- **PWA:** service worker cache `pukimon3d-v11`.
+- **Verified:** `npm run build` passes; runtime7 passes; live URL serves new asset hash and `sw.js` v11.
+
 ## v1.2.0 — Collection, endgame & living world
 
 - **Visual fixes:** night critters toned down (fireflies 26 instead of 90, butterflies 4, birds 2; butterflies/birds hide at night). Map borders now render biome filler tiles around every map: forests (Palmwind/Mosswood), rock/lava crags (Ember), sea/sand (Tidal), snowy pines (Frostpeak), cave/indoor rock walls — no more gray void edges.

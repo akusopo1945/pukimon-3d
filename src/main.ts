@@ -536,7 +536,7 @@ class Game {
   }
 
   private persist(s: GameState): void {
-    this.persist(s);
+    saveGame(s, this.activeSlot);
     this.overlays.flashSaved();
   }
 
@@ -1175,7 +1175,7 @@ class Game {
       return;
     }
     if (npc.kind === 'breed') {
-      this.mode = 'world';
+      this.keys.clear();
       if (s.daycare) {
         if (s.daycare.steps >= DAYCARE_STEPS) {
           const child = hatchDaycare(s);
@@ -1208,22 +1208,23 @@ class Game {
         }
       }
       this.overlays.updateHud(s);
+      this.mode = 'world';
       return;
     }
     if (npc.kind === 'relearner') {
-      this.mode = 'world';
+      this.keys.clear();
       const idx = await this.overlays.choosePartyMember(s.party);
-      if (idx === null) return;
+      if (idx === null) { this.mode = 'world'; return; }
       const p = s.party[idx];
       const opts = relearnOptions(p);
-      if (!opts.length) { this.overlays.showToast(`${pukiName(p)} has no moves to relearn.`); return; }
-      if (s.coins < 150) { this.overlays.showToast('Need 150 coins for a lesson.'); return; }
+      if (!opts.length) { this.overlays.showToast(`${pukiName(p)} has no moves to relearn.`); this.mode = 'world'; return; }
+      if (s.coins < 150) { this.overlays.showToast('Need 150 coins for a lesson.'); this.mode = 'world'; return; }
       const mv = await this.overlays.chooseRelearnMove(p, opts);
-      if (!mv) return;
+      if (!mv) { this.mode = 'world'; return; }
       let replaceIdx: number | undefined;
       if (p.moves.length >= 4) {
         const r = await this.overlays.chooseReplaceMove(p, mv);
-        if (r === null) return;
+        if (r === null) { this.mode = 'world'; return; }
         replaceIdx = r;
       }
       learnMove(p, mv, replaceIdx);
@@ -1232,6 +1233,7 @@ class Game {
       this.overlays.showToast(`${pukiName(p)} relearned ${MOVES[mv].name}!`);
       this.overlays.updateHud(s);
       this.persist(s);
+      this.mode = 'world';
       return;
     }
     if (npc.kind === 'legend') {
@@ -1402,7 +1404,7 @@ class Game {
       this.footAccum += moved;
       if (this.footAccum > 0.34) {
         this.footAccum = 0;
-        this.spawnDust(s.px, s.pz, map.region === 'tidal' ? 0xf0dfb8 : map.region === 'ember' ? 0x7a6a5c : 0xc9b98a);
+        this.spawnDust(s.px, s.pz, map.region === 'frostpeak' ? 0xeaf6ff : map.region === 'tidal' ? 0xf0dfb8 : map.region === 'ember' ? 0x7a6a5c : 0xc9b98a);
       }
     }
 
@@ -1748,7 +1750,9 @@ class Game {
       this.overlays.updateHud(s);
       this.persist(s);
       const nextLevel = towerTeam(streak, s.towerBest ?? 0)[0]?.level ?? 1;
+      this.mode = 'dialog';
       const keep = await this.overlays.askConfirm('Battle Tower', `Streak: ${streak}. Next: ${isTowerBoss(streak) ? 'BOSS' : 'Challenger'} (Lv.${nextLevel}). Continue?`, 'Continue', 'Cash out');
+      this.mode = 'world';
       if (!keep) {
         this.overlays.showToast(`Cashed out at ${streak} win${streak === 1 ? '' : 's'}! Best: ${s.towerBest}.`);
         return;
