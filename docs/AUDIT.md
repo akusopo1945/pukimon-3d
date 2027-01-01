@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.5.0
+# Audit Implementasi — PUKIMON 3D v2.6.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.5.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.6.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -17,6 +17,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | UI/UX | Save 3 slot + 2 backup, `.puki`/JSON export-import, Box (sort/search/preset/drag-drop), Journal, World Map, i18n EN/ID/JV, a11y, key remap, quality preset | `src/ui/overlays.ts`, `settings.ts`, `i18n.ts` |
 | Platform | PWA offline cache + icon PNG 192/512/maskable, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch + rumble/pilih controller/remap/deadzone, fallback WebGL + pemulihan context loss, modal internal, `npm test` di CI | `public/sw.js`, `public/manifest.webmanifest`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts`, `src/ui/settings.ts`, `src/main.ts`, `tests/run.ts` |
 | Perbaikan v2.3.x | Bike kembali ke samping Home saat respawn; NPC gua tidak memblokir pintu; pintu kanan palsu lantai bawah dihapus | `src/main.ts`, `src/engine/world.ts`, `src/data/dungeons.ts` |
+| Penambahan v2.6.0 | Pilih karakter ♀ Mira / ♂ pelatih saat New Game + preview 3D, `gender` tersimpan di save; BGM MP3 per wilayah dengan crossfade & fallback prosedural | `src/ui/overlays.ts`, `src/engine/models.ts`, `src/engine/title-scene.ts`, `src/game/state.ts`, `src/audio.ts`, `public/bgm/` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

@@ -1,8 +1,16 @@
-const CACHE = 'pukimon3d-v33';
+const CACHE = 'pukimon3d-v34';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './og-image.jpg', './fonts/fredoka-latin.woff2'];
+const BGM = ['./bgm/nature-song.mp3', './bgm/legend-of-rock.mp3', './bgm/beyond-the-final-gate.mp3'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then(async (c) => {
+        await c.addAll(CORE);
+        await Promise.allSettled(BGM.map((u) => c.add(u)));
+      })
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {

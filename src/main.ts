@@ -76,7 +76,9 @@ function typeHex(type: string): number {
 
 const HOME_BIKE_PARK = { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
 
-const OUTFITS = [0x2f6fdc, 0xe0566f, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
+const OUTFITS_FEMALE = [0xe04a4a, 0x2f6fdc, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
+const OUTFITS_MALE = [0x2f6fdc, 0xe04a4a, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
+const outfitsFor = (gender: 'male' | 'female' | undefined) => (gender === 'male' ? OUTFITS_MALE : OUTFITS_FEMALE);
 
 const GradeShader = {
   uniforms: {
@@ -215,7 +217,7 @@ class Game {
     this.sky = new Sky();
     this.worldScene.add(this.sky.group);
 
-    this.player = buildTrainer(OUTFITS[0]);
+    this.player = buildTrainer(OUTFITS_FEMALE[0], { style: 'mira', gender: 'female' });
     this.player.visible = false;
     this.legs = this.player.userData.legs as THREE.Group[];
     this.arms = this.player.userData.arms as THREE.Group[];
@@ -448,9 +450,28 @@ class Game {
   }
 
   private applyOutfit(): void {
-    const idx = (this.state?.outfit ?? 0) % OUTFITS.length;
+    const palette = outfitsFor(this.state?.gender);
+    const idx = (this.state?.outfit ?? 0) % palette.length;
     const mats = this.player.userData.shirtMats as THREE.MeshStandardMaterial[] | undefined;
-    if (mats) for (const m of mats) m.color.setHex(OUTFITS[idx]);
+    if (mats) for (const m of mats) m.color.setHex(palette[idx]);
+  }
+
+  private rebuildPlayer(gender: 'male' | 'female'): void {
+    if (this.player.userData.gender === gender && this.player.userData.style === 'mira') return;
+    if (this.rideBike) {
+      this.rideBike = false;
+      this.player.remove(this.bike);
+      this.worldScene.add(this.bike);
+      this.bike.visible = false;
+    }
+    this.player.remove(this.hat);
+    this.worldScene.remove(this.player);
+    this.player = buildTrainer(outfitsFor(gender)[0], { style: 'mira', gender });
+    this.player.visible = false;
+    this.legs = this.player.userData.legs as THREE.Group[];
+    this.arms = this.player.userData.arms as THREE.Group[];
+    this.player.add(this.hat);
+    this.worldScene.add(this.player);
   }
 
   private checkMedals(s: GameState): void {
@@ -727,17 +748,24 @@ class Game {
   private onNewGame(): void {
     enterFullscreen();
     this.mode = 'starter';
-    this.overlays.showStarter((id) => {
-      enterFullscreen();
-      this.state = newGame(id);
-      this.dayTime = this.state.timeOfDay;
-      this.camYaw = 0;
-      this.camPitch = 0.58;
-      this.camDist = 9;
-      this.enterWorld('town', this.state.px, this.state.pz);
-      this.persist(this.state);
-      this.overlays.showToast(i18nT('Palmwind Town · Slot {slot}', { slot: this.activeSlot }));
-    });
+    this.overlays.showCharacterSelect(
+      (gender) => {
+        this.rebuildPlayer(gender);
+        this.titleScene.setTrainerGender(gender);
+        this.overlays.showStarter((id) => {
+          enterFullscreen();
+          this.state = newGame(id, gender);
+          this.dayTime = this.state.timeOfDay;
+          this.camYaw = 0;
+          this.camPitch = 0.58;
+          this.camDist = 9;
+          this.enterWorld('town', this.state.px, this.state.pz);
+          this.persist(this.state);
+          this.overlays.showToast(i18nT('Palmwind Town · Slot {slot}', { slot: this.activeSlot }));
+        });
+      },
+      (gender) => this.titleScene.setTrainerGender(gender),
+    );
   }
 
   private onContinue(): void {
@@ -753,6 +781,8 @@ class Game {
       s.pz = 16.5;
     }
     this.state = s;
+    this.rebuildPlayer(s.gender ?? 'female');
+    this.titleScene.setTrainerGender(s.gender ?? 'female');
     if (s.flags['has_bike'] && !s.bikePark) s.bikePark = { ...HOME_BIKE_PARK };
     this.dayTime = s.timeOfDay ?? 0.3;
     this.camYaw = s.camYaw ?? 0;
@@ -1048,7 +1078,7 @@ class Game {
         onOutfit: () => {
           const s = this.state;
           if (!s) return;
-          s.outfit = ((s.outfit ?? 0) + 1) % OUTFITS.length;
+          s.outfit = ((s.outfit ?? 0) + 1) % outfitsFor(s.gender).length;
           this.applyOutfit();
           this.audio.sfx.click();
           this.persist(s);

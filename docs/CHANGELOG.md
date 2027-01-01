@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.6.0 — Region BGM & trainer selection
+
+- **Region BGM (`src/audio.ts`, `public/bgm/`):** added three looping MP3 tracks mapped by region/map — `Nature Song` (Palmwind, Mosswood, Tidal Shore), `Legend of Rock` (Ember Ridge, Battle), `Beyond the Final Gate` (Frostpeak, Title) — with 800 ms crossfade, volume/mute sync, autoplay unlock on first gesture, and procedural chiptune fallback for indoor/center themes or failed loads.
+- **Trainer selection (`src/ui/overlays.ts`, `src/engine/models.ts`, `src/game/state.ts`, `src/main.ts`, `src/engine/title-scene.ts`):** New Game now asks to choose **Mira** (canonical silver-haired bangs + side ponytail, amber eyes, red/white Meadow cap & jacket, denim shorts) or a matching **male trainer** (short dark hair, blue/white cap & jacket, navy pants) before the starter pick. Live 3D preview on hover; `gender` persisted in save state with fallback for existing saves; outfit color cycling preserved with canonical color as outfit 1.
+- **Localization:** 9 new EN/ID/JV strings for the character picker; updated About text; i18n regression keys added in `tests/run.ts` alongside gender roundtrip/normalization assertions.
+- **Docs/PWA:** README and CHANGELOG updated; service worker cache `pukimon3d-v34` precaches BGM best-effort; version 2.6.0.
+
 ## v2.5.0 — Gamepad polish, internal modals & WebGL resilience
 
 - **WebGL startup resilience:** renderer creation retries fallback options (`antialias: false`, `powerPreference: 'low-power'`); if all fail, a localized fallback overlay with Reload is shown instead of an uncaught `THREE.WebGLRenderer` error. `webglcontextlost` prevents default, pauses rendering, and `webglcontextrestored` reapplies quality settings. Toasts for context lost/restored in EN/ID/JV.

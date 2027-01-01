@@ -60,6 +60,7 @@ export interface GameState {
   dex?: Record<string, 'seen' | 'caught'>;
   stats?: GameStats;
   garden?: Record<string, GardenPlot>;
+  gender?: 'male' | 'female';
   outfit?: number;
   rematches?: Record<string, number>;
   towerBest?: number;
@@ -268,7 +269,7 @@ export function firstAliveIndex(party: PukiInst[]): number {
   return party.findIndex((p) => p.hp > 0);
 }
 
-export function newGame(starterId: string): GameState {
+export function newGame(starterId: string, gender: 'male' | 'female' = 'female'): GameState {
   return {
     party: [createPuki(starterId, 5)],
     bag: { orb: 5, potion: 3, greatorb: 0, berry: 2, band: 0, shell: 0, evostone: 0 },
@@ -283,6 +284,7 @@ export function newGame(starterId: string): GameState {
     dex: { [starterId]: 'caught' },
     stats: { battles: 0, catches: 0, fishing: 0, hidden: 0, minigames: 0, harvests: 0 },
     garden: {},
+    gender,
     outfit: 0,
     rematches: {},
   };
@@ -322,6 +324,7 @@ function normalizeState(raw: unknown): GameState | null {
     harvests: typeof st?.harvests === 'number' ? st.harvests : 0,
   };
   if (!data.garden || typeof data.garden !== 'object') data.garden = {};
+  if (data.gender !== 'male' && data.gender !== 'female') data.gender = 'female';
   if (typeof data.outfit !== 'number') data.outfit = 0;
   if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
   if (typeof data.towerBest !== 'number') data.towerBest = 0;

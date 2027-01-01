@@ -19,6 +19,20 @@ const THEMES: Record<ThemeName, ThemeDef> = {
   battle: { stepMs: 150, melody: [57, 60, 64, 69, 64, 60, 59, 60, 57, 60, 64, 69, 71, 69, 67, 64], bass: [45, 45, 0, 45, 40, 0, 43, 0, 45, 45, 0, 45, 41, 0, 43, 0] },
 };
 
+/** Real BGM tracks shipped in public/bgm; themes without a file use the procedural themes above. */
+const BGM_FILES: Partial<Record<ThemeName, string>> = {
+  title: './bgm/beyond-the-final-gate.mp3',
+  palmwind: './bgm/nature-song.mp3',
+  mosswood: './bgm/nature-song.mp3',
+  tidal: './bgm/nature-song.mp3',
+  ember: './bgm/legend-of-rock.mp3',
+  battle: './bgm/legend-of-rock.mp3',
+  frostpeak: './bgm/beyond-the-final-gate.mp3',
+};
+
+const BGM_BASE_VOL = 0.55;
+const BGM_FADE_MS = 800;
+
 export interface AudioSettings {
   musicOn: boolean;
   sfxOn: boolean;
@@ -38,6 +52,11 @@ export class GameAudio {
   private currentTheme: ThemeName = 'title';
   private timer: number | null = null;
   private noiseBuf: AudioBuffer | null = null;
+  private bgmPlayers = new Map<string, HTMLAudioElement>();
+  private bgmCurrent: string | null = null;
+  private bgmTargets = new Map<string, number>();
+  private bgmFadeTimer: number | null = null;
+  private bgmFailed = new Set<string>();
 
   constructor() {
     const num = (key: string, def: number, min: number, max: number) => {
@@ -80,10 +99,12 @@ export class GameAudio {
   }
 
   private syncGains(): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    if (this.musicGain) this.musicGain.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, t, 0.02);
-    if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.sfxOn ? this.sfxVol : 0, t, 0.02);
+    if (this.ctx) {
+      const t = this.ctx.currentTime;
+      if (this.musicGain) this.musicGain.gain.setTargetAtTime(this.musicOn ? this.musicVol : 0, t, 0.02);
+      if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.sfxOn ? this.sfxVol : 0, t, 0.02);
+    }
+    this.updateBgmTargets();
   }
 
   unlock(): void {
@@ -105,7 +126,11 @@ export class GameAudio {
       }
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
-    if (!this.timer) this.startScheduler();
+    if (this.bgmCurrent) {
+      this.playBgm(this.bgmCurrent);
+    } else if (!this.timer) {
+      this.startScheduler();
+    }
   }
 
   toggleMute(): boolean {
@@ -164,16 +189,94 @@ export class GameAudio {
   }
 
   startMusic(theme: ThemeName): void {
-    if (this.currentTheme === theme && this.timer) return;
+    if (this.currentTheme === theme && (this.timer || this.bgmCurrent)) return;
     this.currentTheme = theme;
-    this.startScheduler();
+    const file = BGM_FILES[theme] ?? null;
+    const target = file && !this.bgmFailed.has(file) ? file : null;
+    if (target) {
+      this.stopScheduler();
+      this.bgmCurrent = target;
+      this.getBgmPlayer(target);
+      this.updateBgmTargets();
+      this.playBgm(target);
+    } else {
+      this.bgmCurrent = null;
+      this.updateBgmTargets();
+      this.startScheduler();
+    }
   }
 
   stopMusic(): void {
+    this.stopScheduler();
+    this.bgmCurrent = null;
+    this.updateBgmTargets();
+  }
+
+  private stopScheduler(): void {
     if (this.timer !== null) {
       window.clearInterval(this.timer);
       this.timer = null;
     }
+  }
+
+  private getBgmPlayer(url: string): HTMLAudioElement {
+    let el = this.bgmPlayers.get(url);
+    if (!el) {
+      el = new Audio(url);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.addEventListener('error', () => {
+        this.bgmFailed.add(url);
+        if (this.bgmCurrent === url) {
+          this.bgmCurrent = null;
+          this.bgmTargets.set(url, 0);
+          this.startScheduler();
+        }
+      });
+      this.bgmPlayers.set(url, el);
+    }
+    return el;
+  }
+
+  private playBgm(url: string): void {
+    const el = this.getBgmPlayer(url);
+    if (!this.musicOn) return;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        // Autoplay may be blocked until the first gesture; unlock() retries on pointer/key input.
+      });
+    }
+  }
+
+  private updateBgmTargets(): void {
+    const peak = this.musicOn ? BGM_BASE_VOL * this.musicVol : 0;
+    for (const url of this.bgmPlayers.keys()) {
+      this.bgmTargets.set(url, url === this.bgmCurrent ? peak : 0);
+    }
+    if (this.bgmPlayers.size === 0) return;
+    if (this.bgmFadeTimer !== null) return;
+    const stepMs = 50;
+    const step = (peak || 1) / (BGM_FADE_MS / stepMs);
+    this.bgmFadeTimer = window.setInterval(() => {
+      let active = false;
+      for (const [url, el] of this.bgmPlayers) {
+        const target = this.bgmTargets.get(url) ?? 0;
+        const diff = target - el.volume;
+        if (Math.abs(diff) <= step) {
+          el.volume = target;
+        } else {
+          el.volume = Math.max(0, Math.min(1, el.volume + Math.sign(diff) * step));
+          active = true;
+        }
+        if (el.volume <= 0.001 && target === 0 && !el.paused) el.pause();
+      }
+      if (!active && this.bgmFadeTimer !== null) {
+        window.clearInterval(this.bgmFadeTimer);
+        this.bgmFadeTimer = null;
+      }
+    }, stepMs);
   }
 
   private startScheduler(): void {

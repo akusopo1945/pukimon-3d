@@ -418,6 +418,63 @@ export class Overlays {
     this.root.append(el);
   }
 
+  showCharacterSelect(onPick: (gender: 'male' | 'female') => void, onPreview?: (gender: 'male' | 'female') => void): void {
+    const el = document.createElement('div');
+    el.className = 'overlay title-overlay starter-overlay';
+    const card = (gender: 'male' | 'female') => {
+      const female = gender === 'female';
+      const title = female ? 'Mira' : t('Male Trainer');
+      const badge = female ? t('Female') : t('Male');
+      const desc = female ? t("Silver hair · amber eyes · red Meadow cap") : t('Short dark hair · blue trainer cap · navy pants');
+      const note = female ? t('Canonical Mira look') : t('Matching trainer');
+      const color = female ? '#e04a4a' : '#2f6fdc';
+      const hair = female ? '#e9ecf2' : '#2d2622';
+      const eye = female ? '#8a4b22' : '#4a3124';
+      const ponytail = female
+        ? `<ellipse cx="126" cy="72" rx="15" ry="38" fill="${hair}" transform="rotate(14 126 72)"/><ellipse cx="132" cy="108" rx="10" ry="24" fill="#d9d7e8" transform="rotate(10 132 108)"/>`
+        : '';
+      return `
+        <div class="starter-card char-card" data-gender="${gender}" role="button" tabindex="0">
+          <svg class="char-avatar" viewBox="0 0 160 160" aria-hidden="true">
+            <circle cx="80" cy="80" r="76" fill="#16202b" stroke="${color}" stroke-width="6"/>
+            ${ponytail}
+            <ellipse cx="80" cy="90" rx="46" ry="44" fill="${female ? '#f6d7c0' : '#f0c8a2'}"/>
+            <ellipse cx="80" cy="62" rx="49" ry="34" fill="${hair}"/>
+            <path d="M40 66 Q48 96 56 84 L58 62 Z" fill="${hair}"/>
+            <path d="M120 66 Q112 96 104 84 L102 62 Z" fill="${hair}"/>
+            ${[-0.09, -0.03, 0.03, 0.09].map((d) => `<ellipse cx="${80 + d * 180}" cy="74" rx="7" ry="15" fill="${hair}"/>`).join('')}
+            <ellipse cx="80" cy="44" rx="50" ry="20" fill="${color}"/>
+            <ellipse cx="80" cy="55" rx="52" ry="9" fill="${color}"/>
+            <circle cx="80" cy="43" r="8" fill="#ffffff"/><circle cx="80" cy="43" r="4" fill="${color}"/>
+            <ellipse cx="62" cy="94" rx="11" ry="13" fill="#ffffff"/><ellipse cx="98" cy="94" rx="11" ry="13" fill="#ffffff"/>
+            <ellipse cx="62" cy="94" rx="8" ry="10" fill="${eye}"/><ellipse cx="98" cy="94" rx="8" ry="10" fill="${eye}"/>
+            <circle cx="59" cy="90" r="2.5" fill="#ffffff"/><circle cx="95" cy="90" r="2.5" fill="#ffffff"/>
+            <ellipse cx="80" cy="114" rx="4" ry="2.5" fill="#d98a72"/>
+          </svg>
+          <h3>${title}</h3>
+          <span class="badge" style="background:${color};color:#ffffff">${badge}</span>
+          <div class="dex">${desc}</div>
+          <div class="sub" style="color:#9fb2c8;font-size:12px">${note}</div>
+        </div>`;
+    };
+    el.innerHTML = `
+      <div class="panel" style="max-width:720px">
+        <div class="menu-head"><h2>${t('Choose your trainer')}</h2></div>
+        <p style="color:#b8c7d8;margin:6px 0 16px">${t('Play as Mira or a male trainer. You can change outfit colors later in the menu.')}</p>
+        <div class="starter-grid char-grid">${card('female')}${card('male')}</div>
+      </div>`;
+    el.querySelectorAll<HTMLElement>('.char-card').forEach((c) => {
+      const gender = c.dataset.gender as 'male' | 'female';
+      c.onclick = () => { el.remove(); onPick(gender); };
+      c.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.remove(); onPick(gender); }
+      };
+      c.onmouseenter = () => onPreview?.(gender);
+    });
+    onPreview?.('female');
+    this.root.append(el);
+  }
+
   showStarter(onPick: (id: string) => void): void {
     const el = document.createElement('div');
     el.className = 'overlay title-overlay starter-overlay';

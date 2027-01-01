@@ -212,10 +212,149 @@ export interface TrainerOptions {
   hatColor?: number;
   backpack?: boolean;
   cap?: boolean;
+  gender?: 'male' | 'female';
+  /** 'mira' builds the Pukímon 3D trainer look (female: Mira canonical Meadow; male: matching counterpart). */
+  style?: 'classic' | 'mira';
+}
+
+/** Chibi trainer following the Pukímon 3D character studio: visible bangs, no cat-ear headphones. */
+function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.Group {
+  const female = (opts.gender ?? 'female') === 'female';
+  const g = new THREE.Group();
+  const skin = opts.skin ?? (female ? 0xf6d7c0 : 0xf0c8a2);
+  const hair = opts.hair ?? (female ? 0xe9ecf2 : 0x2d2622);
+  const hairShade = female ? 0xd9d7e8 : 0x1f1a17;
+  const pants = opts.pants ?? (female ? 0x3b6fa8 : 0x2d3f58);
+  const accent = female ? 0x2f6fdc : 0x8fd3f0;
+  const shoe = female ? 0xe04a4a : 0x2f6fdc;
+  const sole = female ? 0x2f6fdc : 0xffffff;
+  const shirtMat = mat(shirtColor).clone();
+  const shirtMats: THREE.MeshStandardMaterial[] = [shirtMat];
+
+  // legs & footwear
+  const legL = new THREE.Group();
+  const legR = new THREE.Group();
+  legL.position.set(-0.15, 0.56, 0);
+  legR.position.set(0.15, 0.56, 0);
+  for (const [leg, sx] of [[legL, -1], [legR, 1]] as const) {
+    leg.add(ellip(0.12, pants, 0, female ? -0.25 : -0.29, 0, 1, female ? 0.95 : 1.15, 1.0));
+    if (female) leg.add(ellip(0.085, skin, 0, -0.38, 0, 1, 1.05, 1));
+    leg.add(ellip(0.09, 0xffffff, 0, -0.47, 0, 1, 0.8, 1));
+    leg.add(ellip(0.092, accent, 0, -0.435, 0, 1, 0.12, 1.02));
+    leg.add(ellip(0.13, shoe, 0, -0.54, 0.06, 0.95, 0.52, 1.35));
+    leg.add(ellip(0.135, sole, 0, -0.575, 0.06, 1, 0.16, 1.36));
+    leg.add(box(0.09, 0.02, 0.12, 0xffffff, 0, -0.505, 0.11));
+    leg.userData.side = sx;
+  }
+  g.add(legL, legR);
+
+  // torso: zip jacket, tee, collar, shoulder panels, belt & capsule pouches
+  const torso = new THREE.Mesh(SPHERE, shirtMat);
+  torso.scale.set(female ? 0.68 : 0.72, 0.66, 0.44);
+  torso.position.set(0, 0.86, 0);
+  torso.castShadow = true;
+  g.add(torso);
+  g.add(ellip(0.17, 0xffffff, 0, 0.90, 0.16, 1, 1.15, 0.5));
+  g.add(ellip(0.16, 0xffffff, 0, 1.16, 0.04, 1, 0.24, 0.9));
+  for (const s of [-1, 1]) {
+    g.add(ellip(0.10, 0xffffff, s * (female ? 0.26 : 0.28), 1.06, 0, 1, 0.55, 0.9));
+    g.add(ellip(0.055, 0xe04a4a, s * 0.14, 0.58, 0.16, 1, 1, 0.7));
+    g.add(ellip(0.057, 0xffffff, s * 0.14, 0.58, 0.16, 1, 0.28, 0.72));
+  }
+  g.add(ellip(0.17, accent, 0, 0.60, 0.02, 2.05, 0.22, 1.05));
+  g.add(ellip(0.17, 0x252f3d, 0, 0.58, 0.02, 2.05, 0.25, 1.1));
+  g.add(box(0.09, 0.07, 0.04, 0xffcf4a, 0, 0.58, 0.19));
+
+  if (opts.backpack !== false) {
+    g.add(ellip(0.21, 0x3b4a5c, 0, 0.90, -0.26, 1, 1.1, 0.7));
+    g.add(ellip(0.10, 0xe0a53a, 0, 0.84, -0.38, 1, 0.6, 0.4));
+  }
+
+  // arms
+  const armL = new THREE.Group();
+  const armR = new THREE.Group();
+  const armX = female ? 0.36 : 0.39;
+  armL.position.set(-armX, 1.06, 0);
+  armR.position.set(armX, 1.06, 0);
+  for (const arm of [armL, armR]) {
+    const sleeve = ellip(0.085, shirtColor, 0, -0.18, 0, 1, 2.1, 1);
+    sleeve.material = shirtMat;
+    arm.add(sleeve);
+    arm.add(ellip(0.086, accent, 0, -0.36, 0, 1, 0.38, 1));
+    arm.add(ellip(0.075, skin, 0, -0.44, 0, 1, 1, 1));
+  }
+  g.add(armL, armR);
+
+  // oversized chibi head
+  g.add(ellip(0.30, skin, 0, 1.41, 0, 1, 1.0, 0.98));
+  g.add(ellip(0.31, hair, 0, 1.53, -0.03, 1, 0.72, 1.0));
+
+  // signature visible bangs with gaps + curved side strands
+  for (const x of [-0.09, -0.03, 0.03, 0.09]) {
+    g.add(ellip(0.042, hair, x, 1.545, 0.22 - Math.abs(x) * 0.16, 0.78, 1.45, 0.55));
+  }
+  for (const s of [-1, 1]) {
+    g.add(ellip(0.085, hair, s * 0.24, 1.45, 0.09, 0.65, 1.5, 0.8));
+  }
+  if (female) {
+    // classic silver-white side ponytail on the right
+    g.add(ellip(0.055, 0xe04a4a, 0.29, 1.54, -0.06, 1, 0.8, 1));
+    g.add(ellip(0.11, hair, 0.31, 1.48, -0.07, 0.9, 1.35, 0.9));
+    g.add(ellip(0.12, hair, 0.41, 1.28, -0.12, 0.8, 1.6, 0.8));
+    g.add(ellip(0.085, hairShade, 0.44, 1.02, -0.16, 0.7, 1.5, 0.7));
+  } else {
+    // short textured dark fringe for the male counterpart
+    for (const x of [-0.08, 0, 0.08]) {
+      g.add(ellip(0.055, hairShade, x, 1.58, 0.20, 0.9, 1.0, 0.5));
+    }
+  }
+
+  // eyes: large amber-brown for Mira, dark brown for male
+  const eyes: THREE.Group[] = [];
+  const eyeR = female ? 0.065 : 0.055;
+  const irisCol = female ? 0x8a4b22 : 0x4a3124;
+  const ringCol = female ? 0xd8933c : 0x7a5238;
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(s * 0.115, 1.42, 0.265);
+    eye.add(ellip(eyeR, 0xffffff, 0, 0, 0, 0.95, 1.15, 0.45));
+    eye.add(ellip(eyeR * 0.74, irisCol, 0, -0.005, 0.02, 0.95, 1.15, 0.4));
+    eye.add(ellip(eyeR * 0.55, ringCol, 0, -0.01, 0.035, 0.9, 1.0, 0.3));
+    eye.add(ellip(eyeR * 0.36, 0x231610, 0, -0.005, 0.045, 0.9, 1.05, 0.25));
+    eye.add(ellip(0.012, 0xffffff, 0.014, 0.025, 0.06, 1, 1, 0.4));
+    g.add(eye);
+    eyes.push(eye);
+    if (!female) g.add(box(0.10, 0.018, 0.02, hair, s * 0.115, 1.485, 0.28));
+    if (female) g.add(ellip(0.04, 0xf3b3a0, s * 0.19, 1.34, 0.25, 1, 0.6, 0.3));
+  }
+  g.add(ellip(female ? 0.025 : 0.032, 0xd98a72, 0, 1.32, 0.285, 1, 0.55, 0.4));
+
+  // trainer cap raised high enough that every bang lock stays visible; no cat-ear headphones
+  if (opts.hat) {
+    const hc = opts.hatColor ?? 0xffcf4a;
+    g.add(ellip(0.30, hc, 0, 1.74, -0.02, 1, 0.42, 1));
+    g.add(ellip(0.25, hc, 0, 1.66, 0.25, 1.05, 0.12, 0.75));
+  } else if (opts.cap !== false) {
+    const capBase = female ? 0xe04a4a : 0x2f6fdc;
+    g.add(ellip(0.30, capBase, 0, 1.74, -0.02, 1, 0.42, 1));
+    g.add(ellip(0.21, 0xffffff, 0, 1.70, 0.15, 1, 0.6, 0.65));
+    g.add(ellip(0.06, capBase, 0, 1.72, 0.29, 1, 1, 0.35));
+    g.add(ellip(0.028, 0xffcf4a, 0, 1.72, 0.315, 1, 1, 0.3));
+    g.add(ellip(0.25, capBase, 0, 1.665, 0.25, 1.05, 0.12, 0.75));
+  }
+
+  g.userData.legs = [legL, legR];
+  g.userData.arms = [armL, armR];
+  g.userData.shirtMats = shirtMats;
+  g.userData.eyes = eyes;
+  g.userData.gender = female ? 'female' : 'male';
+  g.userData.style = 'mira';
+  return g;
 }
 
 /** Rounded stylized trainer facing +Z with animatable limbs. */
 export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THREE.Group {
+  if (opts.style === 'mira') return buildMiraStyleTrainer(shirtColor, opts);
   const g = new THREE.Group();
   const skin = opts.skin ?? 0xf2c9a0;
   const hair = opts.hair ?? 0x3b2a20;

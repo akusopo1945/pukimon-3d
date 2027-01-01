@@ -84,12 +84,7 @@ export class TitleScene {
     this.hero.rotation.y = 0.5;
     s.add(this.hero);
 
-    this.trainer = buildTrainer(0x2f6fdc, { hat: false, cap: true });
-    this.trainer.scale.setScalar(1.35);
-    this.trainer.position.set(2.3, 0.45, 1.5);
-    this.trainer.rotation.y = -0.55;
-    const armR = (this.trainer.userData.arms as THREE.Group[])[1];
-    this.baseArm = armR.rotation.z;
+    this.trainer = this.makeTrainer('female');
     s.add(this.trainer);
 
     const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, roughness: 1, flatShading: true, depthWrite: false });
@@ -119,6 +114,25 @@ export class TitleScene {
 
     this.camera.position.set(0.5, 3.6, 10.5);
     this.camera.lookAt(0.4, 1.9, 0);
+  }
+
+  private makeTrainer(gender: 'male' | 'female'): THREE.Group {
+    const g = buildTrainer(gender === 'female' ? 0xe04a4a : 0x2f6fdc, {
+      style: 'mira', gender, hat: false, cap: true,
+    });
+    g.scale.setScalar(1.35);
+    g.position.set(2.3, 0.45, 1.5);
+    g.rotation.y = -0.55;
+    const armR = (g.userData.arms as THREE.Group[])[1];
+    this.baseArm = armR.rotation.z;
+    return g;
+  }
+
+  setTrainerGender(gender: 'male' | 'female'): void {
+    if (this.trainer.userData.gender === gender) return;
+    this.scene.remove(this.trainer);
+    this.trainer = this.makeTrainer(gender);
+    this.scene.add(this.trainer);
   }
 
   update(dt: number, reduceMotion: boolean): void {
