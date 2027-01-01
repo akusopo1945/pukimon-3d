@@ -2,7 +2,7 @@ import { MOVES, SPECIES, effectiveness, type StatKey, type StatusKind } from '..
 import { getMap, tileAt } from '../data/maps';
 import { createPuki, ensurePuki, type PukiInst } from './state';
 
-export type BattleWeather = 'clear' | 'rain' | 'storm' | 'sun';
+export type BattleWeather = 'clear' | 'rain' | 'storm' | 'sun' | 'snow';
 
 export interface DamageResult {
   dmg: number;
@@ -25,7 +25,7 @@ export function battleWeatherForMap(mapId: string): { weather: BattleWeather; la
   if (region === 'tidal') return { weather: 'rain', label: 'Rain — Water moves are stronger!' };
   if (region === 'mosswood') return { weather: 'storm', label: 'Storm — Spark moves are stronger!' };
   if (region === 'ember') return { weather: 'sun', label: 'Sun — Fire moves are stronger!' };
-  if (region === 'frostpeak') return { weather: 'clear', label: 'Snow drifts across the field!' };
+  if (region === 'frostpeak') return { weather: 'snow', label: 'Snow — Water and Frost moves are stronger!' };
   return { weather: 'clear', label: '' };
 }
 
@@ -54,7 +54,7 @@ export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: strin
   if (rng() * 100 >= acc) return { dmg: 0, eff: 1, missed: true, crit: false, stab: false };
   const eff = effectiveness(move.type, defSpecies.type);
   const crit = rng() < (move.highCrit ? 1 / 8 : 1 / 16);
-  const weatherBoost = (weather === 'rain' && move.type === 'water') || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire') ? 1.25 : 1;
+  const weatherBoost = (weather === 'rain' && move.type === 'water') || (weather === 'snow' && (move.type === 'water' || move.id.includes('frost'))) || (weather === 'storm' && move.type === 'electric') || (weather === 'sun' && move.type === 'fire') ? 1.25 : 1;
   const stab = atkSpecies.type === move.type ? 1.5 : 1;
   const lowHp = attacker.hp <= attacker.maxHp / 3;
   const ability = atkSpecies.ability;

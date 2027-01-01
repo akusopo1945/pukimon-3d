@@ -1,5 +1,5 @@
 import { ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, maxPp } from '../data/species';
-import { getMap } from '../data/maps';
+import { FAST_TRAVEL_SPOTS, MAPS, getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import { pukiName, type GameState, type PukiInst } from '../game/state';
 import { loadTowerBoard } from '../game/tower';
@@ -26,6 +26,7 @@ export interface TitleCallbacks {
   onInstall: () => void;
   onImportPuki: () => void;
   onExportSlot: (slot: number) => void;
+  onRestoreSlot: (slot: number) => void;
 }
 
 export interface BagCallbacks {
@@ -61,6 +62,7 @@ export interface MenuCallbacks {
   onLang: (l: Lang) => void;
   onExportPuki: () => void;
   onImportPuki: () => void;
+  onRestoreBackup: () => void;
 }
 
 const hintText = (k: KeyMap) =>
@@ -100,7 +102,7 @@ export class Overlays {
   }
 
   showTitle(
-    slots: { slot: number; exists: boolean; label: string }[],
+    slots: { slot: number; exists: boolean; label: string; backup?: boolean }[],
     cb: TitleCallbacks,
     audio: AudioSettings,
     a11y: A11ySettings,
@@ -155,6 +157,7 @@ export class Overlays {
           const btns = view === 'load'
             ? `${sl.exists ? `<button class="btn alt" data-continue="${sl.slot}">${t('Continue')}</button>
                <button class="btn alt" data-export-slot="${sl.slot}">${t('Export .puki')}</button>` : ''}
+               ${sl.backup ? `<button class="btn alt" data-restore-slot="${sl.slot}">${t('Restore Backup')}</button>` : ''}
                <button class="btn alt" data-new="${sl.slot}">${t('New Game')}</button>
                ${sl.exists ? `<button class="btn danger" data-delete="${sl.slot}">${t('Delete')}</button>` : ''}`
             : `<button class="btn" data-new="${sl.slot}">${sl.exists ? t('New Game') : t('Start')}</button>`;
@@ -239,7 +242,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '1.3.0' })}</p>
+              <p>${t('Version {v}', { v: '1.6.0' })}</p>
             </div>
           </div>`;
       }
@@ -281,6 +284,14 @@ export class Overlays {
       });
       el.querySelectorAll<HTMLButtonElement>('[data-export-slot]').forEach((b) => {
         b.onclick = () => cb.onExportSlot(Number(b.dataset.exportSlot));
+      });
+      el.querySelectorAll<HTMLButtonElement>('[data-restore-slot]').forEach((b) => {
+        b.onclick = () => {
+          const slot = Number(b.dataset.restoreSlot);
+          void this.askConfirm(t('Restore Backup?'), t('Replace Slot {n} with its last backup?', { n: slot }), t('Restore'), t('Cancel')).then((ok) => {
+            if (ok) cb.onRestoreSlot(slot);
+          });
+        };
       });
       el.querySelector<HTMLButtonElement>('[data-import-puki]')?.addEventListener('click', () => cb.onImportPuki());
       el.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((b) => {
@@ -541,8 +552,12 @@ export class Overlays {
   flashSaved(): void {
     const el = this.hud?.querySelector<HTMLElement>('[data-saved]');
     if (!el) return;
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    el.textContent = `✓ ${t('Saved')} ${hh}:${mm}`;
     el.classList.add('show');
-    window.setTimeout(() => el.classList.remove('show'), 1200);
+    window.setTimeout(() => el.classList.remove('show'), 1600);
   }
 
   showToast(text: string): void {
@@ -769,6 +784,7 @@ export class Overlays {
           <button class="btn alt" data-import>${t('Import')}</button>
           <button class="btn alt" data-export-puki>${t('Export .puki')}</button>
           <button class="btn alt" data-import-puki>${t('Import .puki')}</button>
+          <button class="btn alt" data-restore-backup>${t('Restore Backup')}</button>
           <button class="btn alt" data-export-settings>${t('Export Settings')}</button>
           <button class="btn alt" data-import-settings>${t('Import Settings')}</button>
           <button class="btn" data-close>${t('Resume')}</button>
@@ -807,6 +823,7 @@ export class Overlays {
       if (langSel) langSel.onchange = () => { cb.onLang(langSel.value as Lang); render(); };
       panel.querySelector<HTMLButtonElement>('[data-export-puki]')!.onclick = () => cb.onExportPuki();
       panel.querySelector<HTMLButtonElement>('[data-import-puki]')!.onclick = () => cb.onImportPuki();
+      panel.querySelector<HTMLButtonElement>('[data-restore-backup]')!.onclick = () => cb.onRestoreBackup();
       panel.querySelector<HTMLButtonElement>('[data-export-settings]')!.onclick = () => cb.onExportSettings();
       panel.querySelector<HTMLButtonElement>('[data-import-settings]')!.onclick = () => cb.onImportSettings();
       const audioNow = (): AudioSettings => ({
@@ -999,18 +1016,19 @@ export class Overlays {
     });
   }
 
-  showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb') => void, onClose: () => void): void {
-    const items: { id: 'orb' | 'potion' | 'greatorb'; name: string; price: number; desc: string }[] = [
+  showShop(state: GameState, onBuy: (item: 'orb' | 'potion' | 'greatorb' | 'bike') => void, onClose: () => void): void {
+    const items: { id: 'orb' | 'potion' | 'greatorb' | 'bike'; name: string; price: number; desc: string }[] = [
       { id: 'orb', name: t('Puki Orb'), price: 100, desc: t('Standard catch orb.') },
       { id: 'greatorb', name: t('Great Orb'), price: 300, desc: t('Higher catch chance.') },
       { id: 'potion', name: t('Potion'), price: 150, desc: t('Restores 30 HP.') },
+      { id: 'bike', name: t('Puki Bike'), price: 300, desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
     ];
     const render = () => {
       const rows = items.map((it) => {
-        const owned = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : state.bag.potion;
-        const disabled = state.coins < it.price;
+        const owned = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : it.id === 'potion' ? state.bag.potion : (state.flags['has_bike'] ? t('Owned') : '—');
+        const disabled = state.coins < it.price || (it.id === 'bike' && !!state.flags['has_bike']);
         return `<div class="menu-row">
-          <div class="info">${icon(it.id, 18)} <b>${it.name}</b> <span class="sub">×${owned} · ${it.desc}</span></div>
+          <div class="info">${icon(it.id === 'bike' ? 'pet' : it.id, 18)} <b>${it.name}</b> <span class="sub">${it.id === 'bike' ? owned : `×${owned}`} · ${it.desc}</span></div>
           <button class="btn alt" data-buy="${it.id}" ${disabled ? 'disabled' : ''}>${it.price} ${t('coins')}</button>
         </div>`;
       }).join('');
@@ -1021,7 +1039,7 @@ export class Overlays {
       `);
       panel.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
         b.onclick = () => {
-          onBuy(b.dataset.buy as 'orb' | 'potion' | 'greatorb');
+          onBuy(b.dataset.buy as 'orb' | 'potion' | 'greatorb' | 'bike');
           render();
         };
       });
@@ -1100,6 +1118,9 @@ export class Overlays {
 
   showBox(state: GameState, onChange: () => void, onClose: () => void): void {
     let sortMode: 'level' | 'name' | 'type' = 'level';
+    let query = '';
+    const presets = state.presets ?? (state.presets = [[], [], []]);
+    while (presets.length < 3) presets.push([]);
     const render = () => {
       const sorted = [...state.box].sort((a, b) => {
         const sa = SPECIES[a.species], sb = SPECIES[b.species];
@@ -1112,7 +1133,8 @@ export class Overlays {
             const sp = SPECIES[p.species];
             const i = state.box.indexOf(p);
             const full = state.party.length >= 6;
-            return `<div class="menu-row">
+            const search = `${pukiName(p)} ${p.species} ${sp.name} ${sp.type} Lv.${p.level}`.toLowerCase();
+            return `<div class="menu-row" data-boxrow data-search="${search}">
               <img class="portrait-sm${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
               <div class="info"><b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> ${p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : ''} <span class="sub">Lv.${p.level} · ${sp.type} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}${p.held ? ` · ${p.held === 'band' ? 'Band' : p.held === 'shell' ? 'Shell' : 'Berry'}` : ''}</span></div>
               <button class="btn alt" data-toparty="${i}" ${full ? 'disabled' : ''}>To Party</button>
@@ -1129,6 +1151,16 @@ export class Overlays {
           <button class="btn alt" data-tobox="${i}" ${last ? 'disabled' : ''}>To Box</button>
         </div>`;
       }).join('');
+      const allOwned = [...state.party, ...state.box];
+      const presetRows = [0, 1, 2].map((pi) => {
+        const ids = presets[pi] ?? [];
+        const names = ids.map((uid) => allOwned.find((p) => p.uid === uid)).filter((p): p is PukiInst => !!p).map((p) => pukiName(p)).join(', ');
+        return `<div class="menu-row">
+          <div class="info"><b>${t('Preset {n}', { n: pi + 1 })}</b> <span class="sub">${names || t('Empty preset')}</span></div>
+          <button class="btn alt" data-preset-save="${pi}">${t('Save')}</button>
+          <button class="btn alt" data-preset-load="${pi}" ${ids.length ? '' : 'disabled'}>${t('Load')}</button>
+        </div>`;
+      }).join('');
       const panel = this.openModalPanel(`
         <div class="menu-head"><h2>${t('Puki Box')}</h2><span class="sub" style="color:#9fb2c8">${t('Party')} ${state.party.length}/6 · ${t('Box')} ${state.box.length}</span></div>
         <div class="row-actions" style="justify-content:flex-start;margin:8px 0 0">
@@ -1136,16 +1168,56 @@ export class Overlays {
           <button class="btn ${sortMode === 'name' ? '' : 'alt'}" data-sort="name">Sort Name</button>
           <button class="btn ${sortMode === 'type' ? '' : 'alt'}" data-sort="type">Sort Type</button>
         </div>
+        <div class="menu-row" style="margin-top:6px">
+          <div class="info">${t('Search')}</div>
+          <input class="quality-select" data-boxsearch placeholder="${t('Name, type, Lv…')}" value="${query.replace(/"/g, '&quot;')}">
+        </div>
         <h3 style="margin:12px 0 6px;font-size:15px;color:#ffcf4a">${t('Box')}</h3>
-        <div class="menu-list" style="max-height:24vh">${boxRows}</div>
+        <div class="menu-list" style="max-height:22vh" data-boxlist>${boxRows}</div>
         <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">${t('Party')}</h3>
-        <div class="menu-list" style="max-height:24vh">${partyRows}</div>
+        <div class="menu-list" style="max-height:18vh">${partyRows}</div>
+        <h3 style="margin:8px 0 6px;font-size:15px;color:#ffcf4a">${t('Party Presets')}</h3>
+        <div class="menu-list" style="max-height:18vh">${presetRows}</div>
         <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
       `);
+      const applyFilter = () => {
+        const q = query.trim().toLowerCase();
+        panel.querySelectorAll<HTMLElement>('[data-boxrow]').forEach((row) => {
+          row.style.display = !q || (row.dataset.search ?? '').includes(q) ? '' : 'none';
+        });
+      };
+      applyFilter();
+      panel.querySelector<HTMLInputElement>('[data-boxsearch]')!.oninput = (e) => {
+        query = (e.target as HTMLInputElement).value;
+        applyFilter();
+      };
       panel.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) => {
         b.onclick = () => {
           sortMode = b.dataset.sort as 'level' | 'name' | 'type';
           state.box = sorted;
+          onChange();
+          render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-preset-save]').forEach((b) => {
+        b.onclick = () => {
+          const pi = Number(b.dataset.presetSave);
+          presets[pi] = state.party.map((p) => p.uid);
+          onChange();
+          render();
+        };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-preset-load]').forEach((b) => {
+        b.onclick = () => {
+          const pi = Number(b.dataset.presetLoad);
+          const ids = new Set(presets[pi] ?? []);
+          const owned = [...state.party, ...state.box];
+          const byUid = new Map(owned.map((p) => [p.uid, p]));
+          const chosen = [...ids].map((uid) => byUid.get(uid)).filter((p): p is PukiInst => !!p).slice(0, 6);
+          if (!chosen.length) return;
+          const chosenSet = new Set(chosen.map((p) => p.uid));
+          state.party = chosen;
+          state.box = owned.filter((p) => !chosenSet.has(p.uid));
           onChange();
           render();
         };
@@ -1298,12 +1370,23 @@ export class Overlays {
     });
   }
 
-  showWorldMap(state: GameState, onClose: () => void): void {
+  showWorldMap(state: GameState, onClose: () => void, onTravel?: (mapId: string) => void): void {
     const map = getMap(state.map);
+    const visited = Object.keys(FAST_TRAVEL_SPOTS).filter((id) => MAPS[id] && (id === state.map || state.flags[`visited_map_${id}`]));
+    const travelRows = visited.map((id) => {
+      const m = MAPS[id];
+      const here = id === state.map;
+      return `<div class="menu-row">
+        <div class="info"><b>${t(m.name)}</b> <span class="sub">${t(m.region.toUpperCase())}${here ? ` · ${t('You are here')}` : ''}</span></div>
+        <button class="btn ${here ? 'alt' : ''}" data-travel="${id}" ${here || !onTravel ? 'disabled' : ''}>${here ? t('Here') : t('Travel')}</button>
+      </div>`;
+    }).join('');
     const panel = this.openModalPanel(`
       <div class="menu-head"><h2>${t('World Map — {name}', { name: t(map.name) })}</h2><span class="sub" style="color:#9fb2c8">${t('Region')}: ${t(map.region.toUpperCase())}</span></div>
       <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
-      <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span></div>
+      <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span></div>
+      <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Fast Travel')}</h3>
+      <div class="menu-list" style="max-height:20vh">${travelRows || `<div class="menu-row"><div class="info"><span class="sub">${t('Explore new regions to unlock fast travel.')}</span></div></div>`}</div>
       <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
     `);
     const canvas = panel.querySelector<HTMLCanvasElement>('[data-mapcanvas]')!;
@@ -1342,6 +1425,23 @@ export class Overlays {
         ctx.arc(ox + (wp.x + 0.5) * scale, oy + (wp.z + 0.5) * scale, Math.max(2.5, scale * 0.6), 0, Math.PI * 2);
         ctx.fill();
       }
+      for (const h of map.hidden ?? []) {
+        if (state.flags[`item_${map.id}_${h.x}_${h.z}`]) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#ffcf4a';
+        ctx.lineWidth = 1;
+        const cx = ox + (h.x + 0.5) * scale;
+        const cy = oy + (h.z + 0.5) * scale;
+        const r = Math.max(2.4, scale * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
       for (const npc of map.npcs) {
         ctx.fillStyle = '#ffcf4a';
         ctx.beginPath();
@@ -1356,6 +1456,13 @@ export class Overlays {
       ctx.fill();
       ctx.stroke();
     }
+    panel.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.travel!;
+        if (!onTravel || id === state.map) return;
+        onTravel(id);
+      };
+    });
     panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
   }
 }

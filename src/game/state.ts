@@ -64,6 +64,7 @@ export interface GameState {
   rematches?: Record<string, number>;
   towerBest?: number;
   daycare?: { a: string; b: string; steps: number } | null;
+  presets?: string[][];
 }
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -324,15 +325,54 @@ function normalizeState(raw: unknown): GameState | null {
   if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
   if (typeof data.towerBest !== 'number') data.towerBest = 0;
   if (data.daycare && (typeof data.daycare !== 'object' || typeof data.daycare.a !== 'string' || typeof data.daycare.b !== 'string' || typeof data.daycare.steps !== 'number')) data.daycare = null;
+  const presets = Array.isArray(data.presets) ? data.presets : [];
+  data.presets = [0, 1, 2].map((i) => Array.isArray(presets[i]) ? presets[i].filter((u) => typeof u === 'string').slice(0, 6) : []);
   return data;
 }
 
+const backupKey = (slot: number, n: number) => `${slotKey(slot)}_bak${n}`;
+
 export function saveGame(state: GameState, slot: number = 1): boolean {
   try {
+    const current = localStorage.getItem(slotKey(slot));
+    if (current) {
+      const bak1 = localStorage.getItem(backupKey(slot, 1));
+      if (bak1) localStorage.setItem(backupKey(slot, 2), bak1);
+      localStorage.setItem(backupKey(slot, 1), current);
+    }
     localStorage.setItem(slotKey(slot), JSON.stringify(state));
     return true;
   } catch {
     return false;
+  }
+}
+
+export function hasBackup(slot: number = 1): boolean {
+  try {
+    return localStorage.getItem(backupKey(slot, 1)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function loadBackup(slot: number = 1, which: 1 | 2 = 1): GameState | null {
+  try {
+    const raw = localStorage.getItem(backupKey(slot, which));
+    if (!raw) return null;
+    return normalizeState(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function restoreBackup(slot: number = 1): GameState | null {
+  const s = loadBackup(slot, 1);
+  if (!s) return null;
+  try {
+    localStorage.setItem(slotKey(slot), JSON.stringify(s));
+    return s;
+  } catch {
+    return null;
   }
 }
 
@@ -356,11 +396,12 @@ export function loadGame(slot: number = 1): GameState | null {
   }
 }
 
-export function slotInfo(slot: number): { slot: number; exists: boolean; label: string } {
+export function slotInfo(slot: number): { slot: number; exists: boolean; label: string; backup: boolean } {
   const s = loadGame(slot);
-  if (!s) return { slot, exists: false, label: 'Empty slot' };
+  const backup = hasBackup(slot);
+  if (!s) return { slot, exists: false, label: 'Empty slot', backup };
   const mapName = s.map.charAt(0).toUpperCase() + s.map.slice(1);
-  return { slot, exists: true, label: `${mapName} · ${SPECIES[s.party[0].species]?.name ?? '?'} Lv.${s.party[0].level} · ${s.coins} coins` };
+  return { slot, exists: true, label: `${mapName} · ${SPECIES[s.party[0].species]?.name ?? '?'} Lv.${s.party[0].level} · ${s.coins} coins`, backup };
 }
 
 export function exportSave(state: GameState): string {

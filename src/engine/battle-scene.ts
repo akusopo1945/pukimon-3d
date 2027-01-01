@@ -62,6 +62,7 @@ export class BattleScene {
   private region = 'palmwind';
   private cave = false;
   private reduceMotion = false;
+  private statusAuras: Partial<Record<Side, { group: THREE.Group; kind: string; t: number }>> = {};
 
   constructor() {
     this.scene.background = new THREE.Color(0x22384d);
@@ -176,7 +177,7 @@ export class BattleScene {
       (this.weatherFx.material as THREE.Material).dispose();
       this.weatherFx = null;
     }
-    const count = this.cave ? 0 : this.weatherKind === 'rain' ? 180 : this.weatherKind === 'storm' ? 160 : this.weatherKind === 'sun' ? 90 : 70;
+    const count = this.cave ? 0 : this.weatherKind === 'rain' ? 180 : this.weatherKind === 'storm' ? 160 : this.weatherKind === 'sun' ? 90 : this.weatherKind === 'snow' ? 130 : 70;
     if (!count) { this.weatherPos = null; return; }
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
@@ -192,6 +193,9 @@ export class BattleScene {
       } else if (this.weatherKind === 'sun') {
         c.setHex(i % 2 ? 0xffd166 : 0xff8a3a);
         this.weatherVel.push(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4));
+      } else if (this.weatherKind === 'snow') {
+        c.setHex(i % 4 === 0 ? 0xdff4ff : 0xffffff);
+        this.weatherVel.push(new THREE.Vector3((Math.random() - 0.5) * 1.1, -1.1 - Math.random() * 1.2, (Math.random() - 0.5) * 0.8));
       } else {
         c.setHex(i % 3 === 0 ? 0xffd6e6 : i % 3 === 1 ? 0x9fd06a : 0xffffff);
         this.weatherVel.push(new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.5 - Math.random() * 0.5, (Math.random() - 0.5) * 0.4));
@@ -202,7 +206,7 @@ export class BattleScene {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const pm = new THREE.PointsMaterial({
-      size: this.weatherKind === 'rain' || this.weatherKind === 'storm' ? 0.14 : 0.24,
+      size: this.weatherKind === 'rain' || this.weatherKind === 'storm' ? 0.14 : this.weatherKind === 'snow' ? 0.19 : 0.24,
       vertexColors: true,
       transparent: true,
       opacity: 0.85,
@@ -234,6 +238,8 @@ export class BattleScene {
   }
 
   setCombatants(playerSpecies: string, enemySpecies: string, playerShiny = false, enemyShiny = false): void {
+    this.setStatusFx('player', null);
+    this.setStatusFx('enemy', null);
     for (const g of [this.playerGroup, this.enemyGroup]) {
       if (g) this.scene.remove(g);
     }
@@ -250,6 +256,7 @@ export class BattleScene {
   }
 
   setPlayerSpecies(species: string, shiny = false): void {
+    this.setStatusFx('player', null);
     if (this.playerGroup) this.scene.remove(this.playerGroup);
     const p = buildCreature(species, shiny);
     p.scale.setScalar(1.55);
@@ -340,6 +347,26 @@ export class BattleScene {
     if (this.reduceMotion) return;
     this.shakeT = 0.28;
     this.shakeAmt = amount;
+  }
+
+  setStatusFx(side: Side, status: string | null): void {
+    const prev = this.statusAuras[side];
+    if (prev) {
+      this.scene.remove(prev.group);
+      delete this.statusAuras[side];
+    }
+    if (!status || this.reduceMotion) return;
+    const colors: Record<string, number> = { burn: 0xff7a2a, poison: 0xb46bff, para: 0xffe14a, sleep: 0x7fb8ff };
+    const color = colors[status] ?? 0xffffff;
+    const group = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9, flatShading: true, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 8; i++) {
+      const mesh = new THREE.Mesh(this.burstGeo, m);
+      mesh.scale.setScalar(0.65);
+      group.add(mesh);
+    }
+    this.scene.add(group);
+    this.statusAuras[side] = { group, kind: status, t: 0 };
   }
 
   private ring(pos: THREE.Vector3, color: number, max = 2.4): void {
@@ -461,6 +488,20 @@ export class BattleScene {
 
   update(dt: number): void {
     this.t += dt;
+    for (const side of ['player', 'enemy'] as const) {
+      const fx = this.statusAuras[side];
+      if (!fx) continue;
+      fx.t += dt;
+      const base = this.base(side);
+      fx.group.position.copy(base).setY(base.y + 0.55);
+      fx.group.children.forEach((child, i) => {
+        const a = fx.t * (fx.kind === 'para' ? 5 : 2.4) + (i / 8) * Math.PI * 2;
+        const r = 0.95 + Math.sin(fx.t * 3 + i) * 0.12;
+        child.position.set(Math.cos(a) * r, Math.sin(fx.t * 2.2 + i * 0.7) * 0.55 + 0.2, Math.sin(a) * r);
+        child.rotation.x += dt * 3;
+        child.rotation.y += dt * 2;
+      });
+    }
     const t = this.t;
     this.blinkTimer -= dt;
     const blink = this.blinkTimer > 0 ? 0.15 : 1;

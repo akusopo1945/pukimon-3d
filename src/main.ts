@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
+import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
 import { REGIONS } from './data/regions';
 import { MOVES, SPECIES, TYPE_COLORS, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
@@ -47,6 +47,7 @@ import {
   pukiName,
   relearnOptions,
   resetStages,
+  restoreBackup,
   saveGame,
   teachLearnedMoves,
   slotInfo,
@@ -612,6 +613,12 @@ class Game {
           if (!st) { this.overlays.showToast('No save found.'); return; }
           this.downloadPuki(st, slot);
         },
+        onRestoreSlot: (slot) => {
+          const st = restoreBackup(slot);
+          if (!st) { this.overlays.showToast('No backup found.'); return; }
+          this.overlays.showToast(i18nT('Backup restored in Slot {n}!', { n: slot }));
+          this.showTitle();
+        },
       },
       this.audio.getSettings(),
       this.a11y,
@@ -693,6 +700,7 @@ class Game {
     this.state.px = px;
     this.state.pz = pz;
     this.state.flags['visited_' + getMap(mapId).region] = true;
+    this.state.flags['visited_map_' + mapId] = true;
     this.loadWorld(mapId);
     const region = getMap(mapId).region;
     this.weather.setTheme(mapId === 'center' || mapId === 'home' || getMap(mapId).cave ? 'none' : region);
@@ -916,14 +924,17 @@ class Game {
             this.overlays.showBox(
               this.state,
               () => {
-                if (this.state) this.overlays.updateHud(this.state);
+                if (this.state) {
+                  this.overlays.updateHud(this.state);
+                  this.persist(this.state);
+                }
               },
               () => this.closeMenu(),
             );
           }
         },
         onMap: () => {
-          if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu());
+          if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id));
         },
         onAchievements: () => {
           const s = this.state;
@@ -996,6 +1007,19 @@ class Game {
           if (this.state) this.downloadPuki(this.state, this.activeSlot);
         },
         onImportPuki: () => { this.importPukiIntoActive(); },
+        onRestoreBackup: () => {
+          const slot = this.activeSlot;
+          const st = restoreBackup(slot);
+          if (!st) { this.overlays.showToast('No backup found.'); return; }
+          this.state = st;
+          this.dayTime = st.timeOfDay ?? 0.3;
+          this.camYaw = st.camYaw ?? 0;
+          this.closeMenu();
+          this.enterWorld(st.map, st.px, st.pz);
+          this.updateHat();
+          this.applyOutfit();
+          this.overlays.showToast(i18nT('Backup restored in Slot {n}!', { n: slot }));
+        },
         onLang: (l: Lang) => {
           setLang(l);
           this.overlays.setKeyHints(this.keyMap);
@@ -1096,7 +1120,26 @@ class Game {
     this.mode = 'menu';
     this.keys.clear();
     this.overlays.setPrompt(null);
-    this.overlays.showWorldMap(this.state, () => this.closeMenu());
+    this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id));
+  }
+
+  private fastTravel(mapId: string): void {
+    const s = this.state;
+    if (!s || mapId === s.map || !s.flags['visited_map_' + mapId]) return;
+    const dest = getMap(mapId);
+    const spot = FAST_TRAVEL_SPOTS[mapId];
+    if (!spot || !canStand(dest, spot.x + 0.5, spot.z + 0.5)) return;
+    this.overlays.closeMenu();
+    this.mode = 'world';
+    const cur = getMap(s.map);
+    if (dest.region !== cur.region) {
+      void this.transitionToRegion({ x: 0, z: 0, to: mapId, toX: spot.x, toZ: spot.z, label: dest.name });
+      return;
+    }
+    this.enterWorld(mapId, spot.x + 0.5, spot.z + 0.5);
+    this.overlays.updateHud(s);
+    this.overlays.showToast(dest.name);
+    this.persist(s);
   }
 
   private toggleSound(): void {
@@ -1511,17 +1554,20 @@ class Game {
       this.overlays.showShop(
         s,
         (item) => {
-          const prices = { orb: 100, greatorb: 300, potion: 150 } as const;
+          const prices = { orb: 100, greatorb: 300, potion: 150, bike: 300 } as const;
           const price = prices[item];
           if (s.coins < price) return;
+          if (item === 'bike' && s.flags['has_bike']) return;
           s.coins -= price;
           if (item === 'orb') s.bag.orb += 1;
           else if (item === 'greatorb') s.bag.greatorb += 1;
-          else s.bag.potion += 1;
-          const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : 'Potion';
+          else if (item === 'potion') s.bag.potion += 1;
+          else s.flags['has_bike'] = true;
+          const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : item === 'potion' ? 'Potion' : 'Puki Bike';
           this.audio.sfx.buy();
           this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
           this.overlays.updateHud(s);
+          this.persist(s);
         },
         () => this.closeMenu(),
       );
@@ -1593,7 +1639,8 @@ class Game {
     }
 
     const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const speed = running ? 6.2 : 4.2;
+    const bike = running && !!s.flags['has_bike'];
+    const speed = bike ? 8.2 : running ? 6.2 : 4.2;
     let moved = 0;
     if (mx !== 0 || mz !== 0) {
       const dx = mx * speed * dt;
@@ -1619,7 +1666,7 @@ class Game {
       this.arms[0].rotation.z = 0.05 + idle;
       this.arms[1].rotation.z = -0.05 - idle;
     }
-    this.fovTarget = running && moved > 0 ? 56 : 52;
+    this.fovTarget = bike && moved > 0 ? 60 : running && moved > 0 ? 56 : 52;
 
     this.player.position.set(s.px, moved > 0 ? Math.abs(Math.sin(this.walkT)) * (running ? 0.07 : 0.04) : 0, s.pz);
     if (moved > 0) {
@@ -1686,7 +1733,7 @@ class Game {
         this.stepAccum += moved;
         if (this.stepAccum >= 0.55) {
           this.stepAccum = 0;
-          if (Math.random() < 0.14) {
+          if (Math.random() < (bike ? 0.09 : 0.14)) {
             void this.startBattle();
             return;
           }
@@ -1811,6 +1858,7 @@ class Game {
     s.px = warp.toX + 0.5;
     s.pz = warp.toZ + 0.5;
     s.flags['visited_' + dest.region] = true;
+    s.flags['visited_map_' + warp.to] = true;
     this.player.position.set(s.px, 0, s.pz);
     this.player.visible = true;
     this.applyEnvironment();
@@ -2070,6 +2118,10 @@ class Game {
       if (state === 'caught' || !s.dex[species]) s.dex[species] = state;
     };
     markDex(enemy.species, 'seen');
+    const syncStatusFx = () => {
+      bs.setStatusFx('enemy', enemy.hp > 0 ? enemy.status ?? null : null);
+      bs.setStatusFx('player', p.hp > 0 ? p.status ?? null : null);
+    };
 
     if (isTrainer) {
       await bui.message(`${trainerName} ${i18nT('wants to battle!')}`);
@@ -2098,6 +2150,7 @@ class Game {
     }
     bui.setInfo('enemy', enemy);
     bui.setInfo('player', p);
+    syncStatusFx();
 
     const handleEnemyFaint = async (): Promise<boolean> => {
       if (s.stats) s.stats.battles += 1;
@@ -2146,6 +2199,7 @@ class Game {
         markDex(enemy.species, 'seen');
         bs.setEnemySpecies(enemy.species, !!enemy.shiny);
         bui.setInfo('enemy', enemy);
+        syncStatusFx();
         await bs.sendOut('enemy');
         await bui.message(`${trainerName} ${i18nT('sent out {mon}!', { mon: enemyName() })}`);
         if (enemy.shiny) {
@@ -2185,6 +2239,7 @@ class Game {
       resetStages(p);
       bs.setPlayerSpecies(p.species, !!p.shiny);
       bui.setInfo('player', p);
+      syncStatusFx();
       await bs.sendOut('player');
       await bui.message(i18nT('Go, {mon}!', { mon: pName() }));
       if (SPECIES[p.species].ability === 'intimidate' && changeStage(enemy, 'atk', -1) !== 0) {
@@ -2202,6 +2257,7 @@ class Game {
         if (left <= 1) {
           delete who.status;
           delete who.statusTurns;
+          syncStatusFx();
           await bui.message(`${label} woke up!`);
           return false;
         }
@@ -2296,7 +2352,7 @@ class Game {
       if (lastCrit) bs.critZoom();
       await bs.lunge(side);
       bui.damageNumber(targetSide, total, lastEff, lastCrit);
-      bui.flash();
+      bui.flash(lastCrit ? '#ffcf4a' : lastEff > 1 ? '#ff6f91' : lastEff < 1 ? '#8fa3b8' : '#ffffff', lastCrit ? 0.7 : lastEff > 1 ? 0.55 : 0.4);
       bs.burst(targetSide, typeHex(move.type));
       this.shake(lastCrit || lastEff > 1 ? 0.45 : 0.22);
       this.audio.sfx.hit(lastEff);
@@ -2316,6 +2372,7 @@ class Game {
       if (move.status && move.statusChance && defender.hp > 0 && !defender.status && Math.random() * 100 < move.statusChance) {
         if (applyStatus(defender, move.status, Math.random)) {
           bui.setInfo(targetSide, targetObj, 'hurt');
+          syncStatusFx();
           await bui.message(`${dLabel} was ${statusVerb(move.status)}!`);
         }
       }
@@ -2354,6 +2411,7 @@ class Game {
       const defAbility = SPECIES[defender.species].ability;
       if (defAbility === 'static' && defender.hp > 0 && attacker.hp > 0 && !attacker.status && (move.type === 'normal' || move.type === 'rock') && Math.random() < 0.3) {
         if (applyStatus(attacker, 'para', Math.random)) {
+          syncStatusFx();
           const attackerSide = isPlayer ? 'player' : 'enemy';
           bui.setInfo(attackerSide, isPlayer ? p : enemy, 'hurt');
           await bui.message(`${aLabel} was paralyzed by Static!`);
@@ -2373,6 +2431,7 @@ class Game {
         await bui.message(`${label} is hurt by its ${statusHurt(who.status)}!`);
         bui.damageNumber(side, dmg, 1, false);
         bui.setInfo(side, who, who.hp <= 0 ? 'faint' : 'hurt');
+        syncStatusFx();
         this.audio.sfx.hit(1);
         await sleep(80);
         if (who.held === 'berry' && who.hp > 0 && who.hp <= who.maxHp / 3) {
@@ -2401,6 +2460,7 @@ class Game {
       enemySwitchCooldown = Math.max(0, enemySwitchCooldown - 1);
       p = s.party[curIdx];
       ensurePuki(p);
+      syncStatusFx();
       const action = await bui.chooseAction(!isTrainer);
       let moveId: string | null = null;
       let moveIdx = -1;
@@ -2501,6 +2561,7 @@ class Game {
         resetStages(p);
         bs.setPlayerSpecies(p.species, !!p.shiny);
         bui.setInfo('player', p);
+        syncStatusFx();
         this.audio.sfx.boing();
         await bs.sendOut('player');
         await bui.message(i18nT('Go, {mon}!', { mon: pName() }));
@@ -2550,6 +2611,7 @@ class Game {
                 resetStages(enemy);
                 bs.setEnemySpecies(enemy.species, !!enemy.shiny);
                 bui.setInfo('enemy', enemy);
+                syncStatusFx();
                 this.audio.sfx.boing();
                 await bs.sendOut('enemy');
                 await bui.message(`${trainerName} ${i18nT('sent out {mon}!', { mon: enemyName() })}`);

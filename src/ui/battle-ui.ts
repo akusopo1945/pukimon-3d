@@ -68,9 +68,10 @@ export class BattleUI {
     this.weatherEl.classList.remove('hidden');
   }
 
-  flash(): void {
+  flash(color?: string, strength = 0.55): void {
+    this.flashEl.style.background = color ?? '#fff';
     this.flashEl.style.transition = 'none';
-    this.flashEl.style.opacity = '0.55';
+    this.flashEl.style.opacity = String(strength);
     void this.flashEl.offsetWidth;
     this.flashEl.style.transition = 'opacity .28s ease-out';
     this.flashEl.style.opacity = '0';

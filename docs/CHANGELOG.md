@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.6.0 — Fast travel, Box presets, backups & battle juice
+
+- **Fast travel + interactive map:** visiting a map sets `visited_map_<id>`; World Map lists discovered destinations with `Travel` buttons (cross-region travel uses the region transition cinematic), marks uncollected hidden sparkles on the canvas, and highlights the current map.
+- **Box QoL:** search/filter box by name/type/level, 3 saved party presets (`presets` in save state) with Save/Load, and Box changes now persist immediately.
+- **Backup rotation:** every save rotates the previous save into `..._bak1` and the one before into `..._bak2`; `Restore Backup` is available from Title → Load Game and Pause Menu → Data; save chip shows `Saved HH:MM`.
+- **Puki Bike:** buy for 300 coins from Shopkeeper Mira; holding Shift rides at 8.2 speed (vs 6.2 run) with wider FOV and lower wild encounter chance.
+- **Snow weather & battle juice:** Frostpeak battles now have snow particles and boost Water/Frost moves ×1.25; type/crit-colored hit flashes and persistent status particle auras (burn/poison/para/sleep) around combatants.
+- **Social preview:** Open Graph + Twitter card metadata and 1200×630 `public/og-image.jpg` for `https://pukimon.indo.dev/`.
+- **Docs/PWA:** service worker cache `pukimon3d-v20`; version 1.6.0.
+
 ## v1.5.0 — .puki save export/import & Box clarity
 
 - **`.puki` format:** `exportPuki` wraps save state as `{ format: 'pukimon3d-save', version: 1, savedAt, state }`; `importPuki` accepts `.puki` files and legacy raw state JSON, normalizes state, and rejects invalid files. Filename `pukimon3d-slotN-YYYYMMDD-HHMM.puki`.

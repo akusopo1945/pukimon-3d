@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.5.0 · Status: active prototype
+Version 1.6.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -201,6 +201,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Format:** `PUKI_FILE_FORMAT = 'pukimon3d-save'`, `PUKI_FILE_VERSION = 1`; file is JSON `{ format, version, savedAt, state }`. `exportPuki(state)` / `importPuki(raw)` (also accepts legacy raw state JSON, returns normalized state or `null`); `pukiFileName(slot)` → `pukimon3d-slotN-YYYYMMDD-HHMM.puki`.
 - **UI:** Title Load Game view has per-slot `Export .puki` and header `Import .puki`; Pause Menu Data section has `Export .puki` / `Import .puki`. Import fills an empty slot, otherwise confirms overwrite of active slot. Hidden `<input type=file accept=".puki,application/json">` picker.
 - **Storage:** party max 6; Box unlimited. Extra Puki Orb catches and hatched eggs from Breeder Nia go to Box when party is full, with `Sent to Box ({n})` toast. HUD chip shows `Party x/6 · Box n`.
+
+## 5.24 Fast travel, Box QoL, backups & battle juice (v1.6.0)
+
+- **Fast travel:** `visited_map_<id>` set in `enterWorld` and `transitionToRegion`; `FAST_TRAVEL_SPOTS` anchors for all 11 maps; World Map lists discovered maps with `Travel` (cross-region uses `transitionToRegion`), shows uncollected hidden sparkles, current location marker.
+- **Box QoL:** client-side search/filter on box rows; 3 party presets stored in `state.presets` (uids, normalized on load) with Save/Load swap; box callbacks persist state.
+- **Backups:** `saveGame` rotates current → `..._bak1` → `..._bak2`; `loadBackup`/`restoreBackup`/`hasBackup`; restore buttons on Title Load Game and Pause Menu Data; `flashSaved` shows `Saved HH:MM`.
+- **Puki Bike:** shop item 300 coins sets `has_bike`; holding Shift speed 8.2, FOV 60, wild encounter chance 0.14 → 0.09.
+- **Battle juice:** `BattleUI.flash(color, strength)` colored by crit/effectiveness; `BattleScene.setStatusFx(side, status)` orbiting status particles for burn/poison/para/sleep; Frostpeak weather `snow` boosts Water/Frost ×1.25.
+- **OG:** `index.html` Open Graph/Twitter metadata, canonical URL, 1200×630 JPEG `public/og-image.jpg`.
 
 ## 7. Technical architecture
 

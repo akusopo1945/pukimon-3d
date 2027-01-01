@@ -348,6 +348,20 @@ export function getMap(id: string): MapDef {
   return m;
 }
 
+export const FAST_TRAVEL_SPOTS: Record<string, { x: number; z: number }> = {
+  town: { x: 13, z: 18 },
+  route: { x: 8, z: 1 },
+  pond: { x: 8, z: 1 },
+  home: { x: 4, z: 5 },
+  center: { x: 5, z: 7 },
+  mosswood: { x: 32, z: 62 },
+  ember: { x: 2, z: 32 },
+  tidal: { x: 2, z: 32 },
+  frostpeak: { x: 2, z: 32 },
+  mossycave: { x: 11, z: 18 },
+  embermine: { x: 11, z: 18 },
+};
+
 export function tileAt(map: MapDef, x: number, z: number): string {
   if (z < 0 || z >= map.rows.length) return 'T';
   const row = map.rows[z];
