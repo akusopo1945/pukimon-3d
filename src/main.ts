@@ -123,6 +123,7 @@ class Game {
   private hat: THREE.Group;
   private hatBlade: THREE.Group;
   private emoteCooldown = 9;
+  private emoteWorld: { x: number; z: number } | null = null;
   private sky: Sky;
   private titleScene = new TitleScene();
   private composer: EffectComposer;
@@ -498,6 +499,7 @@ class Game {
       (x, z) => !!this.state?.flags[`item_${mapId}_${x}_${z}`],
       (x, z) => this.gardenStage(x, z),
     );
+    w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
     w.buildSync();
     this.world = w;
     this.worldScene.add(w.group);
@@ -973,6 +975,14 @@ class Game {
 
   private showEmote(text: string, ms = 1800): void {
     if (this.mode !== 'world') return;
+    this.emoteWorld = null;
+    this.overlays.showEmote(text, ms);
+    this.updateEmotePosition();
+  }
+
+  private showEmoteAt(x: number, z: number, text: string, ms = 1600): void {
+    if (this.mode !== 'world' && this.mode !== 'dialog') return;
+    this.emoteWorld = { x, z };
     this.overlays.showEmote(text, ms);
     this.updateEmotePosition();
   }
@@ -980,7 +990,10 @@ class Game {
   private updateEmotePosition(): void {
     const s = this.state;
     if (!s) return;
-    const v = new THREE.Vector3(s.px, 2.35, s.pz).project(this.camera);
+    const ex = this.emoteWorld?.x ?? s.px;
+    const ez = this.emoteWorld?.z ?? s.pz;
+    const ey = this.emoteWorld ? 2.05 : 2.35;
+    const v = new THREE.Vector3(ex, ey, ez).project(this.camera);
     this.overlays.positionEmote((v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight, v.z < 1);
   }
 
@@ -1629,6 +1642,35 @@ class Game {
     return false;
   }
 
+  private npcMarker(npc: NpcDef): string | undefined {
+    const s = this.state;
+    if (!s) return undefined;
+    if (npc.kind === 'quest') return QUESTS.some((q) => q.done(s) && !s.flags[`quest_${q.id}`]) ? '!' : '?';
+    if (npc.kind === 'gift' && npc.giftFlag && !s.flags[npc.giftFlag]) return '!';
+    if (npc.kind === 'breed' && s.daycare && s.daycare.steps >= DAYCARE_STEPS) return '!';
+    if (npc.team && !s.flags['defeated_' + npc.id]) return '!';
+    return undefined;
+  }
+
+  private updateNpcTags(): void {
+    const s = this.state;
+    const w = this.world;
+    if (!s || !w) { this.overlays.setNpcTags([]); return; }
+    const tags: { name: string; x: number; y: number; marker?: string }[] = [];
+    const v = new THREE.Vector3();
+    for (const npc of w.map.npcs) {
+      const pos = w.npcPos(npc.id);
+      if (Math.hypot(pos.x - s.px, pos.z - s.pz) > 4.8) continue;
+      v.set(pos.x, 2.15, pos.z).project(this.camera);
+      if (v.z > 1 || v.z < -1) continue;
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      if (sx < -100 || sx > window.innerWidth + 100 || sy < -60 || sy > window.innerHeight + 60) continue;
+      tags.push({ name: i18nT(npc.name), x: sx, y: sy, marker: this.npcMarker(npc) });
+    }
+    this.overlays.setNpcTags(tags);
+  }
+
   private doWarp(warp: WarpDef): void {
     const s = this.state;
     if (!s) return;
@@ -1670,6 +1712,7 @@ class Game {
       (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`],
       (x, z) => this.gardenStage(x, z),
     );
+    w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
     await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
     const elapsed = performance.now() - start;
     if (elapsed < 1200) await new Promise<void>((r) => window.setTimeout(r, 1200 - elapsed));
@@ -2531,7 +2574,8 @@ class Game {
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
       if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
-      this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz);
+      this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);
+      if (this.mode === 'world') this.updateNpcTags(); else this.overlays.setNpcTags([]);
       this.renderFrame(this.worldScene, this.camera);
     }
   };

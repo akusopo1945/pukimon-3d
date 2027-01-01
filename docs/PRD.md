@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.4.0 · Status: active prototype
+Version 1.4.1 · Status: active prototype
 
 ## 1. Vision
 
@@ -189,6 +189,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Initial facing:** `World.initialNpcYaw(npc)` picks the map-center direction or first walkable cardinal neighbor (instead of default `Math.PI`/north), so indoor NPCs face into the room and not walls.
 - **Player-facing:** `World.update(dt, active, playerX, playerZ)` rotates NPCs toward the player within 2.3 tiles; `World.faceNpc(id, px, pz)` snaps on interaction. `World.npcPos(id)` exposes live positions; `main.ts` uses it for targeting, collision, and trainer sight.
 - **Wander & activities:** `NpcRuntime` tracks state (idle/walk), home base/radius, target, yaw, activity timers, and limb refs. Stationary kinds stay at their post; others roam walkable targets in radius (2.4 / 1.7 trainers / 1.2 wardens+caves). Idle activities: wave, stretch, look, think, read, sweep, water, dance; walking swings legs/arms. Movement pauses when menus/dialogs are open or the player is near.
+
+## 5.22 Brilliant NPC life pack (v1.4.1)
+
+- **Pathfinding & schedule:** `World.findPath` BFS over walkable tiles (excludes `BLOCKED`, `=`, `D`); `startNpcPath` drives waypoints. `setDay(b)` sets `night = b < 0.35`; wandering NPCs move to nearest door-adjacent tile (`computeNightSpot`) at night and back to base by day. Patrollers (trainers, wardens, scout/botanist/miner/fisher/guide/explorer) get 3 patrol waypoints.
+- **Chats & reactions:** idle NPCs within 2.0 tiles can start a timed chat (`chatWith`, `chatT`, `chatCd`) with talk pose/emotes. `World.onNpcEmote(x,z,text)` feeds `Game.showEmoteAt`. Reactions to `look` context (shiny, follower, outfit) with `reactCd`.
+- **Name tags:** `Game.updateNpcTags` projects nearby NPCs via camera and calls `Overlays.setNpcTags`; markers from `Game.npcMarker` (quest ready `!`/`?`, gift, egg ready, undefeated trainers). CSS `.npc-tags`/`.npc-tag`/`.npc-marker`.
 
 ## 7. Technical architecture
 

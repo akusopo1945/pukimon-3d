@@ -50,6 +50,21 @@ interface NpcRuntime {
   actT: number;
   actDur: number;
   nextAct: number;
+  path: { x: number; z: number }[];
+  pathIdx: number;
+  dest: 'wander' | 'patrol' | 'night' | 'base';
+  patrol: { x: number; z: number }[];
+  patrolIdx: number;
+  nightSpot: { x: number; z: number } | null;
+  atNightSpot: boolean;
+  nightSeen: boolean;
+  chatWith: NpcRuntime | null;
+  chatT: number;
+  chatCd: number;
+  reactCd: number;
+  seenOutfit: number;
+  isWanderer: boolean;
+  stationary: boolean;
 }
 
 function nextFrame(): Promise<void> {
@@ -84,6 +99,8 @@ export class World {
   private lavaMats: THREE.MeshStandardMaterial[] = [];
   private torchFlames: { mesh: THREE.Mesh; light: THREE.PointLight | null; phase: number }[] = [];
   private dayFactor = 1;
+  private night = false;
+  onNpcEmote: ((x: number, z: number, text: string) => void) | null = null;
 
   constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
     this.map = getMap(mapId);
@@ -373,7 +390,7 @@ export class World {
       const radius = stationary ? 0 : warden ? 1.2 : npc.team ? 1.7 : this.map.cave ? 1.4 : 2.4;
       const legs = (g.userData.legs as THREE.Group[] | undefined) ?? [];
       const arms = (g.userData.arms as THREE.Group[] | undefined) ?? [];
-      this.npcRuntimes.push({
+      const rt: NpcRuntime = {
         id: npc.id, def: npc, group: g, legs, arms,
         baseX: x, baseZ: z, x, z, yaw, baseYaw: yaw,
         phase: (npc.x * 0.7 + npc.z * 1.3) % 6,
@@ -381,7 +398,18 @@ export class World {
         speed: 1.0 + ((h >> 2) % 5) * 0.08,
         radius, canWander: radius > 0,
         activity: '', actT: 0, actDur: 0, nextAct: 1.5 + ((h >> 4) % 6) * 0.9,
-      });
+        path: [], pathIdx: 0, dest: 'wander', patrol: [], patrolIdx: 0,
+        nightSpot: null, atNightSpot: false, nightSeen: this.night,
+        chatWith: null, chatT: 0, chatCd: 2 + ((h >> 6) % 5), reactCd: 0, seenOutfit: 0,
+        isWanderer: !stationary, stationary,
+      };
+      this.npcRuntimes.push(rt);
+      const patroller = !!npc.team || warden || ['scout', 'botanist', 'miner', 'fisher', 'guide', 'explorer'].includes(npc.id);
+      if (!stationary && patroller) {
+        for (let i = 0; i < 3; i++) {
+          if (this.tryPickNpcTarget(rt)) rt.patrol.push({ x: rt.targetX, z: rt.targetZ });
+        }
+      }
     }
     this.buildLandmark();
     this.buildDecor();
@@ -683,6 +711,7 @@ export class World {
 
   setDay(b: number): void {
     this.dayFactor = b;
+    this.night = b < 0.35;
     if (this.fireflyMat) this.fireflyMat.opacity = Math.max(0, 1 - b * 1.5) * 0.65;
     if (this.beam) this.beam.visible = b < 0.45;
   }
@@ -698,8 +727,102 @@ export class World {
     const r = this.npcRuntimes.find((n) => n.id === id);
     if (!r) return;
     r.state = 'idle';
+    r.path = [];
+    r.pathIdx = 0;
     r.yaw = Math.atan2(px - r.x, pz - r.z);
     r.group.rotation.y = r.yaw;
+  }
+
+  private walkableTile(x: number, z: number): boolean {
+    const ch = tileAt(this.map, x, z);
+    return !BLOCKED.has(ch) && ch !== '=' && ch !== 'D';
+  }
+
+  private findPath(sx: number, sz: number, tx: number, tz: number): { x: number; z: number }[] {
+    const W = this.map.rows[0].length;
+    const H = this.map.rows.length;
+    const sX = Math.floor(sx);
+    const sZ = Math.floor(sz);
+    const eX = Math.floor(tx);
+    const eZ = Math.floor(tz);
+    if (!this.walkableTile(eX, eZ) || sX < 0 || sZ < 0 || sX >= W || sZ >= H) return [];
+    const key = (x: number, z: number) => z * W + x;
+    const prev = new Map<number, number>();
+    const queue: { x: number; z: number }[] = [{ x: sX, z: sZ }];
+    prev.set(key(sX, sZ), -1);
+    let found = false;
+    while (queue.length && !found) {
+      const cur = queue.shift()!;
+      if (cur.x === eX && cur.z === eZ) { found = true; break; }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = cur.x + dx;
+        const nz = cur.z + dz;
+        if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+        if (!this.walkableTile(nx, nz)) continue;
+        const k = key(nx, nz);
+        if (prev.has(k)) continue;
+        prev.set(k, key(cur.x, cur.z));
+        queue.push({ x: nx, z: nz });
+      }
+    }
+    if (!found) return [];
+    const out: { x: number; z: number }[] = [];
+    let cur = key(eX, eZ);
+    const startKey = key(sX, sZ);
+    while (cur !== startKey) {
+      const x = cur % W;
+      const z = Math.floor(cur / W);
+      out.push({ x: x + 0.5, z: z + 0.5 });
+      const p = prev.get(cur);
+      if (p === undefined || p < 0) break;
+      cur = p;
+    }
+    out.reverse();
+    return out;
+  }
+
+  private startNpcPath(n: NpcRuntime, tx: number, tz: number, dest: NpcRuntime['dest']): boolean {
+    const path = this.findPath(n.x, n.z, tx, tz);
+    if (!path.length) {
+      const sameTile = Math.floor(n.x) === Math.floor(tx) && Math.floor(n.z) === Math.floor(tz);
+      if (!sameTile) return false;
+      n.path = [];
+      n.pathIdx = 0;
+      n.state = 'idle';
+      n.timer = 1 + Math.random() * 2;
+      if (dest === 'night') n.atNightSpot = true;
+      if (dest === 'base') n.atNightSpot = false;
+      return true;
+    }
+    n.path = path;
+    n.pathIdx = 0;
+    n.dest = dest;
+    n.state = 'walk';
+    n.activity = '';
+    n.actT = 0;
+    return true;
+  }
+
+  private computeNightSpot(n: NpcRuntime): { x: number; z: number } {
+    if (n.nightSpot) return n.nightSpot;
+    let best: { x: number; z: number } | null = null;
+    let bestD = Infinity;
+    for (const w of this.map.warps) {
+      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+        const tx = w.x + dx;
+        const tz = w.z + dz;
+        if (!this.walkableTile(tx, tz)) continue;
+        const d = Math.hypot(tx + 0.5 - n.baseX, tz + 0.5 - n.baseZ);
+        if (d < bestD) { bestD = d; best = { x: tx + 0.5, z: tz + 0.5 }; }
+      }
+    }
+    if (!best) {
+      const cx = Math.floor(this.map.rows[0].length / 2);
+      const cz = Math.floor(this.map.rows.length / 2);
+      best = this.walkableTile(cx, cz) ? { x: cx + 0.5, z: cz + 0.5 } : { x: n.baseX, z: n.baseZ };
+    }
+    n.nightSpot = best;
+    return best;
   }
 
   private pickActivity(n: NpcRuntime): string {
@@ -716,6 +839,11 @@ export class World {
     };
     const pool = (kind && pools[kind]) || (n.id.startsWith('warden_') ? ['look', 'stretch', 'wave'] : n.def.team ? ['look', 'stretch', 'think', 'wave'] : ['look', 'wave', 'stretch', 'think', 'read', 'sweep', 'dance', 'water']);
     return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  private activityEmote(activity: string): string {
+    const map: Record<string, string> = { wave: '!', stretch: '!', look: '...', think: '?', read: '...', sweep: '...', dance: '♪', water: '♥', talk: '...' };
+    return map[activity] ?? '...';
   }
 
   private tryPickNpcTarget(n: NpcRuntime): boolean {
@@ -739,7 +867,7 @@ export class World {
     return false;
   }
 
-  update(dt: number, active = true, playerX?: number, playerZ?: number): void {
+  update(dt: number, active = true, playerX?: number, playerZ?: number, look?: { shiny?: boolean; follower?: boolean; outfit?: number }): void {
     this.elapsed += dt;
     const t = this.elapsed;
     for (const u of this.swayUniforms) u.value = t;
@@ -754,57 +882,140 @@ export class World {
       const playerNear = dPlayer < 2.3;
       const dxp = px - n.x;
       const dzp = pz - n.z;
-      if (n.canWander) {
+      n.reactCd = Math.max(0, n.reactCd - dt);
+      n.chatCd = Math.max(0, n.chatCd - dt);
+
+      // night schedule for outdoor wanderers
+      if (n.isWanderer && n.nightSeen !== this.night) {
+        n.nightSeen = this.night;
+        if (n.chatWith) { n.chatWith.chatWith = null; n.chatWith = null; n.chatT = 0; }
+        if (this.night) {
+          const spot = this.computeNightSpot(n);
+          if (!this.startNpcPath(n, spot.x, spot.z, 'night')) { n.atNightSpot = true; n.state = 'idle'; }
+        } else {
+          n.atNightSpot = false;
+          if (!this.startNpcPath(n, n.baseX, n.baseZ, 'base')) { n.state = 'idle'; }
+        }
+      }
+
+      // NPC-to-NPC chats
+      if (n.chatWith) {
+        n.chatT -= dt;
+        if (n.chatT <= 0 || !active) {
+          const other = n.chatWith;
+          n.chatWith = null;
+          n.chatT = 0;
+          n.chatCd = 6 + Math.random() * 7;
+          if (other && other.chatWith === n) { other.chatWith = null; other.chatT = 0; other.chatCd = 6 + Math.random() * 7; }
+        }
+      } else if (active && !playerNear && n.chatCd <= 0 && n.state !== 'walk' && n.actT <= 0 && n.def.kind !== 'legend') {
+        for (const m of this.npcRuntimes) {
+          if (m === n || m.chatWith || m.chatCd > 0 || m.state === 'walk' || m.actT > 0 || m.def.kind === 'legend') continue;
+          if (Math.hypot(m.x - n.x, m.z - n.z) > 2.0) continue;
+          if (Math.random() < dt * 0.25) {
+            n.chatWith = m; m.chatWith = n;
+            n.chatT = m.chatT = 2.6 + Math.random() * 2;
+            n.chatCd = m.chatCd = n.chatT + 6 + Math.random() * 6;
+            n.activity = m.activity = 'talk';
+            n.actT = m.actT = 0;
+            this.onNpcEmote?.(n.x, n.z, '...');
+            this.onNpcEmote?.(m.x, m.z, Math.random() < 0.5 ? '♪' : '!');
+          }
+          break;
+        }
+      }
+
+      // reactions to shiny/follower/outfit
+      if (playerNear && active && look && n.reactCd <= 0 && n.def.kind !== 'legend' && !n.chatWith) {
+        if (look.shiny) {
+          n.reactCd = 18; n.activity = 'wave'; n.actDur = 1.5; n.actT = 1.5;
+          this.onNpcEmote?.(n.x, n.z, '★');
+        } else if (look.outfit !== undefined && look.outfit !== n.seenOutfit) {
+          n.reactCd = 14; n.activity = 'dance'; n.actDur = 1.6; n.actT = 1.6;
+          this.onNpcEmote?.(n.x, n.z, '!');
+        } else if (look.follower && Math.random() < dt * 0.12) {
+          n.reactCd = 16; n.activity = 'wave'; n.actDur = 1.5; n.actT = 1.5;
+          this.onNpcEmote?.(n.x, n.z, '♥');
+        }
+      }
+      if (playerNear && look?.outfit !== undefined) n.seenOutfit = look.outfit;
+
+      // movement / scheduling
+      if (n.canWander && !n.chatWith) {
         if (n.state === 'walk') {
-          if (!active || playerNear) {
-            n.state = 'idle';
-            n.timer = 1.2 + Math.random() * 2;
-          } else {
-            const dx = n.targetX - n.x;
-            const dz = n.targetZ - n.z;
-            const dist = Math.hypot(dx, dz);
-            if (dist < 0.06) {
+          const blockedByPause = !active || playerNear;
+          if (!blockedByPause) {
+            const wp = n.path[n.pathIdx];
+            if (!wp) {
               n.state = 'idle';
-              n.timer = 1.5 + Math.random() * 4;
+              n.timer = 1.5 + Math.random() * 3.5;
+              n.path = [];
+              if (n.dest === 'night') n.atNightSpot = true;
+              if (n.dest === 'base') n.atNightSpot = false;
             } else {
-              const step = Math.min(dist, n.speed * dt);
-              const nx = n.x + (dx / dist) * step;
-              const nz = n.z + (dz / dist) * step;
-              if (canStand(this.map, nx, nz, 0.26) && Math.hypot(nx - px, nz - pz) > 0.7) {
-                n.x = nx; n.z = nz;
+              const dx = wp.x - n.x;
+              const dz = wp.z - n.z;
+              const dist = Math.hypot(dx, dz);
+              if (dist < 0.05) {
+                n.pathIdx += 1;
               } else {
-                n.state = 'idle';
-                n.timer = 1 + Math.random() * 2;
+                const step = Math.min(dist, n.speed * dt);
+                const nx = n.x + (dx / dist) * step;
+                const nz = n.z + (dz / dist) * step;
+                if (canStand(this.map, nx, nz, 0.26) && Math.hypot(nx - px, nz - pz) > 0.7) {
+                  n.x = nx; n.z = nz;
+                  n.walkT += dt * n.speed * 9;
+                  n.yaw = Math.atan2(dx, dz);
+                } else {
+                  n.state = 'idle';
+                  n.path = [];
+                  n.timer = 1 + Math.random() * 2;
+                }
               }
-              n.walkT += dt * n.speed * 9;
-              n.yaw = Math.atan2(dx, dz);
             }
           }
         } else {
           n.timer -= dt;
+          const wantsNight = this.night && !n.stationary;
           if (active && n.timer <= 0 && !playerNear && n.actT <= 0) {
-            if (this.tryPickNpcTarget(n)) {
-              n.state = 'walk';
-              n.activity = '';
+            if (wantsNight) {
+              if (!n.atNightSpot) {
+                const spot = this.computeNightSpot(n);
+                if (!this.startNpcPath(n, spot.x, spot.z, 'night')) n.atNightSpot = true;
+              } else {
+                n.timer = 2 + Math.random() * 3;
+              }
+            } else if (n.atNightSpot) {
+              if (!this.startNpcPath(n, n.baseX, n.baseZ, 'base')) { n.atNightSpot = false; n.timer = 1 + Math.random() * 2; }
+            } else if (n.patrol.length) {
+              const wp = n.patrol[n.patrolIdx % n.patrol.length];
+              n.patrolIdx += 1;
+              if (!this.startNpcPath(n, wp.x, wp.z, 'patrol')) n.timer = 1.5 + Math.random() * 2;
+            } else if (this.tryPickNpcTarget(n)) {
+              if (!this.startNpcPath(n, n.targetX, n.targetZ, 'wander')) n.timer = 1.5 + Math.random() * 2;
             } else {
               n.timer = 2 + Math.random() * 3;
             }
           }
         }
+      } else if (n.state === 'walk' && (!active || playerNear)) {
+        // stationary NPCs never walk; safety
       }
-      // face the player when close, otherwise face movement or base direction
+
+      // facing
       let wantYaw = n.baseYaw;
       if (n.state === 'walk') wantYaw = n.yaw;
+      if (n.chatWith) wantYaw = Math.atan2(n.chatWith.x - n.x, n.chatWith.z - n.z);
       if (playerNear) wantYaw = Math.atan2(dxp, dzp);
       let dy = wantYaw - n.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      n.yaw += dy * Math.min(1, dt * (playerNear ? 10 : 6));
+      n.yaw += dy * Math.min(1, dt * (playerNear || n.chatWith ? 10 : 6));
       g.rotation.y = n.yaw;
       g.position.x = n.x;
       g.position.z = n.z;
 
-      const walking = n.state === 'walk';
+      const walking = n.state === 'walk' && !playerNear && !n.chatWith && active;
       let poseLegL = 0, poseLegR = 0, poseArmL = 0, poseArmR = 0;
       let armLZ = 0, armRZ = 0;
       if (walking) {
@@ -813,6 +1024,12 @@ export class World {
         poseLegR = -sw * 0.65;
         poseArmL = -sw * 0.45;
         poseArmR = sw * 0.45;
+      } else if (n.chatWith) {
+        poseArmL = -0.65 + Math.sin(t * 5 + n.phase) * 0.35;
+        poseArmR = -0.65 + Math.sin(t * 5 + n.phase + 1.4) * 0.35;
+        armRZ = 0.35;
+        armLZ = -0.25;
+        g.rotation.y = n.yaw + Math.sin(t * 2.5 + n.phase) * 0.08;
       } else {
         if (n.actT > 0) n.actT -= dt;
         else {
@@ -822,6 +1039,7 @@ export class World {
             n.actDur = 1.4 + Math.random() * 1.8;
             n.actT = n.actDur;
             n.nextAct = 4 + Math.random() * 7;
+            if (Math.random() < 0.7) this.onNpcEmote?.(n.x, n.z, this.activityEmote(n.activity));
           }
         }
         if (n.actT > 0) {
@@ -847,6 +1065,8 @@ export class World {
             armLZ = -0.3 + Math.sin(t * 5) * 0.35; armRZ = 0.3 - Math.sin(t * 5) * 0.35;
           } else if (n.activity === 'look') {
             g.rotation.y = n.yaw + Math.sin(t * 1.6) * 0.45;
+          } else if (n.activity === 'talk') {
+            poseArmR = -0.8 + Math.sin(t * 5) * 0.35; armRZ = 0.35;
           }
         }
       }

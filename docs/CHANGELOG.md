@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.1 — Brilliant NPC life pack
+
+- **Night schedule:** outdoor wandering NPCs walk via BFS pathfinding to the nearest door/warp at night and idle there; at dawn they walk back to their home base. Trainers/wardens/scouts stay on patrol.
+- **Patrols:** trainers, wardens, scouts, botanist, miner, fisher, guide, explorer get 3 generated walkable patrol waypoints around their home; other wanderers still pick random walkable targets.
+- **NPC-to-NPC chats:** nearby idle NPCs occasionally face each other and chat for a few seconds with gesture animation and alternating emote bubbles (`...`, `♪`, `!`).
+- **Emote bubbles:** activities and chats emit floating symbols above NPCs via `World.onNpcEmote` → `Game.showEmoteAt`.
+- **Reactions:** NPCs react to a shiny lead (`★`), a follower (`♥`), or a new outfit (`!` + dance), with cooldown.
+- **Name tags & markers:** nearby NPCs (<4.8 tiles) show a projected name tag; quest clerk shows `!` when rewards are ready (else `?`), gift/egg-ready/undefeated trainers show `!`. New `.npc-tags` overlay + CSS.
+- **Docs/PWA:** service worker cache `pukimon3d-v17`; version 1.4.1.
+
 ## v1.4.0 — Living NPCs & facing fix
 
 - **Facing fix:** NPCs no longer default to facing north/walls. Initial yaw is computed toward the map center or nearest walkable neighbor; when the player comes within ~2.3 tiles or starts a conversation, the NPC smoothly turns to face the player (`faceNpc` snaps on interact).

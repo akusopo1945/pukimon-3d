@@ -67,6 +67,8 @@ const hintText = (k: KeyMap) =>
 
 export class Overlays {
   private toastWrap: HTMLElement;
+  private npcTags: HTMLElement;
+  private npcTagsKey = '';
   private hud: HTMLElement | null = null;
   private promptEl: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
@@ -81,6 +83,16 @@ export class Overlays {
     this.toastWrap = document.createElement('div');
     this.toastWrap.className = 'toast-wrap';
     root.append(this.toastWrap);
+    this.npcTags = document.createElement('div');
+    this.npcTags.className = 'npc-tags';
+    root.append(this.npcTags);
+  }
+
+  setNpcTags(tags: { name: string; x: number; y: number; marker?: string }[]): void {
+    const key = tags.map((t) => `${t.name}|${Math.round(t.x)}|${Math.round(t.y)}|${t.marker ?? ''}`).join(';');
+    if (key === this.npcTagsKey) return;
+    this.npcTagsKey = key;
+    this.npcTags.innerHTML = tags.map((t) => `<div class="npc-tag" style="left:${t.x.toFixed(1)}px;top:${t.y.toFixed(1)}px">${t.marker ? `<span class="npc-marker">${t.marker}</span>` : ''}<span class="npc-name">${t.name}</span></div>`).join('');
   }
 
   showTitle(
