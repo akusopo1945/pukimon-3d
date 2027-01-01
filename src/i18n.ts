@@ -3,7 +3,7 @@ export type Lang = 'en' | 'id' | 'jv';
 export const LANG_LABELS: Record<Lang, string> = {
   en: 'English',
   id: 'Indonesia',
-  jv: 'Jawa Suroboyoan (kasar)',
+  jv: 'Jawa',
 };
 
 const LANG_KEY = 'pukimon3d_lang';

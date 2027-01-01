@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.1 — Language label cleanup
+
+- Language selector now shows **Jawa** instead of "Jawa Suroboyoan (kasar)".
+- Service worker cache `pukimon3d-v13`; version 1.3.1.
+
 ## v1.3.0 — Main menu revamp & localization
 
 - **Main menu:** title screen rebuilt as a typical game menu with **Continue** (resumes last used slot), **New Game** (slot picker + overwrite confirmation), **Load Game** (load/delete slots), **Settings**, **Credits**, and **Install App** (PWA install prompt, with browser-menu fallback toast). Last slot remembered in `pukimon3d_last_slot`.
