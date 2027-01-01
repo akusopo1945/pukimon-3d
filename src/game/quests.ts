@@ -39,10 +39,10 @@ export const QUESTS: QuestDef[] = [
   },
   {
     id: 'explore4',
-    title: 'Four Corners',
-    desc: 'Visit all four regions.',
+    title: 'Five Corners',
+    desc: 'Visit all five regions.',
     reward: { coins: 400, band: 1 },
-    done: (s) => !!s.flags['visited_palmwind'] && !!s.flags['visited_mosswood'] && !!s.flags['visited_ember'] && !!s.flags['visited_tidal'],
+    done: (s) => !!s.flags['visited_palmwind'] && !!s.flags['visited_mosswood'] && !!s.flags['visited_ember'] && !!s.flags['visited_tidal'] && !!s.flags['visited_frostpeak'],
   },
   {
     id: 'spark1',
@@ -78,6 +78,13 @@ export const QUESTS: QuestDef[] = [
     desc: 'Defeat Warden Coral and catch a Water-type Pukimon.',
     reward: { greatorb: 2, potion: 3, coins: 450 },
     done: (s) => !!s.flags['defeated_warden_tidal'] && caughtTypes(s, 'water'),
+  },
+  {
+    id: 'guardian_frost',
+    title: 'Guardian of Frostpeak',
+    desc: 'Defeat Warden Bora and Hollow Guard Soren.',
+    reward: { evostone: 1, greatorb: 2, coins: 550 },
+    done: (s) => !!s.flags['defeated_warden_frost'] && !!s.flags['defeated_hollow_guard'],
   },
   {
     id: 'tower_conqueror',

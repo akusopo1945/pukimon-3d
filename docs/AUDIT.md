@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.3.2
+# Audit Implementasi — PUKIMON 3D v2.4.0
 
-Tanggal audit: 2027-01-02
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.4.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -11,11 +11,11 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Spesies / jurus / ability / tipe | 26 spesies, 47 jurus, 11 ability, 6 tipe | `src/data/species.ts` |
 | Region / peta | 5 region, 15 peta (5 Palmwind + 4 region 64×64 + 6 lantai gua) | `src/data/maps.ts`, `worldgen.ts`, `dungeons.ts` |
 | Battle | PP, STAB, priority, multi-hit, status, stat stage, cuaca, ability, held item, crit, cutscene, AI | `src/main.ts`, `src/game/battle.ts` |
-| Progression | 4 Warden, keeper/guard gua, 3 Deep Warden, 3 shrine legendaris, Battle Tower endless (board lokal), 10 quest, 10 achievement | `quests.ts`, `achievements.ts`, `tower.ts`, `worldgen.ts`, `dungeons.ts` |
+| Progression | 4 Warden, keeper/guard gua, 3 Deep Warden, 3 shrine legendaris, Battle Tower endless (board lokal), 11 quest, 10 achievement, Bond bonus friendship ≥200 | `quests.ts`, `achievements.ts`, `tower.ts`, `worldgen.ts`, `dungeons.ts` |
 | Ekonomi | 7 item toko (`orb 100`, `greatorb 300`, `potion 150`, `berry 80`, `band 600`, `shell 600`, `bike 1500`), relearn 250 | `src/game/economy.ts` |
 | Dunia | Day/night, encounter malam, cuaca, fishing, hidden sparkle, garden, bike, fast travel, nursery/egg, move tutor, minigame harian | `src/main.ts`, `src/engine/world.ts` |
 | UI/UX | Save 3 slot + 2 backup, `.puki`/JSON export-import, Box (sort/search/preset/drag-drop), Journal, World Map, i18n EN/ID/JV, a11y, key remap, quality preset | `src/ui/overlays.ts`, `settings.ts`, `i18n.ts` |
-| Platform | PWA offline cache, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch | `public/sw.js`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts` |
+| Platform | PWA offline cache + icon PNG 192/512/maskable, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch, `npm test` di CI | `public/sw.js`, `public/manifest.webmanifest`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts`, `tests/run.ts` |
 | Perbaikan v2.3.x | Bike kembali ke samping Home saat respawn; NPC gua tidak memblokir pintu; pintu kanan palsu lantai bawah dihapus | `src/main.ts`, `src/engine/world.ts`, `src/data/dungeons.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
@@ -31,37 +31,29 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Tuning ekonomi/level lanjutan | Parsial | Angka sudah dipusatkan di `economy.ts`, belum ada laporan tuning berbasis data. |
 | Polish animasi lanjutan | Berkelanjutan | Bergantung feedback browser; belum ada daftar backlog khusus. |
 
-## 3. Mekanisme parsial / celah kecil
+## 3. Mekanisme parsial / celah kecil (status v2.4.0)
 
-1. **Friendship belum punya efek gameplay.**
-   - Data `friendship` (0–255) disimpan, ditampilkan sebagai `♥` di HUD/party/box, dan naik saat jalan/win/level-up/hatch (`src/main.ts:1924-1928`, `2267`, `2431`, `src/game/state.ts:195`).
-   - Belum memengaruhi evolusi, damage, harga, atau item apa pun.
-2. **Integrasi Frostpeak belum lengkap di quest/achievement.**
-   - Quest `explore4` masih mengecek 4 region lama (`palmwind`, `mosswood`, `ember`, `tidal`) dan tidak menyertakan `frostpeak` (`src/game/quests.ts:41-47`).
-   - Achievement `warden_trio` hanya mencakup Fern/Ignis/Coral, belum Bora (`src/game/achievements.ts:14`).
-   - Tidak ada side quest khusus Warden Bora/Frostpeak; rantai legendaris berhenti di Tidal.
-3. **PWA icon belum lengkap.**
-   - `public/manifest.webmanifest` hanya punya `icon.svg` (`sizes: any`), tanpa PNG 192/512 atau `maskable`.
-   - `index.html:27` memakai SVG untuk `apple-touch-icon` (iOS umumnya butuh PNG).
-   - Offline cache tetap berfungsi (`public/sw.js`).
-4. **Gamepad belum punya fitur lanjutan.**
+1. **Gamepad belum punya fitur lanjutan.**
    - Hanya membaca controller pertama (`src/ui/gamepad.ts:31-34`), tanpa rumble, tanpa remap tombol gamepad, tanpa pengaturan deadzone.
    - Navigasi UI, dialog, battle, fishing, dan auto-hide tombol mobile sudah jalan.
-5. **i18n belum 100% untuk fallback browser.**
-   - Empat string `window.prompt` fallback masih Inggris: `Copy your save JSON:`, `Paste save JSON:`, `Copy your settings JSON:`, `Paste settings JSON:` (`src/main.ts:686,696,981,990`).
-   - Semua key `t()`/`i18nT()`/`showToast()` literal yang dicek ada di kamus ID/JV; nama NPC/dialog/quest/achievement lolos test i18n.
-6. **Otomasi test belum masuk repo.**
-   - `package.json` hanya punya `dev`, `build`, `preview`; tidak ada `test`.
-   - CI `.github/workflows/pages.yml` hanya menjalankan `npm ci` + `npm run build`.
-   - Test logika (map, dungeon, ekonomi, i18n, battle FX, dll.) dijalankan ad-hoc dengan esbuild di luar repo, jadi tidak otomatis menjaga regresi.
-7. **Penyimpanan lokal saja.**
+2. **Prompt clipboard masih memakai dialog native browser.**
+   - Label sudah diterjemahkan ID/JV (`src/main.ts`), tetapi masih `window.prompt`, bukan modal internal.
+3. **Penyimpanan lokal saja.**
    - Pindah perangkat/browser tidak membawa save kecuali export/import manual `.puki`/JSON.
+
+### Sudah diselesaikan di v2.4.0
+
+- **Friendship Bond bonus:** friendship ≥200 memberi +10% damage dan −10% damage diterima (`src/game/battle.ts`).
+- **Integrasi Frostpeak:** `explore4` mencakup `frostpeak`; `warden_trio` mencakup Warden Bora; quest baru `guardian_frost`; achievement `warden_trio` jadi "Warden Quartet".
+- **PWA icons:** PNG 192, PNG 512, maskable 512; manifest, `apple-touch-icon`, SW precache.
+- **i18n prompt fallback:** 4 label `window.prompt` diterjemahkan ID/JV.
+- **Test suite di repo:** `tests/run.ts`, `npm test`, dan langkah CI sebelum build.
 
 ## 4. Ketidaksesuaian dokumentasi yang diperbaiki dalam audit ini
 
 - `README.md`:
   - Harga Puki Bike di bagian Content masih 300 (aktual 1500).
-  - Jumlah achievement masih 8 (aktual 10), side quest masih 5 (aktual 10), gua masih "2 cave dungeons" (aktual 3 gua / 6 lantai).
+  - Jumlah achievement masih 8 (aktual 10), side quest masih 5 (aktual 11), gua masih "2 cave dungeons" (aktual 3 gua / 6 lantai).
   - Loop region masih menyebut 4 region tanpa Frostpeak.
   - Baris kontrol gamepad/touch/menu/fullscreen diperbarui; nomor daftar gameplay dirapikan (ada nomor 17 ganda); heading `## Content` ganda dihapus.
   - Kalimat NPC "gather near doors at night" tidak lagi benar setelah v2.3.2 (night spot menjauhi pintu; gua tidak ikut jadwal malam).
@@ -76,9 +68,8 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 
 ## 5. Rekomendasi prioritas berikutnya
 
-1. **Test suite di repo + `npm test` di CI** — cegah regresi map/dungeon/i18n/ekonomi/battle.
-2. **Lengkapi integrasi Frostpeak** — masukkan Frostpeak ke quest eksplorasi/achievement Warden atau tambah quest khusus.
-3. **Beri efek pada friendship** — mis. syarat evolusi alternatif, bonus kecil, atau item khusus.
-4. **PWA icons PNG 192/512 + maskable** — tingkatkan kompatibilitas install iOS/Android.
-5. **Gamepad polish** — rumble, pilih controller, remap/deadzone.
-6. **Rapikan i18n fallback prompt** dan pertimbangkan modal input internal pengganti `window.prompt`.
+1. **Gamepad polish** — rumble, pilih controller, remap/deadzone.
+2. **Modal input internal** — ganti `window.prompt` fallback dengan `promptText`.
+3. **QA browser manual** — checklist dan evidence untuk desktop/mobile/gamepad.
+4. **Tuning ekonomi/level** — kumpulkan data sesi dan seimbangkan kurva.
+5. **Backlog fitur besar** — trading/link battle, cloud save, leaderboard global, region/dungeon baru.

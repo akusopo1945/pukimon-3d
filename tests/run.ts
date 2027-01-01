@@ -1,0 +1,254 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { MAPS, FAST_TRAVEL_SPOTS, getMap, tileAt, BLOCKED } from '../src/data/maps';
+import { SPECIES, MOVES, STARTERS, effectiveness } from '../src/data/species';
+import { canStand } from '../src/engine/world';
+import { MOVE_FX, TYPE_FX_COLOR } from '../src/engine/move-fx';
+import { buildBike } from '../src/engine/models';
+import {
+  newGame, createPuki, saveGame, loadGame, hasBackup, loadBackup, restoreBackup,
+  exportPuki, importPuki, importSave, exportSave, slotInfo, pukiFileName, PUKI_FILE_FORMAT,
+} from '../src/game/state';
+import { calcDamage, battleWeatherForMap, makeWild, tryCapture, applyDamage, xpReward, mapHasEncounters } from '../src/game/battle';
+import { SHOP_ITEMS, shopPrice, RELEARN_COST, DAILY_MINIGAME_COINS, WILD_COIN_PER_LEVEL } from '../src/game/economy';
+import { towerReward, towerTeam, isTowerBoss, TOWER_BOSS_EVERY } from '../src/game/tower';
+import { QUESTS, claimQuests } from '../src/game/quests';
+import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/achievements';
+import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
+import { exportSettings, importSettings, loadFast } from '../src/ui/settings';
+
+const store = new Map<string, string>();
+(globalThis as unknown as { localStorage: Storage }).localStorage = {
+  getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+  setItem: (k: string, v: string) => { store.set(k, String(v)); },
+  removeItem: (k: string) => { store.delete(k); },
+  clear: () => { store.clear(); },
+  key: () => null,
+  length: 0,
+} as Storage;
+
+const assert = (c: unknown, m: string) => { if (!c) throw new Error('FAIL ' + m); };
+
+// --- maps & warps ---
+for (const [id, m] of Object.entries(MAPS)) {
+  const w = m.rows[0].length;
+  assert(m.rows.every((r) => r.length === w), id + ' ragged rows');
+  for (const wp of m.warps) {
+    assert(!!getMap(wp.to), id + ' warp dest missing ' + wp.to);
+    assert(!BLOCKED.has(tileAt(m, wp.x, wp.z)), id + ' warp tile blocked ' + wp.x + ',' + wp.z);
+    assert(canStand(getMap(wp.to), wp.toX + 0.5, wp.toZ + 0.5), id + ' warp dest blocked ' + wp.to);
+  }
+  for (const n of m.npcs) assert(canStand(m, n.x + 0.5, n.z + 0.5), id + ' npc blocked ' + n.id);
+  for (const sg of m.signs) {
+    const adj = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => canStand(m, sg.x + 0.5 + dx, sg.z + 0.5 + dz));
+    assert(adj, id + ' sign unreachable ' + sg.x + ',' + sg.z);
+  }
+  for (const h of m.hidden ?? []) assert(canStand(m, h.x + 0.5, h.z + 0.5), id + ' hidden blocked');
+  for (const e of m.encounters) {
+    assert(!!SPECIES[e.species], id + ' bad encounter species ' + e.species);
+    assert(e.min <= e.max, id + ' bad encounter range');
+  }
+  for (const wp of m.warps) assert(!!getMap(wp.to), id + ' missing dest');
+}
+for (const [id, spot] of Object.entries(FAST_TRAVEL_SPOTS)) {
+  assert(!!MAPS[id], 'fast travel missing map ' + id);
+  assert(canStand(getMap(id), spot.x + 0.5, spot.z + 0.5), 'fast travel blocked ' + id);
+}
+
+// --- dungeons ---
+const caveIds = ['mossycave', 'mossycave_b2', 'embermine', 'embermine_b2', 'frosthollow', 'frosthollow_b2'];
+for (const id of caveIds) {
+  const m = getMap(id);
+  assert(m.cave === true, id + ' not cave');
+  for (const wp of m.warps) {
+    assert(tileAt(m, wp.x, wp.z) === 'D', id + ' warp tile not D');
+    assert(canStand(getMap(wp.to), wp.toX + 0.5, wp.toZ + 0.5), id + ' warp dest blocked');
+  }
+}
+for (const id of ['mossycave_b2', 'embermine_b2', 'frosthollow_b2']) {
+  assert(tileAt(getMap(id), 21, 17) !== 'D', id + ' has dead-end right door');
+}
+assert(tileAt(getMap('frosthollow'), 21, 17) === 'D', 'frosthollow right door missing');
+assert(!!getMap('frostpeak').warps.find((w) => w.to === 'frosthollow'), 'frostpeak -> frosthollow missing');
+assert(canStand(getMap('frostpeak'), 34.5, 54.5), 'frosthollow entrance blocked');
+const park = { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
+assert(canStand(getMap(park.map), park.x, park.z), 'home bike park blocked');
+
+// --- content counts ---
+assert(Object.keys(SPECIES).length === 26, 'species count');
+assert(Object.keys(MOVES).length === 47, 'moves count');
+assert(Object.keys(MAPS).length === 15, 'maps count');
+assert(STARTERS.length === 3, 'starters');
+for (const p of Object.values(SPECIES)) {
+  assert(!!MOVES[p.moves[0]], 'species move missing ' + p.species);
+  assert(p.moves.every((m) => !!MOVES[m]), 'species moves missing ' + p.species);
+}
+for (const id of Object.keys(MOVES)) {
+  assert(!!TYPE_FX_COLOR[MOVES[id].type], 'missing fx color ' + id);
+}
+const validFx = new Set(['projectile', 'salvo', 'beam', 'slash', 'shockwave', 'burst', 'trail', 'ground', 'aura', 'drain', 'multi']);
+for (const [id, def] of Object.entries(MOVE_FX)) {
+  assert(!!MOVES[id], 'fx unknown move ' + id);
+  assert(validFx.has(def.kind), 'bad fx kind ' + id);
+}
+
+// --- economy, tower, quests, achievements ---
+assert(SHOP_ITEMS.length === 7, 'shop count');
+assert(shopPrice('orb') === 100 && shopPrice('bike') === 1500 && shopPrice('band') === 600 && shopPrice('berry') === 80, 'shop prices');
+assert(RELEARN_COST === 250 && DAILY_MINIGAME_COINS === 200 && WILD_COIN_PER_LEVEL === 12, 'economy consts');
+assert(towerReward(1).coins === 440 && towerReward(5).coins === 1200, 'tower rewards');
+assert(isTowerBoss(TOWER_BOSS_EVERY - 1) && !isTowerBoss(0), 'tower boss cadence');
+assert(towerTeam(0, 0, () => 0.1).length === 2, 'tower team size');
+assert(QUESTS.length === 11, 'quests count');
+assert(ACHIEVEMENTS.length === 10, 'achievements count');
+const explore = QUESTS.find((q) => q.id === 'explore4')!;
+const s0 = newGame('emberkit');
+s0.flags['visited_mosswood'] = s0.flags['visited_ember'] = s0.flags['visited_tidal'] = true;
+assert(!explore.done(s0), 'explore4 must require frostpeak');
+s0.flags['visited_frostpeak'] = true;
+assert(explore.done(s0), 'explore4 done with 5 regions');
+const frostQuest = QUESTS.find((q) => q.id === 'guardian_frost')!;
+assert(!!frostQuest, 'guardian_frost missing');
+s0.flags['defeated_warden_frost'] = s0.flags['defeated_hollow_guard'] = true;
+assert(frostQuest.done(s0), 'guardian_frost done');
+const wardenAch = ACHIEVEMENTS.find((a) => a.id === 'warden_trio')!;
+const s1 = newGame('emberkit');
+s1.flags['defeated_warden_mosswood'] = s1.flags['defeated_warden_ember'] = s1.flags['defeated_warden_tidal'] = true;
+assert(!wardenAch.done(s1), 'warden achievement must require Bora');
+s1.flags['defeated_warden_frost'] = true;
+assert(wardenAch.done(s1), 'warden achievement done');
+const claimed = claimQuests(s0);
+assert(claimed.some((c) => c.title === frostQuest.title), 'frost quest claim');
+assert(achievementCount(s1) >= 1, 'achievement count');
+assert(syncAchievements(s0).length > 0, 'sync achievements');
+assert(syncAchievements(s0).length === 0, 'sync achievements idempotent');
+
+// --- state / save / export ---
+const s = newGame('emberkit');
+s.coins = 777;
+s.party[0].nick = 'Tes';
+s.flags['has_bike'] = true;
+s.bikePark = { ...park };
+s.presets = [['u1', 'u2'], ['u3'], [], ['extra']];
+const raw = exportPuki(s);
+const parsed = JSON.parse(raw);
+assert(parsed.format === PUKI_FILE_FORMAT && parsed.version === 1 && parsed.state.coins === 777, 'puki wrapper');
+const back = importPuki(raw);
+assert(!!back && back.coins === 777 && back.party[0].nick === 'Tes', 'puki roundtrip');
+assert(!!back?.bikePark && back.bikePark.map === 'town', 'bikePark roundtrip');
+assert(importPuki(JSON.stringify(s))?.coins === 777, 'legacy raw import');
+assert(importPuki('not json') === null && importPuki('{}') === null, 'invalid puki rejected');
+assert(pukiFileName(2).startsWith('pukimon3d-slot2-') && pukiFileName(2).endsWith('.puki'), 'puki filename');
+assert(importSave(JSON.stringify({ ...s, bikePark: { map: 'town', x: 'oops' } })).bikePark === null, 'bad bikePark rejected');
+assert(exportSave(s).length > 0, 'exportSave');
+saveGame(s, 2);
+const s2 = JSON.parse(JSON.stringify(s)); s2.coins = 999; saveGame(s2, 2);
+const s3 = JSON.parse(JSON.stringify(s)); s3.coins = 1234; saveGame(s3, 2);
+assert(hasBackup(2), 'backup exists');
+assert(loadBackup(2, 1)?.coins === 999 && loadBackup(2, 2)?.coins === 777, 'backup rotation');
+assert(slotInfo(2).backup === true, 'slotInfo backup');
+const restored = restoreBackup(2);
+assert(!!restored && restored.coins === 999 && loadGame(2)?.coins === 999, 'restore backup');
+const imported = importSave(JSON.stringify(s));
+assert(imported?.presets?.length === 3 && imported.presets[0].length === 2, 'presets normalize');
+
+// --- settings & i18n ---
+assert(loadLang() === 'en' && getLang() === 'en', 'default lang');
+setLang('id');
+assert(t('Continue') === 'Lanjut', 'id translate');
+assert(t('Saved to Slot {slot}.', { slot: 2 }) === 'Tersimpan di Slot 2.', 'id interp');
+setLang('jv');
+assert(getLang() === 'jv', 'set jv');
+assert(t('Continue') === 'Lanjut, cak', 'jv translate');
+assert(Object.keys(LANG_LABELS).length === 3, 'lang labels');
+const j = exportSettings();
+assert(j.includes('"lang":"jv"'), 'export lang');
+setLang('en');
+const cfg = importSettings(j);
+assert(!!cfg && cfg.lang === 'jv' && getLang() === 'jv', 'import lang');
+assert(importSettings(JSON.stringify({ v: 1, lang: 'xx' }))!.lang === 'en', 'invalid lang fallback');
+assert(loadFast() === false, 'settings defaults');
+setLang('en');
+
+const strings = new Set<string>();
+for (const m of Object.values(MAPS)) {
+  for (const n of m.npcs) {
+    for (const l of [...(n.dialog ?? []), ...(n.dialogAfter ?? [])]) strings.add(l);
+    if (!['Ranger Tobi', 'Tower Ace Vex', 'Warden Fern', 'Warden Ignis', 'Warden Coral', 'Warden Bora'].includes(n.name)) strings.add(n.name);
+  }
+  for (const sg of m.signs) strings.add(sg.text);
+}
+for (const q of QUESTS) { strings.add(q.title); strings.add(q.desc); }
+for (const a of ACHIEVEMENTS) { strings.add(a.title); strings.add(a.desc); }
+const extraKeys = ['Fullscreen', 'Exit Fullscreen', 'Move', 'Gamepad connected — touch controls hidden.', 'Copy your save JSON:', 'Paste save JSON:', 'Copy your settings JSON:', 'Paste settings JSON:', 'Five Corners', 'Visit all five regions.', 'Guardian of Frostpeak', 'Defeat Warden Bora and Hollow Guard Soren.', 'Warden Quartet', 'Defeat all four region Wardens.', 'CRITICAL!', 'SUPER EFFECTIVE!', 'NOT VERY EFFECTIVE...', 'STURDY!', '{n} HIT KO!', 'DRAINED HP!', 'BURN!', 'POISON!', 'PARALYZED!', 'ASLEEP!', 'WEATHER BOOST!', 'CLUTCH!', 'FIRST!', 'Daily win! +200 coins, +2 Berries', 'It costs 250 coins per lesson.', 'Need {n} coins for a lesson.'];
+for (const k of extraKeys) strings.add(k);
+for (const lang of ['id', 'jv'] as const) {
+  setLang(lang);
+  const missing = [...strings].filter((x) => !['Berry', 'Power Band', 'Guard Shell', 'RECOIL!'].includes(x) && t(x) === x);
+  assert(missing.length === 0, lang + ' untranslated: ' + missing.join(' | '));
+}
+assert(tr('Your Pukimon are fully healed!') !== 'Your Pukimon are fully healed!', 'tr translates');
+assert(tr('unknown raw text') === 'unknown raw text', 'tr fallback');
+setLang('en');
+
+// --- battle logic ---
+for (const id of Object.keys(SPECIES)) {
+  const p = createPuki(id, 10);
+  assert(p.moves.length > 0 && p.moves.every((m) => !!MOVES[m]), 'bad moves for ' + id);
+  assert(p.hp === p.maxHp && p.friendship === 70, 'puki init ' + id);
+}
+const fire = createPuki('emberkit', 10);
+const grass = createPuki('leafling', 10);
+const dmgNormal = calcDamage(fire, grass, 'cinder', () => 0.5).dmg;
+fire.friendship = 200;
+const dmgBond = calcDamage(fire, grass, 'cinder', () => 0.5).dmg;
+assert(dmgBond > dmgNormal, 'friendship attack bond');
+grass.friendship = 200;
+const dmgBondDef = calcDamage(fire, grass, 'cinder', () => 0.5).dmg;
+assert(dmgBondDef < dmgBond, 'friendship defense bond');
+assert(effectiveness('fire', 'grass') === 2 && effectiveness('water', 'fire') === 2, 'type chart');
+const snow = createPuki('frostkit', 10);
+const ember = createPuki('emberkit', 10);
+const snowDmg = calcDamage(snow, ember, 'frostfang', () => 0.1, 'snow').dmg;
+const clearDmg = calcDamage(snow, ember, 'frostfang', () => 0.1, 'clear').dmg;
+assert(snowDmg > clearDmg, 'snow weather boost');
+assert(battleWeatherForMap('frostpeak').weather === 'snow' && battleWeatherForMap('town').weather === 'clear', 'weather maps');
+const sturdyMon = createPuki('pebblo', 10);
+sturdyMon.hp = sturdyMon.maxHp;
+assert(applyDamage(sturdyMon, 9999).sturdy && sturdyMon.hp === 1, 'sturdy');
+const weak = { ...createPuki('wispurr', 5), hp: 1 };
+assert(tryCapture(weak, 1, () => 0.01) && !tryCapture({ ...weak, hp: weak.maxHp }, 1, () => 0.99), 'capture bounds');
+assert(mapHasEncounters('route') && !mapHasEncounters('center'), 'encounter maps');
+for (let i = 0; i < 20; i++) assert(!!SPECIES[makeWild('mosswood', () => 0.5, true).species], 'night wild');
+assert(xpReward(grass) > 0, 'xp reward');
+const bike = buildBike();
+assert((bike.userData.wheels as unknown[]).length === 2 && !!bike.userData.crank, 'bike parts');
+
+// --- PWA assets ---
+const pngInfo = (file: string) => {
+  const buf = fs.readFileSync(path.resolve(file));
+  assert(buf.slice(0, 8).toString('hex') === '89504e470d0a1a0a', file + ' not png');
+  return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+};
+assert(pngInfo('public/icon-192.png').w === 192 && pngInfo('public/icon-192.png').h === 192, 'icon 192');
+assert(pngInfo('public/icon-512.png').w === 512 && pngInfo('public/icon-512.png').h === 512, 'icon 512');
+assert(pngInfo('public/icon-maskable-512.png').w === 512, 'icon maskable');
+const manifest = JSON.parse(fs.readFileSync(path.resolve('public/manifest.webmanifest'), 'utf8'));
+const icons = manifest.icons as { src: string; sizes: string; purpose?: string }[];
+assert(icons.some((i) => i.sizes === '192x192' && i.src.includes('icon-192.png')), 'manifest 192');
+assert(icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'), 'manifest maskable');
+for (const i of icons) {
+  if (i.src.endsWith('.png')) assert(fs.existsSync(path.resolve('public', i.src.replace('./', ''))), 'manifest icon missing ' + i.src);
+}
+const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+assert(html.includes('apple-touch-icon" href="./icon-192.png"'), 'apple touch icon png');
+const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
+assert(sw.includes('./icon-192.png') && sw.includes('./icon-maskable-512.png'), 'sw precache icons');
+
+console.log('PUKIMON TESTS OK', {
+  species: Object.keys(SPECIES).length,
+  moves: Object.keys(MOVES).length,
+  maps: Object.keys(MAPS).length,
+  quests: QUESTS.length,
+  achievements: ACHIEVEMENTS.length,
+});

@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.3.2 · Status: active prototype
+Version 2.4.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -34,15 +34,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 4. **World**: 5 regions / 15 maps (Palmwind hub maps, 4 generated 64×64 regions, 6 cave dungeon floors) with collision, warps, NPCs, signs, tall grass, water, lava, hidden sparkles, garden plots, fast travel (`Tab`), Puki Bike, day/night cycle and night encounter pool.
 5. **Encounters**: tall grass roll (14% per 0.55 units walked, 9% while riding, 1.8s cooldown), plus fishing timing minigame near water and trainer sightlines.
 6. **Battle**: turn-based 1v1 with FIGHT / BAG / PUKI / RUN (RUN hidden vs trainers, Orbs disabled vs trainers).
-   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, STAB ×1.5, type effectiveness, random 0.85–1.0, weather ×1.25, abilities/held items/stat stages; accuracy roll first.
+   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, STAB ×1.5, type effectiveness, random 0.85–1.0, weather ×1.25, abilities/held items/stat stages, and Bond bonus (+10% damage / −10% damage taken at 200+ friendship); accuracy roll first.
    - Moves have PP, priority, multi-hit, drain, recoil, high crit, status conditions (`burn|poison|para|sleep`) and stat changes; order by speed.
    - Capture chance: `clamp(hpFactor * catchRate/255 * 2.4 + 0.08, 0.05, 0.95)` with status bonus (sleep ×1.5, burn/poison/para ×1.2); Great Orb ×1.6.
    - XP: `floor(level^2 * 1.2 + level * 6)` (trainers ×1.5); level-up curve `level^2 * 6`; evolution at Lv.7 for starters and Cindercub, or via Evolution Stone.
    - Fainting: next alive Pukimon is sent out; blackout heals party, returns to Puki Center and returns the Puki Bike beside Home.
 7. **Items & shop**: Puki Orb (100), Great Orb (300), Potion (150, +30 HP), Berry (80, +20 HP or held auto-heal), Power Band (600, +15% atk), Guard Shell (600, +15% def), Evolution Stone, Puki Bike (1500).
-8. **Progression & endgame**: 4 region Wardens, cave keepers/guards, 3 Deep Wardens, 3 legendary shrines (Verdantle → Cindrake → Abyssaur), endless Battle Tower with bosses every 5 rounds and local top-5 board, 10 side quests, 10 achievements/medals + Propeller Hat, daily minigame, nursery/eggs, move tutor relearn (250 coins).
+8. **Progression & endgame**: 4 region Wardens, cave keepers/guards, 3 Deep Wardens, 3 legendary shrines (Verdantle → Cindrake → Abyssaur), endless Battle Tower with bosses every 5 rounds and local top-5 board, 11 side quests (incl. five-region tour and Frostpeak guardian), 10 achievements/medals + Propeller Hat, daily minigame, nursery/eggs, move tutor relearn (250 coins).
 9. **Persistence**: auto-save after battles/healing/actions; manual saves in pause menu; 2 rotating backups per slot; `.puki`/JSON export/import and settings export/import; invalid/blocked positions recover to town spawn.
-10. **Platform**: PWA offline cache, EN/ID/JV localization, accessibility (reduce motion, large text, high contrast), remappable keyboard keys, graphics quality presets, procedural WebAudio music/SFX.
+10. **Platform**: PWA offline cache with PNG 192/512 + maskable icons, EN/ID/JV localization, accessibility (reduce motion, large text, high contrast), remappable keyboard keys, graphics quality presets, procedural WebAudio music/SFX, `npm test` suite in CI.
 
 ## 6. Content spec
 
@@ -331,6 +331,15 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 - **i18n:** new Scout Fen line in ID/JV.
 - **Docs/PWA:** service worker cache `pukimon3d-v31`; version 2.3.2.
 
+## 5.35 Audit follow-up (v2.4.0)
+
+- **Frostpeak integration:** `explore4` now requires `visited_frostpeak` (title "Five Corners", desc "Visit all five regions."); `warden_trio` requires `defeated_warden_frost` (title "Warden Quartet", desc "Defeat all four region Wardens."); new quest `guardian_frost` ("Guardian of Frostpeak", defeat Warden Bora + Hollow Guard Soren, reward Evolution Stone + 2 Great Orbs + 550 coins). EN/ID/JV translations added.
+- **Friendship Bond bonus:** in `calcDamage`, attacker with `friendship >= 200` deals ×1.1 damage and defender with `friendship >= 200` takes ×0.9 damage.
+- **PWA icons:** generated `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png` (full-bleed maskable, content in safe zone); manifest lists PNG + maskable icons; `apple-touch-icon` uses PNG; SW precaches all icons.
+- **i18n:** 4 clipboard fallback `window.prompt` labels translated in ID/JV.
+- **Tests/CI:** `tests/run.ts` bundled by rolldown and run via `npm test`; covers maps/warps/signs, dungeons, content counts, economy/tower/quests/achievements, save/backup/export, settings/i18n parity, battle/friendship/weather/capture/sturdy, bike model, PWA manifest/icons/SW. GitHub Actions runs `npm test` before build.
+- **Docs/PWA:** service worker cache `pukimon3d-v32`; version 2.4.0.
+
 ## 7. Technical architecture
 
 - **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
@@ -350,5 +359,6 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 ## 9. Roadmap & implementation audit
 
 - **Not yet realized:** trading/link battles, online accounts/cloud saves, global leaderboards, more regions/dungeons, manual browser QA pass, economy/level balance tuning, further animation polish from browser feedback.
-- **Partial mechanisms:** friendship is tracked and shown but has no gameplay effect yet; Frostpeak is not included in the `explore4` quest or `warden_trio` achievement; PWA manifest ships only an SVG icon (no 192/512/maskable PNGs); gamepad lacks rumble/remapping and supports one pad; 4 browser-prompt fallback strings remain English; automated test scripts are not committed and CI only runs `npm run build`.
+- **Partial mechanisms:** gamepad lacks rumble/remapping/deadzone UI and supports one pad; `window.prompt` fallback strings are translated but still native browser prompts; friendship and Frostpeak integration are now complete.
+- **Resolved in v2.4.0:** friendship Bond bonus; Frostpeak in `explore4` + `warden_trio` + new `guardian_frost` quest; PNG/maskable PWA icons; prompt fallback i18n; committed `tests/run.ts` + `npm test` + CI.
 - Full evidence, file references and prioritized gaps: [AUDIT.md](AUDIT.md).

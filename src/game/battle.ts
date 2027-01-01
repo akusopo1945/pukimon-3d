@@ -62,11 +62,13 @@ export function calcDamage(attacker: PukiInst, defender: PukiInst, moveId: strin
   const thickFat = defSpecies.ability === 'thickfat' && (move.type === 'fire' || move.type === 'rock') ? 0.75 : 1;
   const atkStage = stageMultiplier(attacker.stages?.atk ?? 0);
   const defStage = stageMultiplier(defender.stages?.def ?? 0);
+  const bondAtk = (attacker.friendship ?? 0) >= 200 ? 1.1 : 1;
+  const bondDef = (defender.friendship ?? 0) >= 200 ? 0.9 : 1;
   const atk = attacker.atk * atkStage * (attacker.held === 'band' ? 1.15 : 1) * (attacker.status === 'burn' ? 0.5 : 1);
   const def = defender.def * defStage * (defender.held === 'shell' ? 1.15 : 1);
   const base = Math.floor(((2 * attacker.level) / 5 + 2) * move.power * atk / def / 50) + 2;
   const rand = 0.85 + rng() * 0.15;
-  const dmg = Math.max(1, Math.floor(base * eff * rand * weatherBoost * stab * abilityBoost * thickFat * (crit ? 1.5 : 1)));
+  const dmg = Math.max(1, Math.floor(base * eff * rand * weatherBoost * stab * abilityBoost * thickFat * (crit ? 1.5 : 1) * bondAtk * bondDef));
   return { dmg, eff, missed: false, crit, stab: stab > 1 };
 }
 

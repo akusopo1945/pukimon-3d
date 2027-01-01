@@ -683,7 +683,7 @@ class Game {
 
   private copySettings(): void {
     const json = exportSettings();
-    const fallback = () => window.prompt('Copy your settings JSON:', json);
+    const fallback = () => window.prompt(i18nT('Copy your settings JSON:'), json);
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(json).then(
         () => this.overlays.showToast('Settings copied to clipboard!'),
@@ -693,7 +693,7 @@ class Game {
   }
 
   private pasteSettings(): void {
-    const raw = window.prompt('Paste settings JSON:');
+    const raw = window.prompt(i18nT('Paste settings JSON:'));
     if (!raw) return;
     const cfg = importSettings(raw);
     if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
@@ -978,7 +978,7 @@ class Game {
         onExport: () => {
           if (!this.state) return;
           const json = exportSave(this.state);
-          const fallback = () => window.prompt('Copy your save JSON:', json);
+          const fallback = () => window.prompt(i18nT('Copy your save JSON:'), json);
           if (navigator.clipboard?.writeText) {
             void navigator.clipboard.writeText(json).then(
               () => this.overlays.showToast('Save copied to clipboard!'),
@@ -987,7 +987,7 @@ class Game {
           } else fallback();
         },
         onImport: () => {
-          const raw = window.prompt('Paste save JSON:');
+          const raw = window.prompt(i18nT('Paste save JSON:'));
           if (!raw) return;
           const s = importSave(raw);
           if (!s || !MAPS[s.map]) {

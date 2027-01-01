@@ -11,7 +11,7 @@ const caughtCount = (s: GameState) => Object.values(s.dex ?? {}).filter((v) => v
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_steps', title: 'First Steps', desc: 'Visit Mosswood.', done: (s) => !!s.flags['visited_mosswood'] },
-  { id: 'warden_trio', title: 'Warden Trio', desc: 'Defeat all three region Wardens.', done: (s) => !!s.flags['defeated_warden_mosswood'] && !!s.flags['defeated_warden_ember'] && !!s.flags['defeated_warden_tidal'] },
+  { id: 'warden_trio', title: 'Warden Quartet', desc: 'Defeat all four region Wardens.', done: (s) => !!s.flags['defeated_warden_mosswood'] && !!s.flags['defeated_warden_ember'] && !!s.flags['defeated_warden_tidal'] && !!s.flags['defeated_warden_frost'] },
   { id: 'catcher', title: 'Catcher', desc: 'Catch 3 Pukimon.', done: (s) => caughtCount(s) >= 3 },
   { id: 'angler', title: 'Master Angler', desc: 'Catch something while fishing.', done: (s) => (s.stats?.fishing ?? 0) >= 1 },
   { id: 'treasure', title: 'Treasure Hunter', desc: 'Collect 3 hidden sparkles.', done: (s) => (s.stats?.hidden ?? 0) >= 3 },

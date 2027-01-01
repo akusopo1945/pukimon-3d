@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.4.0 — Audit follow-up
+
+- **Frostpeak integration:** `explore4` now requires visiting Frostpeak (Five Corners / Visit all five regions); `warden_trio` now requires Warden Bora (Warden Quartet / Defeat all four region Wardens); added `guardian_frost` quest (Warden Bora + Hollow Guard Soren, Evolution Stone + 2 Great Orbs + 550 coins). ID/JV translations added.
+- **Friendship Bond bonus:** Pukimon with 200+ friendship deal ×1.1 damage and take ×0.9 damage in `calcDamage`.
+- **PWA icons:** added PNG 192, PNG 512, and maskable 512 icons; manifest and apple-touch-icon updated; service worker precaches them (cache `pukimon3d-v32`).
+- **i18n:** clipboard fallback prompts translated in ID/JV.
+- **Tests & CI:** added `tests/run.ts` and `npm test` (rolldown + node); GitHub Actions runs tests before build.
+- **Docs:** README/PRD/AUDIT/WORKFLOW updated; version 2.4.0.
+
+
 ## Docs audit — 2027-01-02 (v2.3.2)
 
 - Added `docs/AUDIT.md`: verified inventory, not-yet-realized roadmap items, partial mechanics, doc mismatches, and prioritized recommendations.

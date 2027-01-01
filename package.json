@@ -1,13 +1,14 @@
 {
   "name": "pukimon-3d",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "description": "PUKIMON 3D - old-school monster collecting in a blocky 3D web world",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "rolldown tests/run.ts --format cjs --platform node -o node_modules/.cache/pukimon-test.cjs && node node_modules/.cache/pukimon-test.cjs"
   },
   "dependencies": {
     "three": "^0.188.0"
