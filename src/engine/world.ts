@@ -25,6 +25,33 @@ interface WaterMesh {
   phase: number;
 }
 
+interface NpcRuntime {
+  id: string;
+  def: MapDef['npcs'][number];
+  group: THREE.Group;
+  legs: THREE.Group[];
+  arms: THREE.Group[];
+  baseX: number;
+  baseZ: number;
+  x: number;
+  z: number;
+  yaw: number;
+  baseYaw: number;
+  phase: number;
+  state: 'idle' | 'walk';
+  timer: number;
+  targetX: number;
+  targetZ: number;
+  walkT: number;
+  speed: number;
+  radius: number;
+  canWander: boolean;
+  activity: string;
+  actT: number;
+  actDur: number;
+  nextAct: number;
+}
+
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
@@ -35,7 +62,7 @@ export class World {
   readonly palette: RegionPalette;
   private buckets = new Map<string, Bucket>();
   private water: WaterMesh[] = [];
-  private npcGroups: { group: THREE.Group; phase: number }[] = [];
+  private npcRuntimes: NpcRuntime[] = [];
   private hiddenMeshes = new Map<string, { mesh: THREE.Mesh; phase: number }>();
   private hiddenCollected: (x: number, z: number) => boolean;
   private gardenStage: (x: number, z: number) => number;
@@ -295,10 +322,32 @@ export class World {
     this.buckets.clear();
   }
 
+  private initialNpcYaw(npc: MapDef['npcs'][number]): number {
+    const nx = npc.x + 0.5;
+    const nz = npc.z + 0.5;
+    const cx = this.map.rows[0].length / 2;
+    const cz = this.map.rows.length / 2;
+    let dx = cx - nx;
+    let dz = cz - nz;
+    if (Math.hypot(dx, dz) < 0.5) { dx = 0; dz = 1; }
+    const len = Math.hypot(dx, dz);
+    dx /= len;
+    dz /= len;
+    const dirs: [number, number][] = [[dx, dz], [0, 1], [0, -1], [1, 0], [-1, 0]];
+    for (const [ox, oz] of dirs) {
+      const tx = Math.floor(nx + ox * 0.9);
+      const tz = Math.floor(nz + oz * 0.9);
+      if (!BLOCKED.has(tileAt(this.map, tx, tz))) return Math.atan2(ox, oz);
+    }
+    return 0;
+  }
+
   private buildNpcs(): void {
     const skins = [0xf2c9a0, 0xd9a06f, 0x8d5a3b, 0xffdfc4];
     const hairs = [0x3b2a20, 0x1f1a17, 0x8a4b2a, 0xd9c07a, 0x9aa0a8, 0x5b3a8a];
     const pantsCols = [0x2d3f58, 0x3b2f4a, 0x2f4a3f, 0x4a3b2d];
+    const stationaryKinds = new Set(['heal', 'gift', 'shop', 'minigame', 'quest', 'tower', 'breed', 'relearner', 'legend']);
+    const indoor = this.map.id === 'center' || this.map.id === 'home';
     for (const npc of this.map.npcs) {
       let h = 0;
       for (let i = 0; i < npc.id.length; i++) h = (h * 31 + npc.id.charCodeAt(i)) >>> 0;
@@ -314,10 +363,25 @@ export class World {
       });
       if (npc.id === 'kid') g.scale.setScalar(0.82);
       else if (npc.id === 'elder') g.scale.setScalar(0.94);
-      g.position.set(npc.x + 0.5, 0, npc.z + 0.5);
-      g.rotation.y = npc.facing ?? Math.PI;
+      const x = npc.x + 0.5;
+      const z = npc.z + 0.5;
+      const yaw = npc.facing ?? this.initialNpcYaw(npc);
+      g.position.set(x, 0, z);
+      g.rotation.y = yaw;
       this.group.add(g);
-      this.npcGroups.push({ group: g, phase: (npc.x * 0.7 + npc.z * 1.3) % 6 });
+      const stationary = indoor || (npc.kind !== undefined && stationaryKinds.has(npc.kind));
+      const radius = stationary ? 0 : warden ? 1.2 : npc.team ? 1.7 : this.map.cave ? 1.4 : 2.4;
+      const legs = (g.userData.legs as THREE.Group[] | undefined) ?? [];
+      const arms = (g.userData.arms as THREE.Group[] | undefined) ?? [];
+      this.npcRuntimes.push({
+        id: npc.id, def: npc, group: g, legs, arms,
+        baseX: x, baseZ: z, x, z, yaw, baseYaw: yaw,
+        phase: (npc.x * 0.7 + npc.z * 1.3) % 6,
+        state: 'idle', timer: 1 + (h % 5), targetX: x, targetZ: z, walkT: 0,
+        speed: 1.0 + ((h >> 2) % 5) * 0.08,
+        radius, canWander: radius > 0,
+        activity: '', actT: 0, actDur: 0, nextAct: 1.5 + ((h >> 4) % 6) * 0.9,
+      });
     }
     this.buildLandmark();
     this.buildDecor();
@@ -623,15 +687,181 @@ export class World {
     if (this.beam) this.beam.visible = b < 0.45;
   }
 
-  update(dt: number): void {
+  npcPos(id: string): { x: number; z: number } {
+    const r = this.npcRuntimes.find((n) => n.id === id);
+    if (r) return { x: r.x, z: r.z };
+    const def = this.map.npcs.find((n) => n.id === id);
+    return def ? { x: def.x + 0.5, z: def.z + 0.5 } : { x: 0, z: 0 };
+  }
+
+  faceNpc(id: string, px: number, pz: number): void {
+    const r = this.npcRuntimes.find((n) => n.id === id);
+    if (!r) return;
+    r.state = 'idle';
+    r.yaw = Math.atan2(px - r.x, pz - r.z);
+    r.group.rotation.y = r.yaw;
+  }
+
+  private pickActivity(n: NpcRuntime): string {
+    const kind = n.def.kind;
+    const pools: Record<string, string[]> = {
+      heal: ['wave', 'look', 'stretch'],
+      gift: ['wave', 'look', 'stretch'],
+      shop: ['wave', 'look', 'read', 'sweep'],
+      quest: ['read', 'look', 'wave'],
+      tower: ['stretch', 'look', 'wave', 'think'],
+      minigame: ['dance', 'wave', 'look'],
+      breed: ['look', 'wave', 'water'],
+      relearner: ['read', 'think', 'look'],
+    };
+    const pool = (kind && pools[kind]) || (n.id.startsWith('warden_') ? ['look', 'stretch', 'wave'] : n.def.team ? ['look', 'stretch', 'think', 'wave'] : ['look', 'wave', 'stretch', 'think', 'read', 'sweep', 'dance', 'water']);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  private tryPickNpcTarget(n: NpcRuntime): boolean {
+    for (let tries = 0; tries < 14; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.8 + Math.random() * Math.max(0.2, n.radius - 0.8);
+      const tx = n.baseX + Math.cos(a) * r;
+      const tz = n.baseZ + Math.sin(a) * r;
+      if (!canStand(this.map, tx, tz, 0.28)) continue;
+      const midX = (n.x + tx) / 2;
+      const midZ = (n.z + tz) / 2;
+      if (!canStand(this.map, midX, midZ, 0.26)) continue;
+      const txTile = Math.floor(tx);
+      const tzTile = Math.floor(tz);
+      if (this.map.warps.some((w) => w.x === txTile && w.z === tzTile)) continue;
+      if (this.npcRuntimes.some((o) => o !== n && Math.hypot(o.x - tx, o.z - tz) < 0.9)) continue;
+      n.targetX = tx;
+      n.targetZ = tz;
+      return true;
+    }
+    return false;
+  }
+
+  update(dt: number, active = true, playerX?: number, playerZ?: number): void {
     this.elapsed += dt;
     const t = this.elapsed;
     for (const u of this.swayUniforms) u.value = t;
     for (const w of this.water) {
       w.mesh.position.y = Math.sin(t * 1.9 + w.phase) * 0.045;
     }
-    for (const n of this.npcGroups) {
-      n.group.position.y = Math.sin(t * 1.8 + n.phase) * 0.025;
+    const px = playerX ?? 9999;
+    const pz = playerZ ?? 9999;
+    for (const n of this.npcRuntimes) {
+      const g = n.group;
+      const dPlayer = Math.hypot(px - n.x, pz - n.z);
+      const playerNear = dPlayer < 2.3;
+      const dxp = px - n.x;
+      const dzp = pz - n.z;
+      if (n.canWander) {
+        if (n.state === 'walk') {
+          if (!active || playerNear) {
+            n.state = 'idle';
+            n.timer = 1.2 + Math.random() * 2;
+          } else {
+            const dx = n.targetX - n.x;
+            const dz = n.targetZ - n.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.06) {
+              n.state = 'idle';
+              n.timer = 1.5 + Math.random() * 4;
+            } else {
+              const step = Math.min(dist, n.speed * dt);
+              const nx = n.x + (dx / dist) * step;
+              const nz = n.z + (dz / dist) * step;
+              if (canStand(this.map, nx, nz, 0.26) && Math.hypot(nx - px, nz - pz) > 0.7) {
+                n.x = nx; n.z = nz;
+              } else {
+                n.state = 'idle';
+                n.timer = 1 + Math.random() * 2;
+              }
+              n.walkT += dt * n.speed * 9;
+              n.yaw = Math.atan2(dx, dz);
+            }
+          }
+        } else {
+          n.timer -= dt;
+          if (active && n.timer <= 0 && !playerNear && n.actT <= 0) {
+            if (this.tryPickNpcTarget(n)) {
+              n.state = 'walk';
+              n.activity = '';
+            } else {
+              n.timer = 2 + Math.random() * 3;
+            }
+          }
+        }
+      }
+      // face the player when close, otherwise face movement or base direction
+      let wantYaw = n.baseYaw;
+      if (n.state === 'walk') wantYaw = n.yaw;
+      if (playerNear) wantYaw = Math.atan2(dxp, dzp);
+      let dy = wantYaw - n.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      n.yaw += dy * Math.min(1, dt * (playerNear ? 10 : 6));
+      g.rotation.y = n.yaw;
+      g.position.x = n.x;
+      g.position.z = n.z;
+
+      const walking = n.state === 'walk';
+      let poseLegL = 0, poseLegR = 0, poseArmL = 0, poseArmR = 0;
+      let armLZ = 0, armRZ = 0;
+      if (walking) {
+        const sw = Math.sin(n.walkT);
+        poseLegL = sw * 0.65;
+        poseLegR = -sw * 0.65;
+        poseArmL = -sw * 0.45;
+        poseArmR = sw * 0.45;
+      } else {
+        if (n.actT > 0) n.actT -= dt;
+        else {
+          n.nextAct -= dt;
+          if (active && !playerNear && n.nextAct <= 0 && n.def.kind !== 'legend') {
+            n.activity = this.pickActivity(n);
+            n.actDur = 1.4 + Math.random() * 1.8;
+            n.actT = n.actDur;
+            n.nextAct = 4 + Math.random() * 7;
+          }
+        }
+        if (n.actT > 0) {
+          const k = Math.sin((n.actDur - n.actT) * 8);
+          if (n.activity === 'wave') {
+            armRZ = 2.15 + Math.sin(t * 9) * 0.3;
+          } else if (n.activity === 'stretch') {
+            armLZ = -2.5; armRZ = 2.5;
+          } else if (n.activity === 'dance') {
+            armLZ = -1.3 + k * 0.9; armRZ = 1.3 + k * 0.9;
+            poseArmL = k * 0.5; poseArmR = -k * 0.5;
+            g.rotation.y = n.yaw + Math.sin(t * 6) * 0.25;
+          } else if (n.activity === 'think') {
+            poseArmR = -1.25; armRZ = 0.55;
+            g.rotation.y = n.yaw + Math.sin(t * 1.5) * 0.12;
+          } else if (n.activity === 'read') {
+            poseArmL = -1.05; poseArmR = -1.05;
+            g.rotation.y = n.yaw + Math.sin(t * 2) * 0.08;
+          } else if (n.activity === 'water') {
+            poseArmR = -1.1 + Math.sin(t * 4) * 0.25; poseArmL = -0.7;
+          } else if (n.activity === 'sweep') {
+            poseArmL = -0.9; poseArmR = -0.9;
+            armLZ = -0.3 + Math.sin(t * 5) * 0.35; armRZ = 0.3 - Math.sin(t * 5) * 0.35;
+          } else if (n.activity === 'look') {
+            g.rotation.y = n.yaw + Math.sin(t * 1.6) * 0.45;
+          }
+        }
+      }
+      const lerp = Math.min(1, dt * 8);
+      if (n.legs[0]) n.legs[0].rotation.x += (poseLegL - n.legs[0].rotation.x) * lerp;
+      if (n.legs[1]) n.legs[1].rotation.x += (poseLegR - n.legs[1].rotation.x) * lerp;
+      if (n.arms[0]) {
+        n.arms[0].rotation.x += (poseArmL - n.arms[0].rotation.x) * lerp;
+        n.arms[0].rotation.z += (armLZ - n.arms[0].rotation.z) * lerp;
+      }
+      if (n.arms[1]) {
+        n.arms[1].rotation.x += (poseArmR - n.arms[1].rotation.x) * lerp;
+        n.arms[1].rotation.z += (armRZ - n.arms[1].rotation.z) * lerp;
+      }
+      g.position.y = walking ? Math.abs(Math.sin(n.walkT)) * 0.04 : Math.sin(t * 1.8 + n.phase) * 0.025;
     }
     for (const h of this.hiddenMeshes.values()) {
       h.mesh.rotation.y = t * 1.4 + h.phase;

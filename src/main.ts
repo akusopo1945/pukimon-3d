@@ -1019,7 +1019,8 @@ class Game {
     let best: Target | null = null;
     let bestD = 1.75;
     for (const npc of map.npcs) {
-      const d = Math.hypot(npc.x + 0.5 - s.px, npc.z + 0.5 - s.pz);
+      const pos = this.world.npcPos(npc.id);
+      const d = Math.hypot(pos.x - s.px, pos.z - s.pz);
       if (d < bestD) { bestD = d; best = { type: 'npc', npc }; }
     }
     for (const sign of map.signs) {
@@ -1216,6 +1217,7 @@ class Game {
   private async interact(t: Target): Promise<void> {
     const s = this.state;
     if (!s) return;
+    if (t.type === 'npc') this.world?.faceNpc(t.npc.id, s.px, s.pz);
     if (t.type === 'hidden') {
       const h = t.item;
       const flag = `item_${s.map}_${h.x}_${h.z}`;
@@ -1568,7 +1570,8 @@ class Game {
     if (this.sightCooldown <= 0) {
       for (const npc of map.npcs) {
         if (!npc.team || s.flags['defeated_' + npc.id]) continue;
-        if (Math.hypot(npc.x + 0.5 - s.px, npc.z + 0.5 - s.pz) < 4.2) {
+        const pos = this.world?.npcPos(npc.id) ?? { x: npc.x + 0.5, z: npc.z + 0.5 };
+        if (Math.hypot(pos.x - s.px, pos.z - s.pz) < 4.2) {
           this.sightCooldown = 4;
           this.showEmote('!', 900);
           this.audio.sfx.boing();
@@ -1620,7 +1623,8 @@ class Game {
 
   private blockedByNpc(map: ReturnType<typeof getMap>, x: number, z: number): boolean {
     for (const npc of map.npcs) {
-      if (Math.hypot(npc.x + 0.5 - x, npc.z + 0.5 - z) < 0.55) return true;
+      const pos = this.world?.npcPos(npc.id) ?? { x: npc.x + 0.5, z: npc.z + 0.5 };
+      if (Math.hypot(pos.x - x, pos.z - z) < 0.55) return true;
     }
     return false;
   }
@@ -2527,7 +2531,7 @@ class Game {
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
       if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
-      this.world?.update(dt);
+      this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz);
       this.renderFrame(this.worldScene, this.camera);
     }
   };

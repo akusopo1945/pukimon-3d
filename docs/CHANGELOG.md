@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.0 — Living NPCs & facing fix
+
+- **Facing fix:** NPCs no longer default to facing north/walls. Initial yaw is computed toward the map center or nearest walkable neighbor; when the player comes within ~2.3 tiles or starts a conversation, the NPC smoothly turns to face the player (`faceNpc` snaps on interact).
+- **Wandering:** Non-stationary NPCs (townsfolk, scouts, trainers, cave keepers, wardens) pick walkable targets within a home radius (2.4 generic, 1.7 trainers, 1.2 wardens/caves), walk with animated legs/arms, avoid blocked tiles/warps/other NPCs/player, and pause while a menu or dialog is open. Stationary service NPCs (heal/shop/quest/tower/minigame/breed/relearner/gift/legend and indoor maps) stay at their posts.
+- **Activities:** Idle NPCs periodically perform short activities — wave, stretch, look around, think, read, sweep, water, dance — with limb animation; walking/idle/activity states are handled in `World.update(dt, active, playerX, playerZ)`.
+- **Collision/interaction:** `findTarget`, `blockedByNpc`, trainer sight checks, and interactions use live NPC positions via `World.npcPos(id)`.
+- **Docs/PWA:** service worker cache `pukimon3d-v16`; version 1.4.0.
+
 ## v1.3.3 — Bag & pet shortcuts, localization gaps
 
 - **Bag shortcut:** `B` now opens a dedicated Bag panel listing all carried items (orbs, potion, berry, Evolution Stone, Power Band, Guard Shell) and party quick actions: use Potion (+30 HP), use Evolution Stone, cycle held item. Close with `B`, `M`, `Esc`, or the Close button.

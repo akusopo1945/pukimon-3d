@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 1.3.3 · Status: active prototype
+Version 1.4.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -183,6 +183,12 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 
 - **Shortcuts:** `KeyMap` adds `bag` (default `KeyB`) and moves `pet` default to `KeyP`; `loadKeys` migrates legacy saves where `pet === 'KeyB'` and `bag` is absent. `Overlays.showBag` renders carried item list + party rows with Potion/Stone/Hold quick actions; `Game.openBag` handles the same logic as pause-menu item actions. Touch controls add `P` pet button (`B` opens bag). Gamepad: A interact, B bag, X fish, Y hint, LB pet, Start menu. HUD hint text includes bag + pet.
 - **i18n audit:** `showDialog` translates name via `tr`; Move Tutor party picker, relearn messages, all dynamic toast templates, confirm dialogs, tower/daily/shop/evolution/release flows use `i18nT`. `t`/`tr` keys audited for parity in ID and JV.
+
+## 5.21 Living NPCs & facing (v1.4.0)
+
+- **Initial facing:** `World.initialNpcYaw(npc)` picks the map-center direction or first walkable cardinal neighbor (instead of default `Math.PI`/north), so indoor NPCs face into the room and not walls.
+- **Player-facing:** `World.update(dt, active, playerX, playerZ)` rotates NPCs toward the player within 2.3 tiles; `World.faceNpc(id, px, pz)` snaps on interaction. `World.npcPos(id)` exposes live positions; `main.ts` uses it for targeting, collision, and trainer sight.
+- **Wander & activities:** `NpcRuntime` tracks state (idle/walk), home base/radius, target, yaw, activity timers, and limb refs. Stationary kinds stay at their post; others roam walkable targets in radius (2.4 / 1.7 trainers / 1.2 wardens+caves). Idle activities: wave, stretch, look, think, read, sweep, water, dance; walking swings legs/arms. Movement pauses when menus/dialogs are open or the player is near.
 
 ## 7. Technical architecture
 
