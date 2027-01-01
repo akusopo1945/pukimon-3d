@@ -3,7 +3,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://t-tvnq5v9j.go.altare.global
-- **Version:** 2.2.0
+- **Version:** 2.3.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -62,6 +62,7 @@ npm run preview  # serve dist/
 19. **Nursery & Tutor:** leave two Pukimon with **Breeder Nia** in Your Home, walk around to hatch an egg (inherits a move, boosted shiny chance); **Move Tutor Odo** in the Puki Center relearns forgotten moves for 250 coins. **Oran Berry** can be held and auto-heals 20 HP when HP drops below 1/3. Menu also has **Export/Import Settings** and a timestamped auto-save indicator; trainers now switch on type disadvantage and use potions.
 21. **Shop & economy balance:** Shopkeeper Mira sells Puki Orbs (100), Great Orbs (300), Potions (150), Berries (80), Power Bands (600), Guard Shells (600) and the Puki Bike (1500). Wild wins give 12 coins per enemy level (+25 with Pickup), trainer battles give 1.5× XP, rematch coin bonuses cap at 3×, and the Battle Tower / side quests / daily minigame pay more to match the added sinks.
 22. **Mobile & fullscreen:** starting a New Game or Continue enters fullscreen automatically (Fullscreen API with webkit fallback; HUD has a fullscreen toggle button). Coarse-pointer devices get a redesigned virtual gamepad — large analog stick on the left, primary Interact button plus Fish/Bag/Pet arc on the right, duplicate Menu/Hint buttons removed — compact horizontal party chips, safe-area-aware HUD/dialogs/battle cards, touch controls hidden during dialogs, pinch-to-zoom camera, and larger mobile menus/buttons. `viewport-fit=cover` supports notched screens.
+23. **Gamepad support:** plug in a standard controller (D-pad/left stick to move and navigate menus, right stick to orbit the camera, A confirm/interact, B back/bag, X fish/advance, Y hint, LB journal, Select/Back map, Start menu). Menus, starter pick, dialog, battle and fishing timing all work with the pad via spatial focus highlighting. While a gamepad is connected, mobile touch controls are hidden automatically for a clean full-screen view.
 
 ## Content
 

@@ -516,3 +516,6 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
   .title-logo p { font-size: 13px; margin-top: 8px; }
   .title-foot { margin-top: 14px; }
 }
+
+.gp-focus { outline: 3px solid #ffcf4a !important; outline-offset: 3px; box-shadow: 0 0 0 6px rgba(255, 207, 74, .25) !important; }
+html.gamepad-active .touch-controls { display: none !important; }

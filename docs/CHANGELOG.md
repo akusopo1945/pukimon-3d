@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.3.0 — Gamepad support & clean screen
+
+- **Gamepad module (`src/ui/gamepad.ts`):** `GamepadTracker` polls the first connected standard gamepad for movement, camera, button edges and repeated UI navigation edges; spatial focus helpers navigate menus, starter selection, battle menus, dialogs and fishing timing overlays.
+- **Gameplay controls:** left stick/D-pad moves, right stick orbits/pitches camera, A interacts/activates/advances, B opens bag or goes back, X fishes or advances battle messages, Y toggles hint, LB opens journal, Back/Select opens map, Start opens/closes menu.
+- **UI navigation:** focused controls show a gold `.gp-focus` outline; selects and sliders adjust with left/right; back buttons close subviews; starter cards are keyboard/gamepad focusable.
+- **Clean screen:** connecting a gamepad toggles `html.gamepad-active`, hiding mobile touch controls automatically; connection toast added in EN/ID/JV.
+- **Docs/PWA:** service worker cache `pukimon3d-v29`; version 2.3.0.
+
+
 ## v2.2.0 — Mobile fullscreen, HUD & virtual gamepad
 
 - **Auto fullscreen:** `src/ui/fullscreen.ts` (`enterFullscreen`, `exitFullscreen`, `toggleFullscreen`, `isFullscreen`) with Fullscreen API + webkit fallback; called when clicking New Game/Continue, confirming a slot, or picking a starter. HUD adds a fullscreen toggle button that syncs its icon on `fullscreenchange`; `viewport-fit=cover` added to the viewport meta.

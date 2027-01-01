@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.2.0 · Status: active prototype
+Version 2.3.0 · Status: active prototype
 
 ## 1. Vision
 
@@ -264,6 +264,15 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Pinch zoom:** canvas tracks active pointers in a `Map`; two-pointer distance scales `camDist` between 5 and 14; single pointer drag still orbits.
 - **i18n:** `Fullscreen`, `Exit Fullscreen`, `Move` in ID/JV.
 - **Docs/PWA:** service worker cache `pukimon3d-v28`; version 2.2.0.
+
+## 5.32 Gamepad support & clean screen (v2.3.0)
+
+- **Tracker (`src/ui/gamepad.ts`):** `GamepadTracker.poll(dt)` reads the first connected standard-mapping gamepad: left stick/D-pad movement (deadzone 0.22, Y inverted), right stick camera (deadzone 0.22), per-button edges, and UI direction edges from D-pad or left stick (0.55 threshold, 0.38s hold then 0.13s repeat).
+- **Spatial UI navigation:** `currentUiContainer()` resolves the topmost visible `.fish-overlay`, `.overlay` or `.battle-ui`; `uiFocusables()` filters visible focusable controls; `moveFocus(dir)` picks the nearest control in that direction; `adjustFocused(±1)` changes selects/ranges; `activateFocused()` clicks buttons/checkboxes/roles/text-input OK; `clickBack()` clicks `[data-close]`/`[data-cancel]`/`[data-back]`/`[data-no]`/`[data-skip]`/battle Back; `padAdvance()` dispatches Space for dialog/battle messages/fishing timing. Focused controls get `.gp-focus` outline/glow. Starter cards are focusable (`role="button" tabindex="0"`).
+- **Mappings:** in world — A interact, B bag, X fish, Y hint, LB journal, Back/Select map, Start menu, right stick orbit/pitch; in UI — A activate/advance, B back, X advance battle messages, Start close menu, D-pad/left stick navigate.
+- **Clean screen:** `html.gamepad-active` is toggled on connection; CSS hides `.touch-controls` while active. Connecting shows a toast; disconnecting clears focus. `handleGamepad` runs every frame for all modes.
+- **i18n:** `Gamepad connected — touch controls hidden.` in ID/JV.
+- **Docs/PWA:** service worker cache `pukimon3d-v29`; version 2.3.0.
 
 ## 7. Technical architecture
 

@@ -19,6 +19,7 @@ import { Overlays } from './ui/overlays';
 import { BattleUI } from './ui/battle-ui';
 import { Cinematics } from './ui/cinematics';
 import { enterFullscreen } from './ui/fullscreen';
+import { GamepadTracker, activateFocused, adjustFocused, clearGamepadFocus, clickBack, ensureGamepadFocus, moveFocus, padAdvance, type PadSnapshot } from './ui/gamepad';
 import { GameAudio } from './audio';
 import { applyDamage, applyStatus, battleWeatherForMap, calcDamage, changeStage, chooseEnemyMove, effectiveSpeed, makeWild, mapHasEncounters, statusTick, tryCapture, xpReward, type BattleWeather } from './game/battle';
 import { isHatUnlocked, syncAchievements } from './game/achievements';
@@ -155,8 +156,9 @@ class Game {
   private a11y: A11ySettings = loadA11y();
   private keyMap: KeyMap = loadKeys();
   private sightCooldown = 0;
-  private gamepadMove = { x: 0, y: 0 };
-  private padPrev: boolean[] = [];
+  private pad = new GamepadTracker();
+  private padSnap: PadSnapshot | null = null;
+  private padActive = false;
   private deferredInstall: { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null = null;
   private bike: THREE.Group;
   private bikeWheels: THREE.Group[] = [];
@@ -1781,26 +1783,43 @@ class Game {
     this.mode = 'world';
   }
 
-  private pollGamepad(): void {
-    if (this.mode !== 'world' || typeof navigator === 'undefined' || !navigator.getGamepads) { this.gamepadMove.x = 0; this.gamepadMove.y = 0; return; }
-    const pads = navigator.getGamepads();
-    let pad: Gamepad | null = null;
-    for (const p of pads) { if (p && p.connected) { pad = p; break; } }
-    if (!pad) { this.gamepadMove.x = 0; this.gamepadMove.y = 0; this.padPrev = []; return; }
-    const ax = pad.axes[0] ?? 0;
-    const ay = pad.axes[1] ?? 0;
-    const dead = 0.22;
-    this.gamepadMove.x = Math.abs(ax) > dead ? ax : 0;
-    this.gamepadMove.y = Math.abs(ay) > dead ? -ay : 0;
-    const press = (i: number) => !!pad!.buttons[i]?.pressed;
-    const edge = (i: number) => press(i) && !this.padPrev[i];
-    if (edge(0)) this.tryInteract();
-    else if (edge(1)) this.openBag();
-    else if (edge(2)) void this.startFishing();
-    else if (edge(3)) this.toggleHint();
-    else if (edge(4)) this.setPetHidden(!this.petHidden);
-    else if (edge(9)) this.openMenu();
-    this.padPrev = pad.buttons.map((b) => b.pressed);
+  private handleGamepad(pad: PadSnapshot, dt: number): void {
+    if (this.mode === 'world') {
+      if (pad.camX !== 0) this.camYaw -= pad.camX * 2.4 * dt;
+      if (pad.camY !== 0) this.camPitch = Math.min(1.15, Math.max(0.22, this.camPitch + pad.camY * 1.6 * dt));
+      if (pad.edges.has(0)) this.tryInteract();
+      else if (pad.edges.has(1)) this.openBag();
+      else if (pad.edges.has(2)) void this.startFishing();
+      else if (pad.edges.has(3)) this.toggleHint();
+      else if (pad.edges.has(4)) this.setPetHidden(!this.petHidden);
+      else if (pad.edges.has(5)) this.openJournal();
+      else if (pad.edges.has(8)) this.openMap();
+      else if (pad.edges.has(9)) this.openMenu();
+      return;
+    }
+    if (this.mode === 'dialog') {
+      if (pad.edges.has(0) || pad.edges.has(2)) padAdvance();
+      return;
+    }
+    if (this.mode === 'fishing') {
+      if (pad.edges.has(0) || pad.edges.has(2)) padAdvance();
+      return;
+    }
+    if (this.mode === 'transition') return;
+    for (const dir of pad.uiEdges) {
+      if ((dir === 'left' || dir === 'right') && adjustFocused(dir === 'left' ? -1 : 1)) continue;
+      moveFocus(dir);
+    }
+    if (pad.edges.has(0)) {
+      if (!activateFocused() && this.mode === 'battle') padAdvance();
+    } else if (pad.edges.has(2)) {
+      if (this.mode === 'battle') padAdvance();
+    } else if (pad.edges.has(1)) {
+      clickBack();
+    } else if (pad.edges.has(9)) {
+      if (this.mode === 'menu') this.closeMenu();
+    }
+    ensureGamepadFocus();
   }
 
   private updateWorld(dt: number): void {
@@ -1814,8 +1833,8 @@ class Game {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
-    fwd += this.touchMove.y + this.gamepadMove.y;
-    strafe += this.touchMove.x + this.gamepadMove.x;
+    fwd += this.touchMove.y + (this.padSnap?.moveY ?? 0);
+    strafe += this.touchMove.x + (this.padSnap?.moveX ?? 0);
 
     let mx = 0;
     let mz = 0;
@@ -3070,6 +3089,15 @@ class Game {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
     this.sky.update(dt);
+    const pad = this.pad.poll(dt);
+    this.padSnap = pad;
+    if (pad.connected !== this.padActive) {
+      this.padActive = pad.connected;
+      document.documentElement.classList.toggle('gamepad-active', pad.connected);
+      if (!pad.connected) clearGamepadFocus();
+      else this.overlays.showToast(i18nT('Gamepad connected — touch controls hidden.'));
+    }
+    if (pad.connected) this.handleGamepad(pad, dt);
     this.updateFootFx(dt);
     if (this.hat.visible) this.hatBlade.rotation.y += dt * 9;
     if (this.mode === 'title' || this.mode === 'starter') {
@@ -3079,7 +3107,7 @@ class Game {
       this.battleScene.update(dt);
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
-      if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
+      if (this.mode === 'world') this.updateWorld(dt);
       if (this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
       this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);
       if (this.mode === 'world') this.updateNpcTags(); else this.overlays.setNpcTags([]);

@@ -256,7 +256,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.2.0' })}</p>
+              <p>${t('Version {v}', { v: '2.3.0' })}</p>
             </div>
           </div>`;
       }
@@ -369,7 +369,7 @@ export class Overlays {
       const sp = SPECIES[id];
       const typeColor = TYPE_COLORS[sp.type];
       return `
-        <div class="starter-card" data-id="${id}">
+        <div class="starter-card" data-id="${id}" role="button" tabindex="0">
           <img class="starter-portrait" src="${portraitUrl(id)}" alt="${sp.name}">
           <h3>${sp.name}</h3>
           <span class="badge" style="background:${typeColor}">${TYPE_NAMES[sp.type]}</span>
