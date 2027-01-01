@@ -382,3 +382,5 @@ html.a11y-reduce-motion .hpbar.low > i { animation: none !important; }
 .settings-section h3 { margin: 0 0 4px; font-size: 14px; color: #ffcf4a; letter-spacing: .5px; }
 .credits-body { margin-top: 10px; color: #c8d6e6; font-size: 14px; line-height: 1.55; }
 .credits-body p { margin: 8px 0; }
+.bag-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.bag-items .menu-row { margin: 0; }

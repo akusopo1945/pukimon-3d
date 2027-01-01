@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.3 — Bag & pet shortcuts, localization gaps
+
+- **Bag shortcut:** `B` now opens a dedicated Bag panel listing all carried items (orbs, potion, berry, Evolution Stone, Power Band, Guard Shell) and party quick actions: use Potion (+30 HP), use Evolution Stone, cycle held item. Close with `B`, `M`, `Esc`, or the Close button.
+- **Pet shortcut:** `P` now shows/hides the follower (was `B`). Old saves with pet = `B` migrate automatically (`bag` = `B`, `pet` = `P`). Key remap, HUD hints, title/pause settings, touch buttons (`B` bag + new `P` pet), and gamepad (B bag, LB pet) updated.
+- **i18n fixes:** Move Tutor party picker (`selected`), `{name} has no moves to relearn.`, relearn/evolve/release/tower/daily/shop toasts, hints hidden prompt, release/tower confirm dialogs, prompt titles, and all remaining template toasts now translate in Indonesia and Jawa.
+- **Docs/PWA:** restored README/PRD content; service worker cache `pukimon3d-v15`; version 1.3.3.
+
 ## v1.3.2 — Full dialog & battle localization
 
 - All NPC dialog, signs, shop/quest/achievement text, journal entries, battle UI labels/messages, weather labels, prompts, toasts, and dynamic dialog templates now translate in Indonesia and Jawa. Species/move names stay English.

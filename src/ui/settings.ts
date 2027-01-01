@@ -28,6 +28,7 @@ export interface KeyMap {
   sound: string;
   menu: string;
   pet: string;
+  bag: string;
   hint: string;
 }
 
@@ -38,7 +39,8 @@ export const DEFAULT_KEYS: KeyMap = {
   map: 'Tab',
   sound: 'KeyN',
   menu: 'KeyM',
-  pet: 'KeyB',
+  pet: 'KeyP',
+  bag: 'KeyB',
   hint: 'KeyH',
 };
 
@@ -99,7 +101,8 @@ export function loadKeys(): KeyMap {
         map: valid(d.map, DEFAULT_KEYS.map),
         sound: valid(d.sound, DEFAULT_KEYS.sound),
         menu: valid(d.menu, DEFAULT_KEYS.menu),
-        pet: valid(d.pet, DEFAULT_KEYS.pet),
+        pet: d.bag === undefined && d.pet === 'KeyB' ? DEFAULT_KEYS.pet : valid(d.pet, DEFAULT_KEYS.pet),
+        bag: valid(d.bag, DEFAULT_KEYS.bag),
         hint: valid(d.hint, DEFAULT_KEYS.hint),
       };
     }
@@ -201,7 +204,8 @@ function loadKeysFrom(k: Partial<KeyMap>): KeyMap {
     map: valid(k.map, DEFAULT_KEYS.map),
     sound: valid(k.sound, DEFAULT_KEYS.sound),
     menu: valid(k.menu, DEFAULT_KEYS.menu),
-    pet: valid(k.pet, DEFAULT_KEYS.pet),
+    pet: k.bag === undefined && k.pet === 'KeyB' ? DEFAULT_KEYS.pet : valid(k.pet, DEFAULT_KEYS.pet),
+    bag: valid(k.bag, DEFAULT_KEYS.bag),
     hint: valid(k.hint, DEFAULT_KEYS.hint),
   };
 }

@@ -26,6 +26,13 @@ export interface TitleCallbacks {
   onInstall: () => void;
 }
 
+export interface BagCallbacks {
+  onUsePotion: (idx: number) => void;
+  onEvolve: (idx: number) => void;
+  onHold: (idx: number) => void;
+  onClose: () => void;
+}
+
 export interface MenuCallbacks {
   onUsePotion: (idx: number) => void;
   onSaveSlot: (slot: number) => void;
@@ -53,8 +60,8 @@ export interface MenuCallbacks {
 }
 
 const hintText = (k: KeyMap) =>
-  t('WASD move · Shift run · Drag orbit · {interact} interact · {fish} fish · {pet} bag · {journal} journal · {map} map · {sound} sound · {hint} hide hint · {menu} menu', {
-    interact: keyLabel(k.interact), fish: keyLabel(k.fish), pet: keyLabel(k.pet), journal: keyLabel(k.journal),
+  t('WASD move · Shift run · Drag orbit · {interact} interact · {fish} fish · {bag} bag · {pet} pet · {journal} journal · {map} map · {sound} sound · {hint} hide hint · {menu} menu', {
+    interact: keyLabel(k.interact), fish: keyLabel(k.fish), bag: keyLabel(k.bag), pet: keyLabel(k.pet), journal: keyLabel(k.journal),
     map: keyLabel(k.map), sound: keyLabel(k.sound), hint: keyLabel(k.hint), menu: keyLabel(k.menu),
   });
 
@@ -196,7 +203,7 @@ export class Overlays {
             <details class="adv-settings">
               <summary>${t('Controls')}</summary>
               <div class="key-grid">
-                ${([['interact', 'Interact'], ['fish', 'Fish'], ['pet', 'Pet bag'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+                ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
                   <label class="key-row">${t(label)}
                     <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${curKeys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
                   </label>`).join('')}
@@ -364,9 +371,10 @@ export class Overlays {
     keys?: KeyMap,
     onPet?: () => void,
     onHint?: () => void,
+    onBag?: () => void,
   ): void {
     this.hideHud();
-    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM', hint: 'KeyH' };
+    const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyP', bag: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM', hint: 'KeyH' };
     const hud = document.createElement('div');
     hud.className = 'hud';
     hud.innerHTML = `
@@ -386,6 +394,7 @@ export class Overlays {
           <button class="touch-btn" data-touch-e>E</button>
           <button class="touch-btn small" data-touch-f>F</button>
           <button class="touch-btn small" data-touch-b>B</button>
+          <button class="touch-btn small" data-touch-p>P</button>
           <button class="touch-btn small" data-touch-h>H</button>
           <button class="touch-btn small" data-touch-m>M</button>
         </div>
@@ -395,7 +404,8 @@ export class Overlays {
     hud.querySelector<HTMLButtonElement>('[data-touch-m]')!.onclick = onMenu;
     hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => onInteract?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
-    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onPet?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onBag?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => onPet?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-h]')!.onclick = () => onHint?.();
     const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
     const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
@@ -587,6 +597,62 @@ export class Overlays {
     });
   }
 
+  showBag(state: GameState, cb: BagCallbacks, keys: KeyMap): void {
+    const render = () => {
+      const items: { id: string; name: string; desc: string; count: number }[] = [
+        { id: 'orb', name: t('Puki Orb'), desc: t('Standard catch orb.'), count: state.bag.orb },
+        { id: 'greatorb', name: t('Great Orb'), desc: t('Higher catch chance.'), count: state.bag.greatorb },
+        { id: 'potion', name: t('Potion'), desc: t('Restores 30 HP.'), count: state.bag.potion },
+        { id: 'berry', name: t('Berry'), desc: t('Heals 20 HP'), count: state.bag.berry },
+        { id: 'evostone', name: t('Evolution Stone'), desc: t('Evolves a Pukimon.'), count: state.bag.evostone },
+        { id: 'band', name: t('Power Band'), desc: t('Boosts Attack while held.'), count: state.bag.band },
+        { id: 'shell', name: t('Guard Shell'), desc: t('Boosts Defense while held.'), count: state.bag.shell },
+      ];
+      const itemRows = items.map((it) => `<div class="menu-row">
+        <div class="info">${icon(it.id, 18)} <b>${it.name}</b> <span class="sub">×${it.count}</span><div class="sub">${it.desc}</div></div>
+      </div>`).join('');
+      const partyRows = state.party.map((p, i) => {
+        const sp = SPECIES[p.species];
+        const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+        const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
+        const canPotion = state.bag.potion > 0 && p.hp > 0 && p.hp < p.maxHp;
+        const canStone = state.bag.evostone > 0 && !!sp.evolvesTo;
+        const heldTxt = p.held ? t(p.held === 'band' ? 'Held: Band' : p.held === 'shell' ? 'Held: Shell' : 'Held: Berry') : t('Hold');
+        return `<div class="menu-row">
+          <img class="portrait-sm" src="${portraitUrl(p.species)}" alt="">
+          <div class="info">
+            <b>${p.shiny ? '★ ' : ''}${pukiName(p)}</b> <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]} · ${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span>
+            <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
+          </div>
+          <div class="row-actions">
+            <button class="btn alt" data-potion="${i}" ${canPotion ? '' : 'disabled'}>${icon('potion', 14)} ${t('Potion')}</button>
+            <button class="btn alt" data-hold="${i}" ${p.held || state.bag.band > 0 || state.bag.shell > 0 || state.bag.berry > 0 ? '' : 'disabled'}>${heldTxt}</button>
+            <button class="btn alt" data-evolve="${i}" ${canStone ? '' : 'disabled'}>${icon('medal', 13)} ${t('Stone')}</button>
+          </div>
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${icon('box', 22)} ${t('Bag')}</h2><span class="sub" style="color:#9fb2c8">${icon('coin', 13)} <b>${state.coins}</b> · ${t('Close')}: ${keyLabel(keys.bag)} / Esc</span></div>
+        <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Items')}</h3>
+        <div class="menu-list bag-items">${itemRows}</div>
+        <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Party')}</h3>
+        <div class="menu-list">${partyRows}</div>
+        <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
+        b.onclick = () => { cb.onUsePotion(Number(b.dataset.potion)); render(); };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-hold]').forEach((b) => {
+        b.onclick = () => { cb.onHold(Number(b.dataset.hold)); render(); };
+      });
+      panel.querySelectorAll<HTMLButtonElement>('[data-evolve]').forEach((b) => {
+        b.onclick = () => { cb.onEvolve(Number(b.dataset.evolve)); render(); };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => cb.onClose();
+    };
+    render();
+  }
+
   openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, quality: GraphicsQuality = 'high', fast = false, petHidden = false): void {
     this.closeMenu();
     const el = document.createElement('div');
@@ -653,7 +719,7 @@ export class Overlays {
             </select>
           </div>
           <div class="key-grid">
-            ${([['interact', 'Interact'], ['fish', 'Fish'], ['pet', 'Pet bag'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+            ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
               <label class="key-row">${t(label)}
                 <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
               </label>`).join('')}
@@ -819,7 +885,7 @@ export class Overlays {
       const el = document.createElement('div');
       el.className = 'overlay';
       el.innerHTML = `<div class="panel" style="max-width:420px">
-        <div class="menu-head"><h2>${title}</h2></div>
+        <div class="menu-head"><h2>${tr(title)}</h2></div>
         <input class="text-input" data-text value="${initial.replace(/"/g, '&quot;')}" placeholder="${placeholder}" maxlength="16" style="width:100%;margin:10px 0">
         <div class="menu-actions"><button class="btn alt" data-cancel>${t('Cancel')}</button><button class="btn" data-ok>${t('OK')}</button></div>
       </div>`;
@@ -880,7 +946,7 @@ export class Overlays {
       const rows = party.map((p, i) => {
         const sp = SPECIES[p.species];
         const disabled = p.uid === excludeUid;
-        return `<button class="btn alt" data-pm="${i}" style="width:100%;justify-content:space-between" ${disabled ? 'disabled' : ''}>${pukiName(p)} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]}${disabled ? ' · selected' : ''}</span></button>`;
+        return `<button class="btn alt" data-pm="${i}" style="width:100%;justify-content:space-between" ${disabled ? 'disabled' : ''}>${pukiName(p)} <span class="sub">Lv.${p.level} · ${TYPE_NAMES[sp.type]}${disabled ? ` · ${t('selected')}` : ''}</span></button>`;
       }).join('');
       const el = document.createElement('div');
       el.className = 'overlay';

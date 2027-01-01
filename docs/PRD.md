@@ -1,0 +1,205 @@
+# PUKIMON 3D — Product Requirements Document
+
+Version 1.3.3 · Status: active prototype
+
+## 1. Vision
+
+Bring the feeling of the early-2000s 3D monster-collecting fan game *Pokémon 3D* (pokemon3d.net) to the browser with a new original brand, **PUKIMON 3D**. Players explore a blocky 3D overworld, meet original creatures ("Pukimon"), build a party, and battle in a fast, readable turn-based loop.
+
+## 2. Goals
+
+- Playable entirely in a modern desktop browser with no install.
+- Preserve the nostalgic structure: 3D overworld, tall-grass encounters, turn-based battles, catching, healing centers, trainers.
+- Ship 100% original names, creatures, maps, and art (procedurally generated 3D models).
+- Keep the codebase small, typed, and easy to extend with data files.
+
+## 3. Non-goals (current phase)
+
+- Multiplayer, trading, online accounts, or cloud saves.
+- Mobile touch controls (desktop keyboard/mouse first).
+- Audio, animations beyond simple procedural motion, post-processing.
+- Copying any original Pokémon 3D assets, maps, scripts, or Nintendo IP.
+
+## 4. Target user
+
+Nostalgic monster-collecting fans who want a quick browser session (5–20 minutes) and a familiar loop: explore → encounter → weaken → catch → train → evolve.
+
+## 5. Core experience
+
+1. **Title** → New Game / Continue (local save).
+2. **Starter choice** (Emberkit / Tidepup / Leafling, Lv.5).
+3. **Overworld**: third-person camera, WASD/arrow movement relative to camera, Shift to run, drag to orbit, wheel to zoom, `E` to interact, `M`/`Esc` for pause menu.
+4. **Maps**: tile-based (`town`, `route`, `pond`, `center`, `home`) with collision, warps at doors/paths, NPCs, signs, tall grass, water, trees, rocks, houses.
+5. **Encounters**: stepping through tall grass has a 14% roll per 0.55 units walked (1.8s cooldown after battle).
+6. **Battle**: turn-based 1v1 with FIGHT / BAG / PUKI / RUN (RUN hidden vs trainers, Orb disabled vs trainers).
+   - Damage: `floor(((2*L/5+2) * power * atk / def) / 50) + 2`, multiplied by type effectiveness and random 0.85–1.0; accuracy roll first.
+   - Order by speed; switching consumes the player's turn.
+   - Capture chance: `clamp(hpFactor * catchRate/255 * 2.4 + 0.08, 0.05, 0.95)` where `hpFactor = (3*maxHp - 2*hp) / (3*maxHp)`.
+   - XP: `floor(level^2 * 1.2 + level * 6)`; level-up curve `level^2 * 6`.
+   - Evolution: starters evolve at Lv.7 (Blazefang, Tidalon, Thornleaf), stats and moves updated, HP delta carried.
+   - Fainting: player sends next alive Pukimon; blackout heals party and returns to Puki Center.
+7. **Items**: Puki Orb (catch), Potion (+30 HP, in battle or menu).
+8. **Trainers**: multi-Pukimon teams, sequential send-outs, no capture/escape, one-time rewards (orbs/potions), rematch dialog after defeat.
+9. **Persistence**: auto-save after battles and healing; manual save in pause menu; invalid/blocked save positions reset to town spawn.
+
+## 6. Content spec
+
+### Species
+
+| ID | Name | Type | Shape | Evolves at | Evolves to |
+| --- | --- | --- | --- | --- | --- |
+| emberkit | Emberkit | Fire | quad | 7 | blazefang |
+| tidepup | Tidepup | Water | quad | 7 | tidalon |
+| leafling | Leafling | Grass | biped | 7 | thornleaf |
+| sparkit | Sparkit | Spark | blob | — | — |
+| pebblo | Pebblo | Rock | blob | — | — |
+| wispurr | Wispurr | Normal | quad | — | — |
+| dewfin | Dewfin | Water | quad | — | — |
+| blazefang | Blazefang | Fire | biped | — | — |
+| tidalon | Tidalon | Water | biped | — | — |
+| thornleaf | Thornleaf | Grass | biped | — | — |
+
+### Type chart (attacker → defender multiplier)
+
+- Fire: Grass ×2; Water, Rock, Fire ×0.5
+- Water: Fire, Rock ×2; Grass, Water ×0.5
+- Grass: Water, Rock ×2; Fire, Grass ×0.5
+- Spark: Water ×2; Grass, Spark ×0.5
+- Rock: Fire ×2; Rock, Water, Grass ×0.5
+- Normal: Rock ×0.5
+
+### Maps
+
+| ID | Name | Role | Encounters |
+| --- | --- | --- | --- |
+| town | Palmwind Town | hub, Center/Home doors, grass patch, 3 NPCs, 2 signs | Wispurr, Leafling (Lv.2–4) |
+| route | Route 29 | tall grass, pond-side path, Scout Nela, Camper Bima | Leafling, Sparkit, Wispurr, Pebblo (Lv.3–6) |
+| pond | Stillwater Pond | pond, grass, Angler Sari, sign | Dewfin, Wispurr, Leafling, Tidepup (Lv.4–8) |
+| center | Puki Center | Nurse Lila (heal), Aide Jono (gift 5 orbs) | — |
+| home | Your Home | Mom (heal), flavor | — |
+
+### Trainers
+
+| NPC | Map | Team | Reward |
+| --- | --- | --- | --- |
+| Camper Bima | route | Wispurr Lv.4, Sparkit Lv.5 | 2 Orbs, 1 Potion |
+| Angler Sari | pond | Dewfin Lv.6, Tidepup Lv.6 | 3 Orbs, 2 Potions |
+
+## 5.10 World expansion (v0.3.0)
+
+- **Regions:** 4 regions (`palmwind`, `mosswood`, `ember`, `tidal`) with palettes, sky/fog, taglines. Region loop: town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ pond ↔ route ↔ town.
+- **Big maps:** generated 64×64 tile maps with carved paths, ponds/lava/ocean, tree/rock/grass scatter, reserved NPC/sign clearings, and seeded deterministic layout. Validated with BFS reachability.
+- **Chunked renderer:** 32×32 chunks, one `InstancedMesh` per tile-type bucket, frustum culling per chunk, shared materials/geometries, `dispose()` on map unload.
+- **Cinematics:** `Cinematics` overlay with fade-to-black, loading screen showing real progress from `World.buildAsync` (4 rows per frame → finalize → warm-up, minimum 1.2s), skippable region title card, fade-in. Same-region warps stay instant.
+- **Day/night:** 4-minute cycle blending region sky/fog/sun/hemisphere lights; persisted in save; interiors stay fixed.
+- **Economy & items:** coins from battles/trainers; shop (Orb 100, Great Orb 300, Potion 150); Great Orb ×1.6 catch multiplier.
+- **Box & journal:** overflow catches go to Box; pause menu swaps party↔box; journal tracks starter, region visits, 3 wardens, 3 catches.
+- **Wardens:** 3-Pukimon boss teams in Mosswood (Fern), Ember Ridge (Ignis), Tidal Shore (Coral) with coin/orb/potion rewards.
+
+## 5.11 Audio, juice, weather, fishing & hidden items (v0.4.0)
+
+- **Audio:** `GameAudio` WebAudio module with per-theme melody/bass patterns (title, palmwind, mosswood, ember, tidal, center, battle), master mute toggle (`N`), and SFX object covering UI, battle, capture, healing, level-up, evolution, transitions, and fishing. Unlocked on first user input.
+- **Battle juice:** damage numbers (`.dmg-num`), screen flash, type-colored burst particles, camera shake, lunge/hurt/faint animations.
+- **Weather:** `Weather` Points system with 220 particles; theme per region (petals/leaves/embers/sparkles/none indoors), wrapped around the player in a 20×14 area.
+- **Fishing:** `F` near water opens a timing overlay (marker oscillates, random 17% zone); success triggers an encounter from the region's water-capable pool via `forcedEnemy`; Ember Ridge lava rejects fishing.
+- **Hidden items:** per-map `hidden` definitions rendered as emissive rotating sparkle meshes; interact with `E` to collect, flagged as `item_<map>_<x>_<z>` and removed from world.
+- **World map:** `Tab` opens canvas overlay showing tile colors by region, warp gates, NPCs, player marker, and legend.
+
+## 5.12 Ideas pack (v0.5.0)
+
+- **Audio settings:** independent music/SFX enable flags and 0–1 volume sliders, persisted; separate WebAudio gain buses.
+- **Combat modifiers:** 1/16 critical hits (×1.5); region battle weather (rain Water, storm Spark, sun Fire ×1.25); 6% enemy distraction turn; silly miss SFX.
+- **Emotes:** screen-projected bubble above player, idle random and event-driven.
+- **Daily minigame:** one per calendar day per save (`daily_YYYY-MM-DD` flag); dance timing or berry guess; rewards coins/berries.
+- **Garden:** home plots with `GameState.garden[key] = {stage, readyAt, watered}`; 15s grow; harvest yields 2 berries; berries heal 20 HP in battle.
+- **Medals:** 8 achievements in `src/game/achievements.ts`; `ach_*` flags; 3 medals unlock Propeller Hat cosmetic.
+- **Save slots:** `pukimon3d_save_slot_1..3`, title slot picker, pause slot save, JSON export/import, legacy key migration.
+- **PWA:** `public/manifest.webmanifest`, `public/sw.js` (precache core, runtime stale-while-revalidate, navigation fallback), SVG icon.
+
+## 5.13 Visual & character polish (v0.6.0)
+
+- **Creature models:** rounded ellipsoid/cone primitives with type-driven ears, tails, crests, paws, snouts; eyes stored in `userData.eyes` for blink animation.
+- **Trainer models:** `buildTrainer(shirtColor, opts)` supports skin/hair/pants/hat/hatColor/backpack/cap; `userData.shirtMats` enables live outfit recoloring (5 outfits).
+- **Portraits/icons:** procedural SVG portraits (`src/ui/portraits.ts`) and inline SVG icon set (`src/ui/icons.ts`).
+- **Sky & lighting:** `Sky` dome shader gradient, 220 stars fading by day factor, 8 drifting clouds; directional rim light; ACES Filmic tone mapping.
+- **World effects:** instanced grass sway via `onBeforeCompile` vertex displacement with shared time uniform; foam strips on water edges; procedural region landmarks placed on scanned clear 3×3 grass; footstep dust pool.
+- **Battle FX:** `moveFx(side, type, color)` type-specific particle patterns; `sparkle(side)` evolution burst; battle banner overlay.
+- **UI:** self-hosted Fredoka variable font, glass panels, entrance animations, touch joystick + buttons (coarse pointer media query).
+
+## 5.14 Gameplay depth & accessibility (v0.7.0)
+
+- **Trainer sightline:** trainers with teams auto-challenge the player when within 4.2 tiles and roughly facing/in front (4s cooldown after battle); defeated trainers can be rematched.
+- **Rematch scaling:** `GameState.rematches[npcId]` counts wins; enemy levels rise by +2 per rematch (cap 40); rewards scale with rematch count; banner shows REMATCH / WARDEN REMATCH.
+- **Dungeons:** `mossycave` and `embermine` sub-maps (24×20) generated in `src/data/dungeons.ts`, entered via carved warps from Mosswood and Ember Ridge; cave flag switches dark lighting/fog, no weather. Each has a keeper boss, guide NPC, sign, and 3 hidden items.
+- **Side quests:** `QUESTS` in `src/game/quests.ts` (catch 2, fish 1, visit 4 regions, catch a Spark-type, defeat both cave keepers); claimed from Quest Clerk Rani in town; rewards include orbs, potions, coins, Power Band, Guard Shell, Evolution Stone; tracked with `quest_*` flags and shown in Journal.
+- **New content:** species Cindercub → Flamemane, Zapbun, Duneworm, Tidebub; moves Ember Bite, Aqua Jet, Thorn Whip, Zap Zap, Rock Roll, Comet Tail; held items Power Band (+15% atk) and Guard Shell (+15% def) applied in `calcDamage`; Evolution Stone via `evolveNow(p)` from the party menu.
+- **Accessibility:** `pukimon3d_a11y` stores reduceMotion/largeText/contrast, applied as root classes `a11y-reduce-motion`, `a11y-large-text`, `a11y-contrast`; reduce motion suppresses camera shake; key remap `pukimon3d_keys` for interact/fish/journal/map/sound/menu with validated defaults; HUD hint bar and menu button update live.
+- **PWA:** service worker cache bumped to `pukimon3d-v4`.
+
+## 5.15 Visual & animation overhaul (v0.8.0)
+
+- **Post-processing:** `EffectComposer` + `RenderPass` + `UnrealBloomPass` + custom `GradeShader` (vignette/contrast/tint) + `OutputPass`; graphics quality `low` (direct render, pixelRatio 1, no shadows), `medium` (grade + vignette, no bloom, pixelRatio ≤1.5), `high` (bloom + all effects, pixelRatio ≤2), persisted in `pukimon3d_gfx`.
+- **Title diorama:** `TitleScene` floating island with animated starter, waving trainer, clouds and sparkles behind translucent title/starter overlays.
+- **Living world:** roof flags waving, chimney smoke puffs, flapping butterflies, circling birds, additive night fireflies, pulsing lava emissive, flickering cave torches with point lights, rotating lighthouse beam at night, wandering wild Pukimon in tall grass (visual only); `World.setDay(b)` drives night elements.
+- **Character animation:** creature rigs expose `userData.tail`, `userData.ears`, `userData.eyes` for tail wag, ear twitch, blink and breathing; trainer limbs animate walk/run with speed-scaled swing, idle arm sway and forward lean; battle trainers throw on send-out/capture.
+- **Battle cinematics:** `BattleScene.setArena(region, cave)` builds biome arenas (palmwind, mosswood, ember lava ring, tidal sea ring, cave rocks + torches); `setWeather` drives 3D rain/storm/sun/petal particles; `moveFx` adds arcing projectiles and electric bolts; `burst`/`sparkle`/`sendOut`/`throwOrb` add expanding impact rings; `critZoom()` and hit-stop; dynamic camera sway/cinematics.
+- **UI juice:** SVG portraits with `normal|hurt|happy|faint|blink` expressions used in battle; battle HUD slide-in/hurt-shake; typewriter battle and dialog text (click to complete); iris region transition + animated title card ring; confetti on catch/medal/quest/minigame; HP low pulse; dialog slide-in; dynamic camera FOV on sprint; all motion respects `a11y-reduce-motion`.
+- **PWA/docs:** service worker cache `pukimon3d-v5`; README/PRD/changelog/workflow updated; package version 0.8.0.
+
+## 5.16 Battle depth & companion (v0.9.0)
+
+- **Battle mechanics:** every move has PP (`maxPp`); STAB ×1.5 when move type matches species type; priority moves resolve first; `multi` moves hit 2–3 times; status conditions `burn|poison|para|sleep` (`STATUS_NAMES`) with chip damage `maxHp/16` at end of turn for burn/poison, burn halves attack, paralysis halves speed and has 25% action failure, sleep lasts 1–3 turns; stat stages `atk|def|spd` from −6 to +6 (`stageMultiplier`, `changeStage`).
+- **Abilities:** `blaze|torrent|overgrow` (×1.5 matching type under 1/3 HP), `static` (30% para on contact with normal/rock moves), `sturdy` (full-HP lethal hit leaves 1 HP via `applyDamage`), `thickfat` (×0.75 Fire/Rock damage taken), `keeneye` (+10% accuracy); assigned to all species and shown in HUD/party.
+- **Moves & learning:** 8 new moves (Growl, Harden, Agility, Willowisp, Thunder Wave, Toxic Spores, Quick Pounce, Double Tap) with `target` (`self|foe`), `status`, `statusChance`, `statChanges`; per-species `learnset` and `movesAtLevel`; level-up auto-learns under 4 moves else `overlays.chooseReplaceMove`; `learnMove`/`ensurePuki`/`resetStages` in `state.ts`; move menu displays PP, priority/multi tags, and effectiveness hints (`▲ Super`/`▼ Weak`/`• Neutral`).
+- **AI & capture:** `chooseEnemyMove(enemy, rng, target)` scores usable-PP moves by power × effectiveness × STAB with status/stat utility and rng jitter; capture bonus sleep ×1.5, burn/poison/para ×1.2.
+- **Companion & collection:** lead party Pukimon follows player (`updateFollower`); friendship stored on `PukiInst` (start 70, +1 per 120 moved steps lead, +2 per battle win, +2 per level-up, cap 255); wild shiny chance 1/120 with shifted colors, `★` marker, battle intro and `shiny_<species>` flag; `NIGHT_POOL` gives 32% night-specific encounters via `makeWild(mapId, rng, night)`; box sort by level/name/type.
+- **QoL/PWA:** fast text toggle `pukimon3d_fast` (`loadFast`/`saveFast`) for battle and dialog typewriters; follower hide toggle "Pukimon in bag" (`pukimon3d_pet_hidden`, `loadPetHidden`/`savePetHidden`) and remappable `pet` key (default `KeyB`) hide the overworld follower; bag in/out animation spins, arcs and scales the follower into the player bag (`followerAnim`); remappable `hint` key (default `KeyH`, `loadHintHidden`/`saveHintHidden`, `pukimon3d_hint_hidden`) toggles the on-screen hint bar; service worker cache `pukimon3d-v9`.
+
+## 5.17 Species identity & endgame (v1.0.0)
+
+- **Species differentiation:** every species has exactly 4 unique moves (no shared generic pools beyond `bump`/`swipe` basics), a distinct per-species `learnset` (`LEARNSETS`), and 13 new signature moves: `flarefang` (fire, high-crit, may burn), `riptide` (water, high-crit), `drainbloom` (grass, drain 0.5, may poison), `staticburst` (electric, 30% para), `ironhide` (rock, self Def +2), `shadowpounce` (normal, high-crit), `bubbleburst` (water, foe Spd −1), `rootdrain` (grass, drain 0.5), `magmacharge` (fire, recoil 0.25), `tidalwave` (water), `voltcrash` (electric, recoil 0.25, may para), `sandtomb` (rock, foe Spd −1), `manecyclone` (fire, recoil 0.25). `MoveDef` gains `drain`, `recoil`, `highCrit` fields.
+- **New abilities:** `intimidate` (lowers foe Atk by 1 stage on entry and switch-in, `changeStage`), `regenerator` (heals 25% max HP on player switch-out), `pickup` (+15 coins after wins), `swiftswim` (2× Speed during rain in `effectiveSpeed(p, weather)`). 11 abilities total, reassigned per species for role clarity.
+- **Battle mechanics:** high-crit moves use 1/8 crit chance vs 1/16 normal; drain heals attacker `floor(dmg × drain)`, recoil hurts attacker `floor(dmg × recoil)` min 1 HP; stat-change moves animate with stage messages and `changeStage`; AI `chooseEnemyMove` scores high-crit/drain positively and recoil negatively.
+- **Battle Tower:** `src/game/tower.ts` exports `TOWER_ROUNDS=3`, `towerTeam(streak, best, rng)` (2 Pukimon rounds 1–2, 3 Pukimon round 3, levels scale with streak and best, capped 45), `towerReward(streak)`. Tower Ace Vex NPC (`kind: 'tower'`) in Palmwind Town triggers `runTower()` in `main.ts` — loops 3 `startBattle` rounds with no healing; blackout ends run, clearing awards coins + orbs + Evolution Stone and confetti. `towerBest` on `GameState`, persisted in save/normalize.
+- **Quests & medal:** 4 new quests (`guardian_moss`, `guardian_ember`, `guardian_tidal`, `tower_conqueror`) and a `tower` achievement; Journal shows tower best streak.
+- **QoL:** `H` key (remappable "Hide hints", `loadHintHidden`/`saveHintHidden`, `pukimon3d_hint_hidden`) toggles the on-screen hint bar; touch controls gain B and H buttons; `teachLearnedMoves(p)` backfills learned moves for evolved/NPC Pukimon.
+
+## 5.18 Collection, endgame & living world (v1.2.0)
+
+- **Night critters & map borders:** fireflies reduced to 26 points (size 0.24, night opacity 0.65); butterflies 4 and birds 2, hidden when `dayFactor` is low. `World.buildBorder()` fills a 7-tile margin outside every map with biome filler (forests, rock/lava crags, sea/sand, snowy pines, cave/indoor walls) using the existing instanced buckets.
+- **Collection & comfort:** `GameState.daycare` stores two party uids and steps; `advanceDaycare(s, moved)` reaches `DAYCARE_STEPS = 220`, `hatchDaycare` creates a Lv.5 child (parent species or 35% evolved form, inherits a parent move, shiny 1/50 or 1/12 with shiny parent, `hatched_egg` flag). `relearnOptions(p)` + Move Tutor Odo (`kind: 'relearner'`, 150 coins, uses `chooseRelearnMove` and `chooseReplaceMove`). `PukiInst.nick` + `pukiName(p)`; rename/release in menu and box (`promptText`, `askConfirm`). `held: 'berry'` (Oran Berry) auto-heals 20 HP below 1/3 HP in battle (consumed). Gamepad polling (`pollGamepad`: left stick, A interact, B bag, X fish, Y hint, Start menu). `overlays.flashSaved()` auto-save HUD chip; `exportSettings`/`importSettings` serialize a11y, keys, quality, fast, petHidden, hintHidden.
+- **Battle Tower endless:** `src/game/tower.ts` exports `TOWER_BOSS_EVERY = 5`, `isTowerBoss(streak)`, `towerTeam(streak, best, rng)` (boss every 5th round with boss pool and +4 levels, cap 55), `towerReward(streak)`, `loadTowerBoard`/`recordTowerStreak` (`pukimon3d_tower_lb` top 5). `runTower()` loops until blackout or cash-out (`overlays.askConfirm`), awarding per-round coins/orbs/Evolution Stones. Smarter trainer AI: uses 1–2 potions below 32% HP, switches out when the active Pukimon is weak to the player's type (`effectiveness`) with 3-turn cooldown, and rematch/tower leads hold items.
+- **Legendary chain:** shrines `shrine_moss`/`shrine_ember`/`shrine_tidal` (`kind: 'legend'`, `legendSpecies`) in Mosswood/Ember/Tidal; `legendReq` gates on region warden/cave flags and previous legend; battle is a catchable forced wild encounter Lv.30; catching sets `legend_<species>`.
+- **Frostpeak:** `generateFrostpeak()` 64×64 map with warps to/from Tidal Shore (Tidal warp at 62,30; Frostpeak warp at 1,32), Warden Bora, Explorer Tala, signs, hidden items, frozen ponds, pines, rocks; `REGIONS.frostpeak` palette; `regionOfMap`; audio theme `frostpeak`; `NIGHT_POOL.frostpeak`; 5 new species and 5 new moves; world map palette.
+
+## 5.19 Main menu revamp & localization (v1.3.0)
+
+- **Title menu:** `Overlays.showTitle` renders a logo diorama plus a vertical main menu: Continue (last used slot via `pukimon3d_last_slot`), New Game (slot picker, overwrite confirm), Load Game (load/delete via `clearSave`), Settings, Credits, Install App (`beforeinstallprompt` capture, fallback toast). Views render in place with Back navigation.
+- **Title Settings panel:** Language selector (`LANG_LABELS`), audio toggles/volumes, graphics quality, fast text, Pukimon in bag, accessibility (reduce motion/large text/high contrast), key remap grid, export/import settings. Pause menu adds the same language selector.
+- **i18n (`src/i18n.ts`):** `Lang = 'en' | 'id' | 'jv'`, default `'en'`, persisted in `pukimon3d_lang`; `t(key, vars)` with `{var}` interpolation and `tr(text)` exact lookup; `getLang`/`setLang`/`loadLang`/`saveLang`. ID and JV dictionaries cover title/menu/settings/starter/HUD/toasts/dialog/shop/journal/medals/box/map/minigames/battle/quests/map names. JV tone is coarse, slangy, sarcastic Surabaya. Species and move names remain English. Language changes apply immediately without reload.
+- **Settings export/import:** `ExportedSettings` adds `lang`.
+
+## 5.20 Bag & pet shortcuts, i18n audit (v1.3.3)
+
+- **Shortcuts:** `KeyMap` adds `bag` (default `KeyB`) and moves `pet` default to `KeyP`; `loadKeys` migrates legacy saves where `pet === 'KeyB'` and `bag` is absent. `Overlays.showBag` renders carried item list + party rows with Potion/Stone/Hold quick actions; `Game.openBag` handles the same logic as pause-menu item actions. Touch controls add `P` pet button (`B` opens bag). Gamepad: A interact, B bag, X fish, Y hint, LB pet, Start menu. HUD hint text includes bag + pet.
+- **i18n audit:** `showDialog` translates name via `tr`; Move Tutor party picker, relearn messages, all dynamic toast templates, confirm dialogs, tower/daily/shop/evolution/release flows use `i18nT`. `t`/`tr` keys audited for parity in ID and JV.
+
+## 7. Technical architecture
+
+- **Rendering:** Three.js, low-poly flat-shaded procedural meshes, shadows, fog, separate overworld and battle scenes, single WebGL renderer.
+- **State:** in-memory `GameState` (`party`, `bag`, `map`, `px`, `pz`, `camYaw`, `flags`, `dex`), serialized to `localStorage`.
+- **Data-driven content:** species/moves in `src/data/species.ts`; maps/NPCs/trainers in `src/data/maps.ts`.
+- **Pure logic:** `src/game/battle.ts` and `src/game/state.ts` are UI-free for testability.
+- **UI:** DOM overlays with promise-based dialog/battle flows; no UI framework.
+- **Build:** Vite, TypeScript strict mode, `base: './'` for static hosting under any path.
+
+## 8. Non-functional requirements
+
+- Production build passes `tsc --noEmit` and Vite build.
+- Map validation: row widths, warp/arrival tiles walkable, no arrival on a warp, NPC/sign reachability via BFS.
+- Works over HTTPS static hosting; no backend required.
+- Save data tolerant of missing optional fields; blocked positions recovered.
+
+## 9. Roadmap
+
+- **Later:** trading/battle link, leaderboards, more regions/dungeons, manual browser QA pass and economy/level balance tuning, further animation polish from browser feedback.

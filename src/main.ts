@@ -336,7 +336,7 @@ class Game {
     saveHintHidden(this.hintHidden);
     this.overlays.setHintHidden(this.hintHidden);
     this.audio.sfx.click();
-    this.overlays.showToast(this.hintHidden ? `Hints hidden (press ${keyLabel(this.keyMap.hint)} to show).` : 'Hints shown.');
+    this.overlays.showToast(this.hintHidden ? i18nT('Hints hidden (press {key} to show).', { key: keyLabel(this.keyMap.hint) }) : 'Hints shown.');
   }
 
   private updateFollowerFrame(dt: number): void {
@@ -417,7 +417,7 @@ class Game {
   private checkMedals(s: GameState): void {
     const newly = syncAchievements(s);
     for (const title of newly) {
-      this.overlays.showToast(`Medal earned: ${title}!`);
+      this.overlays.showToast(i18nT('Medal earned: {title}!', { title: i18nT(title) }));
       this.audio.sfx.confirm();
     }
     if (newly.length) this.overlays.confetti();
@@ -440,10 +440,11 @@ class Game {
         else if (e.code === km.journal) this.openJournal();
         else if (e.code === km.map) this.openMap();
         else if (e.code === km.sound) this.toggleSound();
+        else if (e.code === km.bag) this.openBag();
         else if (e.code === km.pet) this.setPetHidden(!this.petHidden);
         else if (e.code === km.hint) this.toggleHint();
         else if (e.code === km.menu || e.code === 'Escape') this.openMenu();
-      } else if (this.mode === 'menu' && (e.code === km.menu || e.code === 'Escape')) {
+      } else if (this.mode === 'menu' && (e.code === km.menu || e.code === km.bag || e.code === 'Escape')) {
         this.closeMenu();
       }
     });
@@ -652,7 +653,7 @@ class Game {
       this.camDist = 9;
       this.enterWorld('town', this.state.px, this.state.pz);
       this.persist(this.state);
-      this.overlays.showToast(`Palmwind Town · Slot ${this.activeSlot}`);
+      this.overlays.showToast(i18nT('Palmwind Town · Slot {slot}', { slot: this.activeSlot }));
     });
   }
 
@@ -692,7 +693,7 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.dragging = false;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.snapCamera();
@@ -720,6 +721,57 @@ class Game {
     this.camera.lookAt(target);
   }
 
+  private openBag(): void {
+    const s = this.state;
+    if (!s || this.mode !== 'world') return;
+    this.mode = 'menu';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    this.audio.sfx.click();
+    const onUsePotion = (idx: number) => {
+      const p = s.party[idx];
+      if (!p || s.bag.potion <= 0 || p.hp <= 0 || p.hp >= p.maxHp) return;
+      s.bag.potion -= 1;
+      p.hp = Math.min(p.maxHp, p.hp + 30);
+      this.audio.sfx.heal();
+      this.overlays.showToast(i18nT('{mon} recovered HP!', { mon: SPECIES[p.species].name }));
+      this.overlays.updateHud(s);
+    };
+    const onHold = (idx: number) => {
+      const p = s.party[idx];
+      if (!p) return;
+      if (p.held === 'band') { delete p.held; s.bag.band += 1; }
+      else if (p.held === 'shell') { delete p.held; s.bag.shell += 1; }
+      else if (p.held === 'berry') { delete p.held; s.bag.berry += 1; }
+      else if (s.bag.band > 0) { p.held = 'band'; s.bag.band -= 1; }
+      else if (s.bag.shell > 0) { p.held = 'shell'; s.bag.shell -= 1; }
+      else if (s.bag.berry > 0) { p.held = 'berry'; s.bag.berry -= 1; }
+      else { this.overlays.showToast('No held items. Complete side quests!'); return; }
+      this.audio.sfx.click();
+      this.persist(s);
+    };
+    const onEvolve = (idx: number) => {
+      const p = s.party[idx];
+      if (!p) return;
+      if (s.bag.evostone <= 0) return;
+      const from = evolveNow(p);
+      if (!from) { this.overlays.showToast('It cannot evolve.'); return; }
+      s.bag.evostone -= 1;
+      s.flags['evolved_once'] = true;
+      this.audio.sfx.evolution();
+      this.overlays.showToast(i18nT('{from} evolved into {to}!', { from: SPECIES[from].name, to: SPECIES[p.species].name }));
+      this.checkMedals(s);
+      this.overlays.updateHud(s);
+      this.persist(s);
+    };
+    this.overlays.showBag(s, {
+      onUsePotion,
+      onHold,
+      onEvolve,
+      onClose: () => this.closeMenu(),
+    }, this.keyMap);
+  }
+
   private openMenu(): void {
     if (this.mode !== 'world' || !this.state) return;
     this.mode = 'menu';
@@ -736,13 +788,13 @@ class Game {
           s.bag.potion -= 1;
           p.hp = Math.min(p.maxHp, p.hp + 30);
           this.audio.sfx.heal();
-          this.overlays.showToast(`${SPECIES[p.species].name} recovered HP!`);
+          this.overlays.showToast(i18nT('{mon} recovered HP!', { mon: SPECIES[p.species].name }));
           this.overlays.updateHud(s);
         },
         onSaveSlot: (slot) => {
           if (!this.state) return;
           this.activeSlot = slot;
-          if (saveGame(this.state, slot)) { this.overlays.showToast(`Saved to Slot ${slot}.`); this.overlays.flashSaved(); }
+          if (saveGame(this.state, slot)) { this.overlays.showToast(i18nT('Saved to Slot {slot}.', { slot })); this.overlays.flashSaved(); }
         },
         onExport: () => {
           if (!this.state) return;
@@ -769,7 +821,7 @@ class Game {
           this.camYaw = s.camYaw ?? 0;
           this.closeMenu();
           this.enterWorld(s.map, s.px, s.pz);
-          this.overlays.showToast(`Save imported into Slot ${this.activeSlot}!`);
+          this.overlays.showToast(i18nT('Save imported into Slot {slot}!', { slot: this.activeSlot }));
         },
         onClose: () => this.closeMenu(),
         onJournal: () => {
@@ -844,10 +896,10 @@ class Game {
           const p = s?.party[idx];
           if (!s || !p) return;
           if (s.party.length <= 1) { this.overlays.showToast('Cannot release your last Pukimon!'); return; }
-          void this.overlays.askConfirm('Release Pukimon?', `Let ${pukiName(p)} go free? This cannot be undone.`, 'Release', 'Keep').then((ok) => {
+          void this.overlays.askConfirm(i18nT('Release Pukimon?'), i18nT('Let {name} go free? This cannot be undone.', { name: pukiName(p) }), i18nT('Release'), i18nT('Keep')).then((ok) => {
             if (!ok) return;
             s.party.splice(idx, 1);
-            this.overlays.showToast(`${pukiName(p)} was released.`);
+            this.overlays.showToast(i18nT('{name} was released.', { name: pukiName(p) }));
             this.audio.sfx.click();
             this.persist(s);
             this.overlays.updateHud(s);
@@ -871,7 +923,7 @@ class Game {
           s.bag.evostone -= 1;
           s.flags['evolved_once'] = true;
           this.audio.sfx.evolution();
-          this.overlays.showToast(`${SPECIES[from].name} evolved into ${SPECIES[p.species].name}!`);
+          this.overlays.showToast(i18nT('{from} evolved into {to}!', { from: SPECIES[from].name, to: SPECIES[p.species].name }));
           this.checkMedals(s);
           this.overlays.updateHud(s);
           this.persist(s);
@@ -950,7 +1002,7 @@ class Game {
 
   private toggleSound(): void {
     const on = this.audio.toggleMute();
-    this.overlays.showToast(`Sound ${on ? 'ON' : 'OFF'}`);
+    this.overlays.showToast(i18nT(on ? 'Sound ON' : 'Sound OFF'));
   }
 
   private closeMenu(): void {
@@ -1029,7 +1081,7 @@ class Game {
     if (Date.now() < g.readyAt) {
       const secs = Math.ceil((g.readyAt - Date.now()) / 1000);
       this.audio.sfx.click();
-      this.overlays.showToast(`Still growing... ${secs}s`);
+      this.overlays.showToast(i18nT('Still growing... {secs}s', { secs }));
       return;
     }
     s.bag.berry += 2;
@@ -1132,7 +1184,7 @@ class Game {
     const species = pool[Math.floor(Math.random() * pool.length)];
     const enemy = createPuki(species, 6 + Math.floor(Math.random() * 4));
     this.mode = 'world';
-    this.overlays.showToast(`Something bit! ${SPECIES[species].name} appeared!`);
+    this.overlays.showToast(i18nT('Something bit! {mon} appeared!', { mon: SPECIES[species].name }));
     await this.startBattle(undefined, enemy);
   }
 
@@ -1197,7 +1249,7 @@ class Game {
       if (s.stats) s.stats.hidden += 1;
       this.audio.sfx.confirm();
       this.showEmote('!');
-      this.overlays.showToast(`Found ${label}!`);
+      this.overlays.showToast(i18nT('Found {item}!', { item: i18nT(label) }));
       this.checkMedals(s);
       this.overlays.updateHud(s);
       return;
@@ -1254,14 +1306,14 @@ class Game {
             if (s.dex[child.species] !== 'caught') s.dex[child.species] = 'caught';
             this.audio.sfx.evolution();
             this.overlays.confetti();
-            this.overlays.showToast(`The egg hatched into ${child.shiny ? '★ ' : ''}${pukiName(child)}!`);
+            this.overlays.showToast(i18nT('The egg hatched into {mon}!', { mon: `${child.shiny ? '★ ' : ''}${pukiName(child)}` }));
             this.checkMedals(s);
             this.overlays.updateHud(s);
             this.updateFollower(true);
             this.persist(s);
           }
         } else {
-          this.overlays.showToast(`Egg progress: ${s.daycare.steps}/${DAYCARE_STEPS} steps.`);
+          this.overlays.showToast(i18nT('Egg progress: {steps}/{max} steps.', { steps: s.daycare.steps, max: DAYCARE_STEPS }));
         }
       } else {
         const i1 = await this.overlays.choosePartyMember(s.party);
@@ -1270,7 +1322,7 @@ class Game {
           if (i2 !== null) {
             s.daycare = { a: s.party[i1].uid, b: s.party[i2].uid, steps: 0 };
             this.audio.sfx.confirm();
-            this.overlays.showToast(`${pukiName(s.party[i1])} and ${pukiName(s.party[i2])} are spending time together! Walk to hatch an egg.`);
+            this.overlays.showToast(i18nT('{a} and {b} are spending time together! Walk to hatch an egg.', { a: pukiName(s.party[i1]), b: pukiName(s.party[i2]) }));
             this.persist(s);
           }
         }
@@ -1285,7 +1337,7 @@ class Game {
       if (idx === null) { this.mode = 'world'; return; }
       const p = s.party[idx];
       const opts = relearnOptions(p);
-      if (!opts.length) { this.overlays.showToast(`${pukiName(p)} has no moves to relearn.`); this.mode = 'world'; return; }
+      if (!opts.length) { this.overlays.showToast(i18nT('{name} has no moves to relearn.', { name: pukiName(p) })); this.mode = 'world'; return; }
       if (s.coins < 150) { this.overlays.showToast('Need 150 coins for a lesson.'); this.mode = 'world'; return; }
       const mv = await this.overlays.chooseRelearnMove(p, opts);
       if (!mv) { this.mode = 'world'; return; }
@@ -1298,7 +1350,7 @@ class Game {
       learnMove(p, mv, replaceIdx);
       s.coins -= 150;
       this.audio.sfx.confirm();
-      this.overlays.showToast(`${pukiName(p)} relearned ${MOVES[mv].name}!`);
+      this.overlays.showToast(i18nT('{name} relearned {move}!', { name: pukiName(p), move: MOVES[mv].name }));
       this.overlays.updateHud(s);
       this.persist(s);
       this.mode = 'world';
@@ -1316,11 +1368,11 @@ class Game {
         s.flags['legend_' + spId] = true;
         this.audio.sfx.confirm();
         this.overlays.confetti();
-        this.overlays.showToast(`${SPECIES[spId].name} joined your cause!`);
+        this.overlays.showToast(i18nT('{mon} joined your cause!', { mon: SPECIES[spId].name }));
         this.checkMedals(s);
         this.persist(s);
       } else if (!res.blackout) {
-        this.overlays.showToast(`${SPECIES[spId].name} slipped back into the shrine. Weaken and catch it!`);
+        this.overlays.showToast(i18nT('{mon} slipped back into the shrine. Weaken and catch it!', { mon: SPECIES[spId].name }));
       }
       return;
     }
@@ -1333,7 +1385,7 @@ class Game {
       if (claimed.length) {
         await this.overlays.showDialog('Quest Clerk Rani', claimed.map((c) => i18nT('{title} complete! Received {reward}.', { title: i18nT(c.title), reward: c.reward })));
         this.audio.sfx.confirm();
-        this.overlays.showToast(`Claimed ${claimed.length} quest reward${claimed.length > 1 ? 's' : ''}!`);
+        this.overlays.showToast(i18nT('Claimed {n} quest reward(s)!', { n: claimed.length }));
         this.overlays.confetti();
         this.checkMedals(s);
       } else {
@@ -1367,7 +1419,7 @@ class Game {
           else s.bag.potion += 1;
           const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : 'Potion';
           this.audio.sfx.buy();
-          this.overlays.showToast(`Bought 1 ${label}!`);
+          this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
           this.overlays.updateHud(s);
         },
         () => this.closeMenu(),
@@ -1403,9 +1455,10 @@ class Game {
     const press = (i: number) => !!pad!.buttons[i]?.pressed;
     const edge = (i: number) => press(i) && !this.padPrev[i];
     if (edge(0)) this.tryInteract();
-    else if (edge(1)) this.setPetHidden(!this.petHidden);
+    else if (edge(1)) this.openBag();
     else if (edge(2)) void this.startFishing();
     else if (edge(3)) this.toggleHint();
+    else if (edge(4)) this.setPetHidden(!this.petHidden);
     else if (edge(9)) this.openMenu();
     this.padPrev = pad.buttons.map((b) => b.pressed);
   }
@@ -1519,7 +1572,7 @@ class Game {
           this.sightCooldown = 4;
           this.showEmote('!', 900);
           this.audio.sfx.boing();
-          this.overlays.showToast(`${npc.name} spotted you!`);
+          this.overlays.showToast(i18nT('{name} spotted you!', { name: i18nT(npc.name) }));
           void this.startBattle(npc);
           return;
         }
@@ -1639,7 +1692,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.updateFollower(true);
@@ -1763,7 +1816,7 @@ class Game {
           if (orbs) parts.push(`${orbs} Puki Orb${orbs > 1 ? 's' : ''}`);
           if (potions) parts.push(`${potions} Potion${potions > 1 ? 's' : ''}`);
           if (coins) parts.push(`${coins} coins`);
-          if (parts.length) this.overlays.showToast(`Received ${parts.join(', ')}!`);
+          if (parts.length) this.overlays.showToast(i18nT('Received {items}!', { items: parts.join(', ') }));
         }
       }
       for (const m of s.party) {
@@ -1772,7 +1825,7 @@ class Game {
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.sightCooldown = 4;
-      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint());
+      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
@@ -1801,7 +1854,7 @@ class Game {
       const res = await this.startBattle(npc);
       if (res.blackout) {
         recordTowerStreak(streak);
-        this.overlays.showToast(`Tower run ended at ${streak} win${streak === 1 ? '' : 's'}.`);
+        this.overlays.showToast(i18nT('Tower run ended at {n} win(s).', { n: streak }));
         this.overlays.updateHud(s);
         return;
       }
@@ -1812,17 +1865,17 @@ class Game {
       s.coins += rw.coins;
       s.bag.orb += rw.orbs;
       s.bag.evostone += rw.evostone;
-      this.overlays.showToast(`${boss ? 'Boss' : 'Round'} ${streak} cleared! +${rw.coins} coins, ${rw.orbs} Puki Orbs${rw.evostone ? ', Evolution Stone' : ''}!`);
+      this.overlays.showToast(i18nT('{kind} {n} cleared! +{coins} coins, {orbs} Puki Orbs{stone}!', { kind: i18nT(boss ? 'Boss' : 'Round'), n: streak, coins: rw.coins, orbs: rw.orbs, stone: rw.evostone ? i18nT(', Evolution Stone') : '' }));
       if (boss) { this.overlays.confetti(); this.audio.sfx.confirm(); }
       this.checkMedals(s);
       this.overlays.updateHud(s);
       this.persist(s);
       const nextLevel = towerTeam(streak, s.towerBest ?? 0)[0]?.level ?? 1;
       this.mode = 'dialog';
-      const keep = await this.overlays.askConfirm('Battle Tower', `Streak: ${streak}. Next: ${isTowerBoss(streak) ? 'BOSS' : 'Challenger'} (Lv.${nextLevel}). Continue?`, 'Continue', 'Cash out');
+      const keep = await this.overlays.askConfirm(i18nT('Battle Tower'), i18nT('Streak: {streak}. Next: {next} (Lv.{lv}). Continue?', { streak, next: isTowerBoss(streak) ? i18nT('BOSS') : i18nT('Challenger'), lv: nextLevel }), i18nT('Continue'), i18nT('Cash out'));
       this.mode = 'world';
       if (!keep) {
-        this.overlays.showToast(`Cashed out at ${streak} win${streak === 1 ? '' : 's'}! Best: ${s.towerBest}.`);
+        this.overlays.showToast(i18nT('Cashed out at {n} win(s)! Best: {best}.', { n: streak, best: s.towerBest }));
         return;
       }
     }
@@ -2261,11 +2314,11 @@ class Game {
             if (s.party.length < 6) {
               await bui.message(`Gotcha! ${enemyName()} ${i18nT('was caught!')}`);
               s.party.push(enemy);
-              this.overlays.showToast(`${enemyName()} joined your party!`);
+              this.overlays.showToast(i18nT('{mon} joined your party!', { mon: enemyName() }));
             } else {
               await bui.message(`Gotcha! ${enemyName()} ${i18nT('was sent to the Box!')}`);
               s.box.push(enemy);
-              this.overlays.showToast(`${enemyName()} sent to Box!`);
+              this.overlays.showToast(i18nT('{mon} sent to Box!', { mon: enemyName() }));
             }
             done = true;
             break;
