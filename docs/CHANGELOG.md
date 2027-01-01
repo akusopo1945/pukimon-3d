@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.1 — Bike respawn & price
+
+- **Bike visibility fix:** `syncParkedBike()` now runs in world/menu/dialog modes and allows the parked bike to render while a menu is open, and `closeMenu()` / region transitions resync it. Previously opening any menu (Bag, Map, Shop, etc.) hid the parked bike and it stayed invisible after closing.
+- **Respawn beside Home:** `bikePark()` validates the saved park (`MAPS` exists, rideable map, standable tile); invalid/missing data falls back to the Home spot in Palmwind Town (tile 19,5). Buying the bike explicitly stores that Home park, and loading a save with `has_bike` but no park initializes it.
+- **Price:** Puki Bike raised from 300 to **1500 coins** (shop display + purchase logic).
+- **Docs/PWA:** service worker cache `pukimon3d-v26`; version 2.0.1.
+
 ## v2.0.0 — Battle FX & cutscene overhaul
 
 - **Per-move FX (`src/engine/move-fx.ts`):** `MOVE_FX` table maps signature moves to FX primitives — `projectile`, `salvo`, `beam`, `slash`, `shockwave`, `burst`, `trail`, `ground`, `aura`, `drain`, `multi`. Covers Flare Fang, Riptide, Tidal Wave, Magma Charge, Mane Cyclone, Volt Crash, Comet Tail, Thunder Roll, Boulder, Coral Cannon, Aurora Beam, Icicles, Root Drain, Drain Bloom, Pine Crush, Aqua Jet, Quick Pounce, Double Tap and more; other moves fall back to the type-based `moveFx`.

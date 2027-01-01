@@ -1,6 +1,6 @@
 # PUKIMON 3D — Product Requirements Document
 
-Version 2.0.0 · Status: active prototype
+Version 2.0.1 · Status: active prototype
 
 ## 1. Vision
 
@@ -207,14 +207,14 @@ Nostalgic monster-collecting fans who want a quick browser session (5–20 minut
 - **Fast travel:** `visited_map_<id>` set in `enterWorld` and `transitionToRegion`; `FAST_TRAVEL_SPOTS` anchors for all 11 maps; World Map lists discovered maps with `Travel` (cross-region uses `transitionToRegion`), shows uncollected hidden sparkles, current location marker.
 - **Box QoL:** client-side search/filter on box rows; 3 party presets stored in `state.presets` (uids, normalized on load) with Save/Load swap; box callbacks persist state.
 - **Backups:** `saveGame` rotates current → `..._bak1` → `..._bak2`; `loadBackup`/`restoreBackup`/`hasBackup`; restore buttons on Title Load Game and Pause Menu Data; `flashSaved` shows `Saved HH:MM`.
-- **Puki Bike:** shop item 300 coins sets `has_bike`; holding Shift speed 8.2, FOV 60, wild encounter chance 0.14 → 0.09.
+- **Puki Bike:** shop item 1500 coins sets `has_bike`; holding Shift speed 8.2, FOV 60, wild encounter chance 0.14 → 0.09.
 - **Battle juice:** `BattleUI.flash(color, strength)` colored by crit/effectiveness; `BattleScene.setStatusFx(side, status)` orbiting status particles for burn/poison/para/sleep; Frostpeak weather `snow` boosts Water/Frost ×1.25.
 - **OG:** `index.html` Open Graph/Twitter metadata, canonical URL, 1200×630 JPEG `public/og-image.jpg`.
 
 ## 5.25 Real Puki Bike (v1.7.0)
 
 - **Model:** `buildBike()` procedural bike group (frame tubes, two spoked wheels, handlebar/grips/bell, saddle, rack, front basket, crank/pedals, kickstand); `userData.wheels` and `userData.crank` drive animation.
-- **Parking:** default park spot `town` tile (19,5) beside Home; persisted in `state.bikePark { map, x, z, yaw }` (validated in `normalizeState`). Dismounting stores the current position/yaw; `syncParkedBike()` shows the bike only in its parked map when not riding and not in title/battle.
+- **Parking:** default park spot `town` tile (19,5) beside Home; invalid/missing parks fall back there (`bikePark()` validates map + `canRideInto` + `canStand`); persisted in `state.bikePark { map, x, z, yaw }` (validated in `normalizeState`). Dismounting stores the current position/yaw; `syncParkedBike()` shows the bike only in its parked map when not riding and not in title/battle.
 - **Interaction:** `findTarget` returns `{ type: 'bike' }` within 1.9 tiles; `E` mounts (`mountBike`) or parks (`dismountBike`). Prompt `[E] Ride Puki Bike` / `[E] Park bike`. Auto-dismount before `doWarp`, `transitionToRegion`, `fastTravel`, `startBattle`; title resets riding.
 - **Animation:** rider pose (legs pedaling ±0.55 rad, arms gripping handlebar, lean), mount hop, player lift 0.16, wheel spin by speed/radius, crank rotation, larger/faster dust (`spawnDust` scale param).
 - **Speed/encounters:** riding 6.6, Shift 8.8, FOV 58/62, wild encounter 0.09.

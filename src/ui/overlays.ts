@@ -243,7 +243,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.0.0' })}</p>
+              <p>${t('Version {v}', { v: '2.0.1' })}</p>
             </div>
           </div>`;
       }
@@ -1074,7 +1074,7 @@ export class Overlays {
       { id: 'orb', name: t('Puki Orb'), price: 100, desc: t('Standard catch orb.') },
       { id: 'greatorb', name: t('Great Orb'), price: 300, desc: t('Higher catch chance.') },
       { id: 'potion', name: t('Potion'), price: 150, desc: t('Restores 30 HP.') },
-      { id: 'bike', name: t('Puki Bike'), price: 300, desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
+      { id: 'bike', name: t('Puki Bike'), price: 1500, desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
     ];
     const render = () => {
       const rows = items.map((it) => {

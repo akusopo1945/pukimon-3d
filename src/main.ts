@@ -71,6 +71,8 @@ function typeHex(type: string): number {
   return parseInt((TYPE_COLORS as Record<string, string>)[type]?.slice(1) ?? 'ffffff', 16);
 }
 
+const HOME_BIKE_PARK = { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
+
 const OUTFITS = [0x2f6fdc, 0xe0566f, 0x2fa86b, 0xf0a03a, 0x8f5bb8];
 
 const GradeShader = {
@@ -704,6 +706,7 @@ class Game {
       s.pz = 16.5;
     }
     this.state = s;
+    if (s.flags['has_bike'] && !s.bikePark) s.bikePark = { ...HOME_BIKE_PARK };
     this.dayTime = s.timeOfDay ?? 0.3;
     this.camYaw = s.camYaw ?? 0;
     this.enterWorld(s.map, s.px, s.pz);
@@ -1204,11 +1207,14 @@ class Game {
     if (this.mode !== 'menu') return;
     this.overlays.closeMenu();
     this.mode = 'world';
+    this.syncParkedBike();
     if (this.state) this.overlays.updateHud(this.state);
   }
 
   private bikePark(): { map: string; x: number; z: number; yaw: number } {
-    return this.state?.bikePark ?? { map: 'town', x: 19.5, z: 5.5, yaw: -1.25 };
+    const p = this.state?.bikePark;
+    if (p && MAPS[p.map] && this.canRideInto(p.map) && canStand(getMap(p.map), p.x, p.z)) return p;
+    return { ...HOME_BIKE_PARK };
   }
 
   private canRideInto(mapId: string): boolean {
@@ -1224,7 +1230,7 @@ class Game {
       return;
     }
     const park = this.bikePark();
-    const show = !!s.flags['has_bike'] && park.map === w.map.id && (this.mode === 'world' || this.mode === 'dialog');
+    const show = !!s.flags['has_bike'] && park.map === w.map.id && (this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu');
     this.bike.visible = show;
     if (!show) return;
     if (this.bike.parent !== this.worldScene) {
@@ -1700,7 +1706,7 @@ class Game {
       this.overlays.showShop(
         s,
         (item) => {
-          const prices = { orb: 100, greatorb: 300, potion: 150, bike: 300 } as const;
+          const prices = { orb: 100, greatorb: 300, potion: 150, bike: 1500 } as const;
           const price = prices[item];
           if (s.coins < price) return;
           if (item === 'bike' && s.flags['has_bike']) return;
@@ -1708,7 +1714,10 @@ class Game {
           if (item === 'orb') s.bag.orb += 1;
           else if (item === 'greatorb') s.bag.greatorb += 1;
           else if (item === 'potion') s.bag.potion += 1;
-          else s.flags['has_bike'] = true;
+          else {
+            s.flags['has_bike'] = true;
+            if (!s.bikePark) s.bikePark = { ...HOME_BIKE_PARK };
+          }
           const label = item === 'orb' ? 'Puki Orb' : item === 'greatorb' ? 'Great Orb' : item === 'potion' ? 'Potion' : 'Puki Bike';
           this.audio.sfx.buy();
           this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
@@ -2066,6 +2075,7 @@ class Game {
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.toggleHint(), () => this.openBag());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
+    this.syncParkedBike();
     this.updateFollower(true);
     this.persist(s);
   }
@@ -3034,7 +3044,7 @@ class Game {
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
       if (this.mode === 'world') { this.pollGamepad(); this.updateWorld(dt); }
-      if (this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
+      if (this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
       this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);
       if (this.mode === 'world') this.updateNpcTags(); else this.overlays.setNpcTags([]);
       this.renderFrame(this.worldScene, this.camera);
