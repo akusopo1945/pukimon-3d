@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.8.2 — Interact-to-enter caves
+
+- **Cave/underground gate (`src/main.ts`):** stepping onto a cave or underground warp no longer teleports automatically. Every warp into or out of a cave map (`map.cave || getMap(warp.to).cave`) now requires pressing the interact button (`E`, touch E, or gamepad Confirm). A contextual prompt `[E] Enter {name}` / `[E] Exit to {name}` appears while standing on the entrance tile. Regular region gates and doors remain automatic.
+- **Journal guidance (`src/game/guide.ts`):** cave objective steps now explicitly tell the player to press `E` at the entrance and at the glowing east door.
+- **i18n / PWA:** new EN/ID/JV prompt strings + updated guide steps and `tests/run.ts` regression keys; Credits version 2.8.2; service worker cache `pukimon3d-v42`.
+
 ## v2.8.1 — Realistic cave & mine entrances
 
 - **Overworld cave mouths (`src/engine/world.ts`, `src/data/worldgen.ts`):** cave-warp tiles on the surface maps (Ember Mine, Mossy Cave, Frost Hollow) now render a full 3D entrance — dark tunnel floor and recessed back wall, rocky arch with lintel and hillside mound, flanking boulders, timber mine supports, glowing lanterns with flickering point lights and an overhead beacon. Mouth orientation follows the approaching path tile. Ember Mine also gets minecart rails and ties leading out to the ridge path. Frost Hollow sign shifted one tile east so it does not clip the arch.

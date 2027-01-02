@@ -77,8 +77,8 @@ export function journalEntries(s: GameState): JournalEntry[] {
   const has = (flag: string) => !!s.flags[flag];
   const caught = Object.values(s.dex ?? {}).filter((v) => v === 'caught').length;
   const caveSteps = (region: string, cave: string, warden: string) => [
-    t('In {region}, follow the sign to {cave}.', { region, cave }),
-    tr('Inside the cave, go through the glowing east door to the lower floor.'),
+    t('In {region}, follow the sign to {cave} and press E at the entrance.', { region, cave }),
+    tr('Inside the cave, press E at the glowing east door to descend to the lower floor.'),
     t('Head north to face {warden}.', { warden }),
   ];
 

@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.8.1
+# Audit Implementasi — PUKIMON 3D v2.8.2
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.8.1)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.8.2)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -23,6 +23,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.7.2 | Peta dunia (TAB) tanpa scroll: layout 2 kolom, canvas menyesuaikan `dvh`, Fast Travel 2–4 kolom, tombol Close di-pin | `src/ui/overlays.ts`, `src/style.css` |
 | Penambahan v2.8.0 | Journal panduan aktif (`Track`/langkah demi langkah/Fast Travel/penanda objective), label warp & legenda Cave di peta TAB, papan petunjuk + dialog NPC ke pintu gua, beacon 3D bercahaya di pintu `D` | `src/game/guide.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/data/worldgen.ts`, `src/data/dungeons.ts`, `src/engine/world.ts` |
 | Penambahan v2.8.1 | Mulut gua/tambang 3D di overworld (lengkungan batu, penyangga kayu, lentera berkedip, beacon, rel kereta di Ember Mine) menghadap jalur masuk; papan Frost Hollow digeser agar tidak bertabrakan | `src/engine/world.ts`, `src/data/worldgen.ts`, `tests/run.ts` |
+| Penambahan v2.8.2 | Semua warp gua / ruang bawah tanah tidak otomatis: harus menekan `E` (atau tombol interaksi gamepad/touch) di pintu masuk, dengan prompt `[E] Enter/Exit {name}`; langkah Journal diperbarui | `src/main.ts`, `src/game/guide.ts`, `src/i18n.ts`, `tests/run.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

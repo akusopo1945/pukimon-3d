@@ -132,6 +132,7 @@ class Game {
   private walkT = 0;
   private stepAccum = 0;
   private encounterCooldown = 0;
+  private warpLock = 0;
   private activeSlot = 1;
   private hat: THREE.Group;
   private hatBlade: THREE.Group;
@@ -828,6 +829,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
+    this.warpLock = 0.8;
     this.dragging = false;
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(this.state);
@@ -1582,8 +1584,29 @@ class Game {
     return { ok: true, hint: '' };
   }
 
+  private caveWarpAtPlayer(): WarpDef | null {
+    if (!this.state || !this.world) return null;
+    const map = this.world.map;
+    const tx = Math.floor(this.state.px);
+    const tz = Math.floor(this.state.pz);
+    return map.warps.find((w) => w.x === tx && w.z === tz && (map.cave || getMap(w.to).cave)) ?? null;
+  }
+
+  private caveWarpPrompt(warp: WarpDef): string {
+    const dest = getMap(warp.to);
+    const label = i18nT(warp.label || dest.name);
+    return this.world?.map.cave && !dest.cave
+      ? i18nT('[E] Exit to {name}', { name: label })
+      : i18nT('[E] Enter {name}', { name: label });
+  }
+
   private tryInteract(): void {
     if (this.mode !== 'world' || !this.state) return;
+    const caveWarp = this.caveWarpAtPlayer();
+    if (caveWarp) {
+      if (this.warpLock <= 0) this.doWarp(caveWarp);
+      return;
+    }
     const t = this.findTarget();
     if (!t) {
       if (this.rideBike) this.dismountBike();
@@ -1994,12 +2017,14 @@ class Game {
     const tz = Math.floor(s.pz);
     s.camYaw = this.camYaw;
     const warp = map.warps.find((w) => w.x === tx && w.z === tz);
-    if (warp) {
+    const gatedWarp = warp && this.warpLock <= 0 && (map.cave || getMap(warp.to).cave) ? warp : null;
+    if (warp && !gatedWarp) {
       this.doWarp(warp);
       return;
     }
 
     this.encounterCooldown = Math.max(0, this.encounterCooldown - dt);
+    this.warpLock = Math.max(0, this.warpLock - dt);
     this.sightCooldown = Math.max(0, this.sightCooldown - dt);
     if (this.sightCooldown <= 0) {
       for (const npc of map.npcs) {
@@ -2029,8 +2054,10 @@ class Game {
       }
     }
 
-    const t = this.findTarget();
-    if (t) {
+    const t = gatedWarp ? null : this.findTarget();
+    if (gatedWarp) {
+      this.overlays.setPrompt(this.caveWarpPrompt(gatedWarp));
+    } else if (t) {
       const text = t.type === 'npc'
         ? i18nT('[E] Talk to {name}', { name: t.npc.name })
         : t.type === 'sign'
@@ -2113,6 +2140,7 @@ class Game {
       return;
     }
     this.enterWorld(warp.to, warp.toX + 0.5, warp.toZ + 0.5, keepRide);
+    this.warpLock = 0.8;
     if (warp.label) this.overlays.showToast(warp.label);
   }
 
@@ -2182,6 +2210,7 @@ class Game {
     this.walkT = 0;
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
+    this.warpLock = 0.8;
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
