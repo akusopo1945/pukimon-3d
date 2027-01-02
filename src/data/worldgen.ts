@@ -441,7 +441,7 @@ export function generateFrostpeak(): MapDef {
   const signs: SignDef[] = [
     { x: 3, z: 31, text: 'FROSTPEAK — West: Tidal Shore. Cold winds ahead.' },
     { x: 33, z: 61, text: 'FROSTPEAK — Watch for icy rocks and deep snow.' },
-    { x: 35, z: 54, text: 'FROST HOLLOW — Deep caves beneath Frostpeak. Watch your step.' },
+    { x: 36, z: 54, text: 'FROST HOLLOW — Deep caves beneath Frostpeak. Watch your step.' },
   ];
   const hidden = [
     { x: 34, z: 30, item: 'orb' as const, amount: 2 },
@@ -454,7 +454,7 @@ export function generateFrostpeak(): MapDef {
     ...hidden.map((h) => ({ x: h.x, z: h.z, r: 1 })),
     { x: 1, z: 32, r: 3 },
     { x: 34, z: 54, r: 2 },
-    { x: 35, z: 54, r: 1 },
+    { x: 36, z: 54, r: 1 },
   ];
   g.circle(14, 44, 4, '~');
   g.circle(48, 48, 3, '~');

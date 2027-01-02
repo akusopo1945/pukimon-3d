@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.8.1 — Realistic cave & mine entrances
+
+- **Overworld cave mouths (`src/engine/world.ts`, `src/data/worldgen.ts`):** cave-warp tiles on the surface maps (Ember Mine, Mossy Cave, Frost Hollow) now render a full 3D entrance — dark tunnel floor and recessed back wall, rocky arch with lintel and hillside mound, flanking boulders, timber mine supports, glowing lanterns with flickering point lights and an overhead beacon. Mouth orientation follows the approaching path tile. Ember Mine also gets minecart rails and ties leading out to the ridge path. Frost Hollow sign shifted one tile east so it does not clip the arch.
+- **Tests/PWA:** added approach-path assertion for every overworld cave warp in `tests/run.ts`; Credits version 2.8.1; service worker cache `pukimon3d-v41`.
+
 ## v2.8.0 — Guided Journal & cave discoverability
 
 - **Active Journal (`src/game/guide.ts`, `src/ui/overlays.ts`, `src/style.css`):** new single source of truth for all 20 main checklist entries and 11 side quests, each with concrete step-by-step directions, objective coordinates and a recommended Fast Travel target. Journal is now tabbed (Main / Side Quests) with a pinned Active Guide panel, `Track` button per entry, `Fast Travel`, `Show on Map`, and `Stop Tracking`. Tracked objective persists in `localStorage`.

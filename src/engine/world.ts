@@ -279,6 +279,84 @@ export class World {
     }
   }
 
+  private buildWarpLandmarks(): void {
+    if (this.map.cave) return;
+    for (const wp of this.map.warps) {
+      const dest = getMap(wp.to);
+      if (!dest.cave) continue;
+      // Face the cave mouth toward the path tile that leads to the entrance.
+      let ry = 0;
+      if (tileAt(this.map, wp.x, wp.z + 1) === '=') ry = 0;
+      else if (tileAt(this.map, wp.x, wp.z - 1) === '=') ry = Math.PI;
+      else if (tileAt(this.map, wp.x + 1, wp.z) === '=') ry = Math.PI / 2;
+      else if (tileAt(this.map, wp.x - 1, wp.z) === '=') ry = -Math.PI / 2;
+      const cx = wp.x + 0.5;
+      const cz = wp.z + 0.5;
+      const cos = Math.cos(ry);
+      const sin = Math.sin(ry);
+      const pos = (lx: number, lz: number): [number, number] => [cx + lx * cos + lz * sin, cz - lx * sin + lz * cos];
+      const rock = this.map.region === 'ember' ? 0x5a3c30 : this.map.region === 'frostpeak' ? 0x6e8295 : 0x4b5c4e;
+      const rockHi = this.map.region === 'ember' ? 0x7a4c38 : this.map.region === 'frostpeak' ? 0x9ab2c4 : 0x627860;
+      const glow = this.map.region === 'ember' ? 0xff8a3d : this.map.region === 'frostpeak' ? 0x7fd4e8 : 0x5fe08a;
+      const timber = 0x6b472b;
+      const lanternOpts = { emissive: glow, rough: 0.2 };
+
+      // Dark tunnel floor + recessed back wall so the opening reads as a real cave mouth.
+      this.addPlane(0x1b1715, cx, 0.025, cz);
+      const [bx, bz] = pos(0, -0.36);
+      this.addBox(0x0e0d0c, undefined, false, bx, 1.0, bz, 0.78, 2.0, 0.16, ry);
+
+      // Rocky arch: side pillars, lintel, stepped hillside mound, flanking boulders.
+      for (const side of [-1, 1]) {
+        const [px, pz] = pos(side * 0.46, 0);
+        this.addBox(rock, undefined, true, px, 1.1, pz, 0.32, 2.2, 0.9, ry);
+        const [hx, hz] = pos(side * 0.52, 0.12);
+        this.addBox(rockHi, undefined, true, hx, 2.55, hz, 0.4, 0.3, 0.4, ry);
+        const [ox, oz] = pos(side * 0.85, -0.15);
+        this.addBox(rock, undefined, true, ox, 0.75, oz, 0.55, 1.5, 0.8, ry, 0, side * 0.12);
+      }
+      const [lx, lz] = pos(0, 0);
+      this.addBox(rockHi, undefined, true, lx, 2.32, lz, 1.34, 0.42, 0.95, ry);
+      const [mx, mz] = pos(0, -0.12);
+      this.addBox(rock, undefined, true, mx, 2.72, mz, 1.5, 0.42, 0.85, ry);
+
+      // Timber mine supports in front of the arch.
+      for (const side of [-1, 1]) {
+        const [tx, tz] = pos(side * 0.37, 0.34);
+        this.addBox(timber, undefined, true, tx, 0.95, tz, 0.12, 1.9, 0.12, ry);
+      }
+      const [cbx, cbz] = pos(0, 0.34);
+      this.addBox(timber, undefined, true, cbx, 1.95, cbz, 0.94, 0.14, 0.14, ry);
+
+      // Glowing lanterns + flickering light flanking the entrance, beacon overhead.
+      for (const side of [-1, 1]) {
+        const [fx, fz] = pos(side * 0.52, 0.46);
+        this.addBox(0x8fd3ff, lanternOpts, false, fx, 1.55, fz, 0.16, 0.22, 0.16, ry);
+        const flame = new THREE.Mesh(SPHERE, mat(glow, { emissive: glow, rough: 0.2 }));
+        flame.scale.setScalar(0.32);
+        flame.position.set(fx, 1.78, fz);
+        const light = new THREE.PointLight(glow, 1.8, 6, 2);
+        light.position.set(fx, 1.85, fz);
+        this.group.add(flame, light);
+        this.torchFlames.push({ mesh: flame, light, phase: wp.x + wp.z + side });
+      }
+      const [abx, abz] = pos(0, 0.1);
+      this.addBox(glow, lanternOpts, false, abx, 3.15, abz, 0.28, 0.28, 0.28, Math.PI / 4, 0, Math.PI / 4);
+
+      // Minecart rails outside Ember Mine make it unmistakably a mine entrance.
+      if (wp.to === 'embermine') {
+        for (const side of [-1, 1]) {
+          const [rx, rz] = pos(side * 0.18, 1.5);
+          this.addBox(0x4a4642, undefined, false, rx, 0.07, rz, 0.06, 0.06, 2.6, ry);
+        }
+        for (let t = 0; t < 4; t++) {
+          const [sx, sz] = pos(0, 0.65 + t * 0.6);
+          this.addBox(timber, undefined, false, sx, 0.04, sz, 0.54, 0.05, 0.12, ry);
+        }
+      }
+    }
+  }
+
   private buildBorder(): void {
     const rows = this.map.rows;
     const H = rows.length;
@@ -692,6 +770,7 @@ export class World {
     for (let z = 0; z < rows.length; z++) {
       for (let x = 0; x < rows[z].length; x++) this.addTile(x, z, rows[z][x]);
     }
+    this.buildWarpLandmarks();
     this.buildBorder();
     this.finalize();
     this.buildNpcs();
@@ -708,6 +787,7 @@ export class World {
       onProgress((z1 / rows.length) * 0.85);
       await nextFrame();
     }
+    this.buildWarpLandmarks();
     this.buildBorder();
     this.finalize();
     onProgress(0.95);

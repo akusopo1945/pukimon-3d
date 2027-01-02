@@ -38,6 +38,10 @@ for (const [id, m] of Object.entries(MAPS)) {
     assert(!!getMap(wp.to), id + ' warp dest missing ' + wp.to);
     assert(!BLOCKED.has(tileAt(m, wp.x, wp.z)), id + ' warp tile blocked ' + wp.x + ',' + wp.z);
     assert(canStand(getMap(wp.to), wp.toX + 0.5, wp.toZ + 0.5), id + ' warp dest blocked ' + wp.to);
+    if (!m.cave && getMap(wp.to).cave) {
+      const approach = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dz]) => tileAt(m, wp.x + dx, wp.z + dz) === '=');
+      assert(approach, id + ' cave entrance lacks approach path ' + wp.x + ',' + wp.z);
+    }
   }
   for (const n of m.npcs) assert(canStand(m, n.x + 0.5, n.z + 0.5), id + ' npc blocked ' + n.id);
   for (const sg of m.signs) {
