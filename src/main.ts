@@ -262,6 +262,7 @@ class Game {
     this.battleUI.setFast(this.fast);
     this.cinematics = new Cinematics(uiRoot);
     this.audio = new GameAudio();
+    this.overlays.setAudio(this.audio);
     this.weather = new Weather();
     this.worldScene.add(this.weather.group);
 

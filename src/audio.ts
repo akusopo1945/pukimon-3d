@@ -34,6 +34,7 @@ const BGM_FILES: Partial<Record<ThemeName, string>> = {
 const SFX_FILES = {
   catchOk: './bgm/caught-a-pukimon.mp3',
   itemFound: './bgm/yellow-item-found.mp3',
+  dialogue: './bgm/dialogue-sfx.mp3',
 };
 
 const BGM_BASE_VOL = 0.55;
@@ -44,6 +45,10 @@ export interface AudioSettings {
   sfxOn: boolean;
   musicVol: number;
   sfxVol: number;
+}
+
+interface SfxHandle {
+  stop: () => void;
 }
 
 export class GameAudio {
@@ -65,6 +70,9 @@ export class GameAudio {
   private bgmFailed = new Set<string>();
   private sfxTracks = new Map<string, HTMLAudioElement>();
   private sfxFailed = new Set<string>();
+  private sfxRaw = new Map<string, ArrayBuffer>();
+  private sfxBuffers = new Map<string, { buffer: AudioBuffer; offset: number }>();
+  private dialogueHandle: SfxHandle | null = null;
 
   constructor() {
     const num = (key: string, def: number, min: number, max: number) => {
@@ -81,6 +89,35 @@ export class GameAudio {
     this.sfxOn = bool('pukimon3d_sfx_on', legacy);
     this.musicVol = num('pukimon3d_music_vol', 0.55, 0, 1);
     this.sfxVol = num('pukimon3d_sfx_vol', 0.8, 0, 1);
+    this.preloadSfx();
+  }
+
+  /** Fetch & decode SFX clips up front so the first trigger has no network/decode delay. */
+  private preloadSfx(): void {
+    for (const url of Object.values(SFX_FILES)) {
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sfx fetch failed'))))
+        .then((raw) => {
+          this.sfxRaw.set(url, raw);
+          if (this.ctx) void this.decodeSfx(url, raw);
+        })
+        .catch(() => { /* procedural fallback stays available */ });
+    }
+  }
+
+  private async decodeSfx(url: string, raw: ArrayBuffer): Promise<void> {
+    if (!this.ctx || this.sfxBuffers.has(url)) return;
+    try {
+      const buffer = await this.ctx.decodeAudioData(raw.slice(0));
+      // Skip leading silence so the audible effect starts immediately on trigger.
+      const ch = buffer.getChannelData(0);
+      let offset = 0;
+      const scan = Math.min(ch.length, Math.floor(buffer.sampleRate * 0.5));
+      for (let i = 0; i < scan; i++) {
+        if (Math.abs(ch[i]) > 0.015) { offset = Math.max(0, i / buffer.sampleRate - 0.005); break; }
+      }
+      this.sfxBuffers.set(url, { buffer, offset });
+    } catch { /* HTMLAudioElement / procedural fallback */ }
   }
 
   get isEnabled(): boolean {
@@ -134,6 +171,7 @@ export class GameAudio {
       }
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    for (const [url, raw] of this.sfxRaw) void this.decodeSfx(url, raw);
     if (this.bgmCurrent) {
       this.playBgm(this.bgmCurrent);
     } else if (!this.timer) {
@@ -307,20 +345,42 @@ export class GameAudio {
     if (this.ctx && this.musicOn) tick();
   }
 
-  private playSfxTrack(url: string, vol = 1): boolean {
-    if (!this.sfxOn || this.sfxFailed.has(url)) return false;
-    let probe = this.sfxTracks.get(url);
-    if (!probe) {
-      probe = new Audio(url);
-      probe.preload = 'auto';
-      probe.addEventListener('error', () => this.sfxFailed.add(url));
-      this.sfxTracks.set(url, probe);
+  private playSfxTrack(url: string, vol = 1, loop = false): SfxHandle | null {
+    if (!this.sfxOn || this.sfxFailed.has(url)) return null;
+    const decoded = this.sfxBuffers.get(url);
+    if (decoded && this.ctx && this.sfxGain) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = decoded.buffer;
+      src.loop = loop;
+      const g = this.ctx.createGain();
+      g.gain.value = Math.min(1, this.sfxVol * vol);
+      src.connect(g).connect(this.sfxGain);
+      src.start(0, decoded.offset);
+      return { stop: () => { try { src.stop(); } catch { /* already stopped */ } src.disconnect(); g.disconnect(); } };
     }
-    const el = probe.cloneNode(true) as HTMLAudioElement;
+    let el = this.sfxTracks.get(url);
+    if (!el) {
+      el = new Audio(url);
+      el.preload = 'auto';
+      el.addEventListener('error', () => this.sfxFailed.add(url));
+      this.sfxTracks.set(url, el);
+    }
+    el.loop = loop;
     el.volume = Math.min(1, this.sfxVol * vol);
+    if (!loop) el.currentTime = 0;
     const p = el.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
-    return true;
+    return { stop: () => { el.pause(); if (!loop) el.currentTime = 0; } };
+  }
+
+  dialogueStart(): void {
+    if (this.dialogueHandle) return;
+    this.dialogueHandle = this.playSfxTrack(SFX_FILES.dialogue, 0.35, true);
+  }
+
+  dialogueStop(): void {
+    this.dialogueHandle?.stop();
+    this.dialogueHandle = null;
   }
 
   sfx = {

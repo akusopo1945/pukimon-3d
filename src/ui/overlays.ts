@@ -3,7 +3,7 @@ import { FAST_TRAVEL_SPOTS, MAPS, getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import { pukiName, type GameState, type PukiInst } from '../game/state';
 import { loadTowerBoard } from '../game/tower';
-import type { AudioSettings } from '../audio';
+import type { AudioSettings, GameAudio } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
 import { QUESTS } from '../game/quests';
@@ -121,6 +121,11 @@ export class Overlays {
   private fast = false;
   private hintHidden = false;
   private titleOverlay: HTMLElement | null = null;
+  private audio: GameAudio | null = null;
+
+  setAudio(audio: GameAudio): void {
+    this.audio = audio;
+  }
 
   constructor(private root: HTMLElement) {
     root.innerHTML = '';
@@ -738,6 +743,7 @@ export class Overlays {
       const cleanup = () => {
         if (timer) window.clearInterval(timer);
         window.removeEventListener('keydown', onKey, true);
+        this.audio?.dialogueStop();
         this.hud?.classList.remove('dialog-open');
         el.remove();
         resolve();
@@ -764,6 +770,7 @@ export class Overlays {
       el.addEventListener('click', advance);
       window.addEventListener('keydown', onKey, true);
       render();
+      this.audio?.dialogueStart();
       this.hud?.classList.add('dialog-open');
       this.root.append(el);
     });

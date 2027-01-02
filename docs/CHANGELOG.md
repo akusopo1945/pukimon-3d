@@ -8,6 +8,7 @@
 - **Docs/PWA:** README and CHANGELOG updated; service worker cache `pukimon3d-v34` precaches BGM best-effort; version 2.6.0.
 - **Follow-up:** trainer names set to **Loki** (♀) and **Ush** (♂); legs rebuilt with hips and upper thighs so the body connects naturally to the lower legs.
 - **Audio follow-up:** added dedicated `Battle BGM` for battles (`battle` theme), `caught-a-pukimon` SFX on successful capture, and `yellow-item-found` SFX on hidden sparkle pickups, each with procedural fallback; service worker cache `pukimon3d-v35`.
+- **Audio latency & dialogue SFX:** SFX clips are now fetched and decoded into `AudioBuffer` up front (with leading-silence trimming) so hidden-item/capture effects fire instantly instead of waiting on first-load network + decode; added looping `dialogue-sfx.mp3` while a dialogue box is open (`showDialog` start/cleanup), respecting SFX mute/volume. Service worker cache `pukimon3d-v36`.
 
 ## v2.5.0 — Gamepad polish, internal modals & WebGL resilience
 
