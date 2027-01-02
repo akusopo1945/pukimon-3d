@@ -19,7 +19,7 @@ import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/ac
 import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
 import { clockHour, formatClock, dayTimeForHour, daylightFactor, isNightTime, partOfDay } from '../src/game/time';
 import { ROOM_STYLES, RECIPES, WEATHER_OPTIONS, CLOCK_PRESETS, ALARM_PRESETS, SLEEP_WAKE_HOUR, INN_COST, INN_REST_HOUR, BERRY_TEA_HEAL, BERRY_TEA_FRIENDSHIP, ENERGY_TART_PP, roomStyle, recipeById } from '../src/game/town';
-import { DEFAULT_PAD_BUTTONS, exportSettings, importSettings, loadFast, loadPadSettings, savePadSettings } from '../src/ui/settings';
+import { DEFAULT_PAD_BUTTONS, DEFAULT_TOUCH, exportSettings, importSettings, loadFast, loadPadSettings, loadTouchSettings, normalizeTouchSettings, savePadSettings, saveTouchSettings } from '../src/ui/settings';
 
 const store = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -187,6 +187,20 @@ const cfgp = importSettings(jp);
 assert(!!cfgp && cfgp.pad.deadzone === 0.4 && cfgp.pad.buttons.confirm === 3 && cfgp.pad.rumble === false, 'import pad');
 savePadSettings({ ...loadPadSettings(), deadzone: 0.22, controller: -1, rumble: true, buttons: { ...DEFAULT_PAD_BUTTONS } });
 setLang('en');
+// --- touch settings ---
+const tDef = normalizeTouchSettings(null);
+assert(tDef.opacity === DEFAULT_TOUCH.opacity && tDef.size === 'normal' && tDef.hudText === 'normal' && tDef.vibrate === true, 'touch defaults');
+assert(normalizeTouchSettings({ opacity: 0.01 }).opacity === 0.25 && normalizeTouchSettings({ opacity: 9 }).opacity === 1, 'touch opacity clamp');
+assert(normalizeTouchSettings({ size: 'huge' as never, hudText: 'x' as never }).size === 'normal', 'touch size fallback');
+assert(normalizeTouchSettings({ opacity: 0.5, size: 'large', hudText: 'compact', vibrate: false }).hudText === 'compact', 'touch normalize keep');
+saveTouchSettings({ opacity: 0.55, size: 'large', hudText: 'compact', vibrate: false });
+const tLoaded = loadTouchSettings();
+assert(tLoaded.opacity === 0.55 && tLoaded.size === 'large' && tLoaded.hudText === 'compact' && tLoaded.vibrate === false, 'touch load roundtrip');
+assert(exportSettings().includes('"touch"'), 'export includes touch');
+const tImp = importSettings(JSON.stringify({ v: 2, touch: { opacity: 0.4, size: 'small', hudText: 'large', vibrate: false } }));
+assert(!!tImp && tImp.touch.opacity === 0.4 && tImp.touch.size === 'small' && tImp.touch.hudText === 'large' && tImp.touch.vibrate === false, 'import touch');
+assert(importSettings(JSON.stringify({ v: 2, touch: { opacity: 'x', size: 'nope' } }))!.touch.size === 'normal', 'import bad touch fallback');
+saveTouchSettings(DEFAULT_TOUCH);
 
 const strings = new Set<string>();
 for (const m of Object.values(MAPS)) {
@@ -303,9 +317,24 @@ const detailKeys = [
   'Inspect {name}',
 ];
 for (const k of detailKeys) strings.add(k);
+const touchKeys = [
+  'Touch',
+  'Touch Controls',
+  'Button opacity',
+  'Button size',
+  'HUD text size',
+  'Compact',
+  'Small',
+  'Normal',
+  'Large',
+  'Vibration',
+  'Short buzz when pressing touch buttons',
+  'Run',
+];
+for (const k of touchKeys) strings.add(k);
 for (const lang of ['id', 'jv'] as const) {
   setLang(lang);
-  const missing = [...strings].filter((x) => !['Berry', 'Power Band', 'Guard Shell', 'RECOIL!'].includes(x) && t(x) === x);
+  const missing = [...strings].filter((x) => !['Berry', 'Power Band', 'Guard Shell', 'RECOIL!', 'Normal'].includes(x) && t(x) === x);
   assert(missing.length === 0, lang + ' untranslated: ' + missing.join(' | '));
 }
 assert(tr('Your Pukimon are fully healed!') !== 'Your Pukimon are fully healed!', 'tr translates');

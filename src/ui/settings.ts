@@ -215,11 +215,54 @@ export function savePadSettings(p: PadSettings): void {
   try { localStorage.setItem('pukimon3d_pad', JSON.stringify(normalizePadSettings(p))); } catch { /* ignore */ }
 }
 
+export interface TouchSettings {
+  /** Opacity of the on-screen touch controls (joystick, action buttons, run button). */
+  opacity: number;
+  size: 'small' | 'normal' | 'large';
+  hudText: 'compact' | 'normal' | 'large';
+  vibrate: boolean;
+}
+
+export const DEFAULT_TOUCH: TouchSettings = { opacity: 0.7, size: 'normal', hudText: 'normal', vibrate: true };
+
+export const TOUCH_SCALE: Record<TouchSettings['size'], number> = { small: 0.86, normal: 1, large: 1.16 };
+export const HUD_TEXT_SCALE: Record<TouchSettings['hudText'], number> = { compact: 0.9, normal: 1, large: 1.15 };
+
+export function normalizeTouchSettings(d?: Partial<TouchSettings> | null): TouchSettings {
+  const rawOp = Number(d?.opacity);
+  const opacity = Number.isFinite(rawOp) ? Math.max(0.25, Math.min(1, rawOp)) : DEFAULT_TOUCH.opacity;
+  const size: TouchSettings['size'] = d?.size === 'small' || d?.size === 'large' ? d.size : 'normal';
+  const hudText: TouchSettings['hudText'] = d?.hudText === 'compact' || d?.hudText === 'large' ? d.hudText : 'normal';
+  return { opacity, size, hudText, vibrate: d?.vibrate !== false };
+}
+
+export function loadTouchSettings(): TouchSettings {
+  try {
+    const raw = localStorage.getItem('pukimon3d_touch');
+    if (raw) return normalizeTouchSettings(JSON.parse(raw) as Partial<TouchSettings>);
+  } catch { /* ignore */ }
+  return normalizeTouchSettings(null);
+}
+
+export function saveTouchSettings(t: TouchSettings): void {
+  try { localStorage.setItem('pukimon3d_touch', JSON.stringify(normalizeTouchSettings(t))); } catch { /* ignore */ }
+}
+
+export function applyTouchSettings(t: TouchSettings): void {
+  const n = normalizeTouchSettings(t);
+  const st = document.documentElement.style;
+  st.setProperty('--touch-opacity', String(n.opacity));
+  st.setProperty('--touch-scale', String(TOUCH_SCALE[n.size]));
+  st.setProperty('--hud-font-scale', String(HUD_TEXT_SCALE[n.hudText]));
+  document.documentElement.classList.toggle('touch-vibrate', n.vibrate);
+}
+
 export interface ExportedSettings {
   v: 2;
   a11y: A11ySettings;
   keys: KeyMap;
   pad: PadSettings;
+  touch: TouchSettings;
   quality: GraphicsQuality;
   fast: boolean;
   petHidden: boolean;
@@ -233,6 +276,7 @@ export function exportSettings(): string {
     a11y: loadA11y(),
     keys: loadKeys(),
     pad: loadPadSettings(),
+    touch: loadTouchSettings(),
     quality: loadQuality(),
     fast: loadFast(),
     petHidden: loadPetHidden(),
@@ -251,11 +295,13 @@ export function importSettings(raw: string): ExportedSettings | null {
     const keys = d.keys && typeof d.keys === 'object' ? { ...DEFAULT_KEYS, ...d.keys } : { ...DEFAULT_KEYS };
     const quality: GraphicsQuality = d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : 'high';
     const lang: Lang = d.lang === 'id' || d.lang === 'jv' || d.lang === 'en' ? d.lang : 'en';
+    const touch = normalizeTouchSettings(d.touch);
     const out: ExportedSettings = {
       v: 2,
       a11y,
       keys: loadKeysFrom(keys),
       pad: normalizePadSettings(d.pad),
+      touch,
       quality,
       fast: !!d.fast,
       petHidden: !!d.petHidden,
@@ -265,6 +311,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     saveA11y(out.a11y);
     saveKeys(out.keys);
     savePadSettings(out.pad);
+    saveTouchSettings(out.touch);
     saveQuality(out.quality);
     saveFast(out.fast);
     savePetHidden(out.petHidden);

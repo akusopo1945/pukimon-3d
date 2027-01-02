@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.12.0 — Mobile core: Run button, touch opacity & size, HUD text size
+
+- **Run button (`src/ui/overlays.ts`, `src/main.ts`, `src/style.css`):** mobile now has a pill-shaped **Run** toggle in the top-right HUD, directly under the Menu button (visible only on touch devices). Tap to toggle sprint on/off (gold when active); it works alongside the joystick and bike speed, and resets automatically when a menu, dialog, battle, fishing or transition starts.
+- **Touch settings tab (`src/ui/settings.ts`, `src/ui/overlays.ts`, `src/main.ts`):** new **Touch** tab in Title Settings and the Pause Menu with **Button opacity** (25–100%), **Button size** (Small / Normal / Large), **HUD text size** (Compact / Normal / Large) and **Vibration** (short 10 ms buzz on touch buttons). Values persist in `localStorage` (`pukimon3d_touch`), apply live through `--touch-opacity`, `--touch-scale` and `--hud-font-scale`, and are included in Export/Import Settings.
+- **Mobile layout polish (`src/style.css`):** joystick, action buttons and Run button fade to the chosen opacity while idle and stay opaque when pressed; button labels and party chips scale with the HUD text setting.
+- **i18n / tests / PWA:** 12 new EN/ID/JV strings + touch-settings normalization/round-trip assertions in `tests/run.ts`; Credits version 2.12.0; service worker cache `pukimon3d-v48`.
+
 ## v2.11.0 — Clickable party chips & Pukimon detail card
 
 - **HUD party list (`src/ui/overlays.ts`, `src/style.css`):** each party chip under the `Day N · HH:MM` clock is now a real `<button>` with hover/press/focus states. Clicking or tapping one (or pressing `1`–`6` in the world) pauses the world and opens the **Pukimon Details** card for that member.

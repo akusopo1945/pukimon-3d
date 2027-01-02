@@ -18,7 +18,7 @@ import {
   type RecipeId, type WeatherOption,
 } from '../game/town';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
-import { KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings } from './settings';
+import { DEFAULT_TOUCH, KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings, type TouchSettings } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
 
 export interface TitleCallbacks {
@@ -33,6 +33,7 @@ export interface TitleCallbacks {
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
+  onTouch: (t: TouchSettings) => void;
   onExportSettings: () => void;
   onImportSettings: () => void;
   onInstall: () => void;
@@ -69,6 +70,7 @@ export interface MenuCallbacks {
   onQuality: (q: GraphicsQuality) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
+  onTouch: (t: TouchSettings) => void;
   onRename: (idx: number) => void;
   onRelease: (idx: number) => void;
   onExportSettings: () => void;
@@ -118,6 +120,30 @@ function padSettingsHtml(pad: PadSettings): string {
     </div>`;
 }
 
+function touchSettingsHtml(touch: TouchSettings): string {
+  const pct = Math.round(touch.opacity * 100);
+  return `
+    <h3>${t('Touch Controls')}</h3>
+    <div class="settings-grid">
+      <label class="setting-row">${t('Button opacity')} <span class="sub" data-touch-op-label>${pct}%</span></label>
+      <input type="range" min="25" max="100" step="5" value="${pct}" data-touch-opacity>
+      <label class="setting-row">${t('Button size')}</label>
+      <select class="quality-select" data-touch-size>
+        <option value="small" ${touch.size === 'small' ? 'selected' : ''}>${t('Small')}</option>
+        <option value="normal" ${touch.size === 'normal' ? 'selected' : ''}>${t('Normal')}</option>
+        <option value="large" ${touch.size === 'large' ? 'selected' : ''}>${t('Large')}</option>
+      </select>
+      <label class="setting-row">${t('HUD text size')}</label>
+      <select class="quality-select" data-touch-hud>
+        <option value="compact" ${touch.hudText === 'compact' ? 'selected' : ''}>${t('Compact')}</option>
+        <option value="normal" ${touch.hudText === 'normal' ? 'selected' : ''}>${t('Normal')}</option>
+        <option value="large" ${touch.hudText === 'large' ? 'selected' : ''}>${t('Large')}</option>
+      </select>
+      <label class="setting-row"><input type="checkbox" data-touch-vibrate ${touch.vibrate ? 'checked' : ''}> ${t('Vibration')}</label>
+      <span class="sub">${t('Short buzz when pressing touch buttons')}</span>
+    </div>`;
+}
+
 export class Overlays {
   private toastWrap: HTMLElement;
   private npcTags: HTMLElement;
@@ -132,6 +158,7 @@ export class Overlays {
   private titleOverlay: HTMLElement | null = null;
   private audio: GameAudio | null = null;
   private onPartyClick: ((index: number) => void) | null = null;
+  private touchRunActive = false;
 
   setAudio(audio: GameAudio): void {
     this.audio = audio;
@@ -140,6 +167,20 @@ export class Overlays {
   /** Registers the handler fired when a HUD party chip is clicked (or activated by keyboard). */
   setPartyClickHandler(fn: (index: number) => void): void {
     this.onPartyClick = fn;
+  }
+
+  /** Reflects the mobile Run toggle state on the HUD button. */
+  setTouchRun(active: boolean): void {
+    this.touchRunActive = active;
+    const btn = this.hud?.querySelector<HTMLButtonElement>('[data-touch-run]');
+    if (!btn) return;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+
+  private buzz(): void {
+    if (!document.documentElement.classList.contains('touch-vibrate')) return;
+    try { navigator.vibrate?.(10); } catch { /* ignore */ }
   }
 
   constructor(private root: HTMLElement) {
@@ -219,18 +260,20 @@ export class Overlays {
     fast: boolean,
     petHidden: boolean,
     continueSlot: number | null,
+    touch: TouchSettings = DEFAULT_TOUCH,
   ): void {
     this.titleOverlay?.remove();
     const el = document.createElement('div');
     el.className = 'overlay title-overlay main-title';
     this.titleOverlay = el;
     let view: 'main' | 'new' | 'load' | 'settings' | 'credits' = 'main';
-    let settingsTab: 'general' | 'graphics' | 'keyboard' | 'gamepad' = 'general';
+    let settingsTab: 'general' | 'graphics' | 'keyboard' | 'gamepad' | 'touch' = 'general';
     let curSlots = slots.map((s) => ({ ...s }));
     let curAudio = { ...audio };
     let curA11y = { ...a11y };
     let curKeys = { ...keys };
     let curPad: PadSettings = { ...pad, buttons: { ...pad.buttons } };
+    let curTouch: TouchSettings = { ...touch };
     let curQuality = quality;
     let curFast = fast;
     let curPetHidden = petHidden;
@@ -329,8 +372,10 @@ export class Overlays {
                 <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${curKeys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
               </label>`).join('')}
           </div>`;
-        } else {
+        } else if (settingsTab === 'gamepad') {
           tabBody = padSettingsHtml(curPad);
+        } else {
+          tabBody = touchSettingsHtml(curTouch);
         }
         body = `
           <div class="panel title-menu title-settings">
@@ -339,7 +384,7 @@ export class Overlays {
               <button class="btn alt" data-import-settings>${t('Import Settings')}</button>
               <button class="btn alt" data-back>${t('Back')}</button>
             </div></div>
-            ${this.tabsHtml(settingsTab, [['general', 'General'], ['graphics', 'Graphics'], ['keyboard', 'Keyboard'], ['gamepad', 'Gamepad']])}
+            ${this.tabsHtml(settingsTab, [['general', 'General'], ['graphics', 'Graphics'], ['keyboard', 'Keyboard'], ['gamepad', 'Gamepad'], ['touch', 'Touch']])}
             <div class="tab-body">${tabBody}</div>
           </div>`;
       } else {
@@ -350,7 +395,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.11.0' })}</p>
+              <p>${t('Version {v}', { v: '2.12.0' })}</p>
             </div>
           </div>`;
       }
@@ -473,6 +518,23 @@ export class Overlays {
       el.querySelectorAll<HTMLSelectElement>('[data-pad-btn]').forEach((sel) => {
         sel.onchange = () => applyPad({ ...curPad, buttons: { ...curPad.buttons, [sel.dataset.padBtn as PadAction]: Number(sel.value) } });
       });
+      const applyTouch = (next: TouchSettings) => { curTouch = next; cb.onTouch(next); };
+      const tOp = el.querySelector<HTMLInputElement>('[data-touch-opacity]');
+      if (tOp) {
+        const applyOp = () => {
+          const out = el.querySelector<HTMLElement>('[data-touch-op-label]');
+          if (out) out.textContent = `${tOp.value}%`;
+          applyTouch({ ...curTouch, opacity: Number(tOp.value) / 100 });
+        };
+        tOp.oninput = applyOp;
+        tOp.onchange = applyOp;
+      }
+      const tSize = el.querySelector<HTMLSelectElement>('[data-touch-size]');
+      if (tSize) tSize.onchange = () => applyTouch({ ...curTouch, size: tSize.value as TouchSettings['size'] });
+      const tHud = el.querySelector<HTMLSelectElement>('[data-touch-hud]');
+      if (tHud) tHud.onchange = () => applyTouch({ ...curTouch, hudText: tHud.value as TouchSettings['hudText'] });
+      const tVib = el.querySelector<HTMLInputElement>('[data-touch-vibrate]');
+      if (tVib) tVib.onchange = () => applyTouch({ ...curTouch, vibrate: tVib.checked });
       el.querySelector<HTMLButtonElement>('[data-export-settings]')?.addEventListener('click', () => cb.onExportSettings());
       el.querySelector<HTMLButtonElement>('[data-import-settings]')?.addEventListener('click', () => cb.onImportSettings());
     };
@@ -597,8 +659,10 @@ export class Overlays {
     keys?: KeyMap,
     onPet?: () => void,
     onBag?: () => void,
+    onRun?: (active: boolean) => void,
   ): void {
     this.hideHud();
+    this.touchRunActive = false;
     const k = keys ?? { interact: 'KeyE', fish: 'KeyF', pet: 'KeyP', bag: 'KeyB', journal: 'KeyJ', map: 'Tab', sound: 'KeyN', menu: 'KeyM', hint: 'KeyH' };
     const hud = document.createElement('div');
     hud.className = 'hud';
@@ -613,6 +677,7 @@ export class Overlays {
         <div class="save-chip" data-saved>✓ Saved</div>
         <button class="icon-btn icon-only" data-fullscreen aria-label="${t('Fullscreen')}" title="${t('Fullscreen')}">${icon(isFullscreen() ? 'fullscreenExit' : 'fullscreen', 15)}</button>
         <button class="icon-btn" data-menu>${icon('journal', 14)} <span class="btn-label">${t('Menu')}</span> <span class="key-hint">(${keyLabel(k.menu)})</span></button>
+        <button class="touch-run-btn" data-touch-run aria-pressed="false" aria-label="${t('Run')}" title="${t('Run')}"><span class="run-ico">»</span><span class="run-lbl">${t('Run')}</span></button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
       <div class="hint-bar" data-hint>${hintText(k)}</div>
@@ -628,10 +693,11 @@ export class Overlays {
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
     hud.querySelector<HTMLButtonElement>('[data-fullscreen]')!.onclick = () => toggleFullscreen();
-    hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => onInteract?.();
-    hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
-    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onBag?.();
-    hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => onPet?.();
+    hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => { this.buzz(); onInteract?.(); };
+    hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => { this.buzz(); onFish?.(); };
+    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => { this.buzz(); onBag?.(); };
+    hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => { this.buzz(); onPet?.(); };
+    hud.querySelector<HTMLButtonElement>('[data-touch-run]')!.onclick = () => { this.buzz(); onRun?.(!this.touchRunActive); };
     hud.querySelector<HTMLElement>('[data-party]')!.addEventListener('click', (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-party-index]');
       if (!chip || !this.onPartyClick) return;
@@ -962,14 +1028,14 @@ export class Overlays {
     render();
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, pad: PadSettings, quality: GraphicsQuality = 'high', fast = false, petHidden = false): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, pad: PadSettings, quality: GraphicsQuality = 'high', fast = false, petHidden = false, touch: TouchSettings = DEFAULT_TOUCH): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
     const panel = document.createElement('div');
     panel.className = 'panel menu-tabbed';
     el.append(panel);
-    let menuTab: 'party' | 'quick' | 'display' | 'keys' | 'gamepad' | 'data' = 'party';
+    let menuTab: 'party' | 'quick' | 'display' | 'keys' | 'gamepad' | 'touch' | 'data' = 'party';
     const render = () => {
       const rows = state.party.map((p, i) => {
         const sp = SPECIES[p.species];
@@ -1046,6 +1112,8 @@ export class Overlays {
         </div>`;
       } else if (menuTab === 'gamepad') {
         tabBody = padSettingsHtml(pad);
+      } else if (menuTab === 'touch') {
+        tabBody = touchSettingsHtml(touch);
       } else {
         tabBody = `<div class="menu-actions">
           ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">${t('Save Slot {n}', { n: sl })}</button>`).join('')}
@@ -1060,7 +1128,7 @@ export class Overlays {
       }
       panel.innerHTML = `
         <div class="menu-head"><h2>${t('Pause Menu')}</h2><span class="stats-line">${t('Dex')}: <b>${seenCount}/${totalSpecies}</b> ${t('seen')} · <b>${caughtCount}</b> ${t('caught')} · ${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b></span></div>
-        ${this.tabsHtml(menuTab, [['party', 'Party'], ['quick', 'Quick'], ['display', 'Display'], ['keys', 'Keys'], ['gamepad', 'Gamepad'], ['data', 'Data']])}
+        ${this.tabsHtml(menuTab, [['party', 'Party'], ['quick', 'Quick'], ['display', 'Display'], ['keys', 'Keys'], ['gamepad', 'Gamepad'], ['touch', 'Touch'], ['data', 'Data']])}
         <div class="tab-body">${tabBody}</div>
         <div class="menu-foot"><button class="btn" data-close>${t('Resume')}</button></div>`;
       panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
@@ -1159,6 +1227,23 @@ export class Overlays {
           cb.onPad(pad);
         };
       });
+      const tOp = panel.querySelector<HTMLInputElement>('[data-touch-opacity]');
+      if (tOp) {
+        const applyOp = () => {
+          const out = panel.querySelector<HTMLElement>('[data-touch-op-label]');
+          if (out) out.textContent = `${tOp.value}%`;
+          touch = { ...touch, opacity: Number(tOp.value) / 100 };
+          cb.onTouch(touch);
+        };
+        tOp.oninput = applyOp;
+        tOp.onchange = applyOp;
+      }
+      const tSize = panel.querySelector<HTMLSelectElement>('[data-touch-size]');
+      if (tSize) tSize.onchange = () => { touch = { ...touch, size: tSize.value as TouchSettings['size'] }; cb.onTouch(touch); };
+      const tHud = panel.querySelector<HTMLSelectElement>('[data-touch-hud]');
+      if (tHud) tHud.onchange = () => { touch = { ...touch, hudText: tHud.value as TouchSettings['hudText'] }; cb.onTouch(touch); };
+      const tVib = panel.querySelector<HTMLInputElement>('[data-touch-vibrate]');
+      if (tVib) tVib.onchange = () => { touch = { ...touch, vibrate: tVib.checked }; cb.onTouch(touch); };
       panel.querySelector<HTMLButtonElement>('[data-map]')?.addEventListener('click', () => cb.onMap());
       panel.querySelector<HTMLButtonElement>('[data-journal]')?.addEventListener('click', () => cb.onJournal());
       panel.querySelector<HTMLButtonElement>('[data-ach]')?.addEventListener('click', () => cb.onAchievements());

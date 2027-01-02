@@ -32,7 +32,7 @@ import {
   BERRY_TEA_FRIENDSHIP, BERRY_TEA_HEAL, ENERGY_TART_PP, INN_COST, INN_REST_HOUR, ROOM_STYLES, SLEEP_WAKE_HOUR,
   recipeById, type RecipeId, type WeatherOption,
 } from './game/town';
-import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings } from './ui/settings';
+import { applyA11y, applyTouchSettings, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, loadTouchSettings, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, saveTouchSettings, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings, type TouchSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
   SAVE_SLOTS,
@@ -168,6 +168,8 @@ class Game {
   private a11y: A11ySettings = loadA11y();
   private keyMap: KeyMap = loadKeys();
   private padSettings: PadSettings = loadPadSettings();
+  private touchSettings: TouchSettings = loadTouchSettings();
+  private touchRun = false;
   private contextLost = false;
   private sightCooldown = 0;
   private pad = new GamepadTracker();
@@ -285,6 +287,7 @@ class Game {
     }
 
     applyA11y(this.a11y);
+    applyTouchSettings(this.touchSettings);
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       this.deferredInstall = e as unknown as typeof this.deferredInstall;
@@ -704,6 +707,7 @@ class Game {
         onQuality: (q) => { this.applyQuality(q); },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
+        onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); },
         onExportSettings: () => { this.copySettings(); },
         onImportSettings: () => { this.pasteSettings(); },
         onInstall: () => {
@@ -736,6 +740,7 @@ class Game {
       this.fast,
       this.petHidden,
       this.lastSlot(),
+      this.touchSettings,
     );
   }
 
@@ -750,6 +755,8 @@ class Game {
       if (!cfg) { this.overlays.showToast('Invalid settings data.'); return; }
       this.a11y = cfg.a11y;
       applyA11y(cfg.a11y);
+      this.touchSettings = cfg.touch;
+      applyTouchSettings(cfg.touch);
       this.keyMap = cfg.keys;
       this.overlays.setKeyHints(cfg.keys);
       this.padSettings = cfg.pad;
@@ -850,8 +857,9 @@ class Game {
     this.lastClockMin = -1;
     this.lastClockHour = -1;
     this.dragging = false;
+    this.touchRun = false;
     this.overlays.setPartyClickHandler((i) => this.openPukiDetail(i));
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.syncParkedBike();
@@ -1219,6 +1227,11 @@ class Game {
         onPetHidden: (hidden) => {
           this.setPetHidden(hidden);
         },
+        onTouch: (cfg) => {
+          this.touchSettings = cfg;
+          saveTouchSettings(cfg);
+          applyTouchSettings(cfg);
+        },
       },
       this.audio.getSettings(),
       this.activeSlot,
@@ -1228,6 +1241,7 @@ class Game {
       this.quality,
       this.fast,
       this.petHidden,
+      this.touchSettings,
     );
   }
 
@@ -1551,6 +1565,13 @@ class Game {
     this.openPanel();
     this.audio.sfx.click();
     this.overlays.showPukiDetail(s, index, (i) => this.setLead(i), () => this.closeMenu());
+  }
+
+  private setTouchRun(active: boolean): void {
+    if (this.touchRun === active) { this.overlays.setTouchRun(active); return; }
+    this.touchRun = active;
+    this.overlays.setTouchRun(active);
+    if (active) this.audio.sfx.click();
   }
 
   private setLead(index: number): void {
@@ -2224,7 +2245,7 @@ class Game {
       mz /= len;
     }
 
-    const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchRun;
     const riding = this.rideBike && !!s.flags['has_bike'];
     const speed = riding ? (running ? 8.8 : 6.6) : running ? 6.2 : 4.2;
     let moved = 0;
@@ -2537,7 +2558,7 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.warpLock = 0.8;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.syncParkedBike();
@@ -2675,7 +2696,7 @@ class Game {
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.sightCooldown = 4;
-      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
+      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
@@ -3523,6 +3544,7 @@ class Game {
       this.battleScene.update(dt);
       this.renderFrame(this.battleScene.scene, this.battleScene.camera);
     } else {
+      if (this.mode !== 'world' && this.touchRun) this.setTouchRun(false);
       if (this.mode === 'world') this.updateWorld(dt);
       if (this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
       this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);

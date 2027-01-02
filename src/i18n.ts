@@ -876,6 +876,18 @@ const ID: Record<string, string> = {
   'Bond bonus active: +10% damage dealt, −10% damage taken.': 'Bonus Bond aktif: +10% damage diberikan, −10% damage diterima.',
   'XP to next level: {n}': 'XP ke level berikutnya: {n}',
   'Inspect {name}': 'Lihat {name}',
+  'Touch': 'Sentuh',
+  'Touch Controls': 'Kontrol Sentuh',
+  'Button opacity': 'Transparansi tombol',
+  'Button size': 'Ukuran tombol',
+  'HUD text size': 'Ukuran teks HUD',
+  'Compact': 'Ringkas',
+  'Small': 'Kecil',
+  'Normal': 'Normal',
+  'Large': 'Besar',
+  'Vibration': 'Getaran',
+  'Short buzz when pressing touch buttons': 'Getar singkat saat menekan tombol sentuh',
+  'Run': 'Lari',
 };
 
 const JV: Record<string, string> = {
@@ -1727,6 +1739,18 @@ const JV: Record<string, string> = {
   'Bond bonus active: +10% damage dealt, −10% damage taken.': 'Bonus Bond aktif: +10% damage sing diwenehake, −10% damage sing ditampa.',
   'XP to next level: {n}': 'XP menyang level sabanjure: {n}',
   'Inspect {name}': 'Deleng {name}',
+  'Touch': 'Sentuh',
+  'Touch Controls': 'Kontrol Sentuh',
+  'Button opacity': 'Transparansi tombol',
+  'Button size': 'Ukuran tombol',
+  'HUD text size': 'Ukuran teks HUD',
+  'Compact': 'Rangkep',
+  'Small': 'Cilik',
+  'Normal': 'Normal',
+  'Large': 'Gedhe',
+  'Vibration': 'Getaran',
+  'Short buzz when pressing touch buttons': 'Getar cendhak nalika mencet tombol sentuh',
+  'Run': 'Mlayu',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };
