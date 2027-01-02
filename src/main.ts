@@ -5,7 +5,7 @@ import { REGIONS } from './data/regions';
 import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, maxPp, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildTrainer, buildBike, mat } from './engine/models';
-import { buildProceduralCreature } from './engine/procedural';
+import { buildProceduralCreature, blinkAmount, setCreatureBlink } from './engine/procedural';
 import { BattleScene } from './engine/battle-scene';
 import { moveFxFor } from './engine/move-fx';
 import { Weather } from './engine/weather';
@@ -33,7 +33,7 @@ import {
   BERRY_TEA_FRIENDSHIP, BERRY_TEA_HEAL, ENERGY_TART_PP, INN_COST, INN_REST_HOUR, ROOM_STYLES, SLEEP_WAKE_HOUR,
   recipeById, type RecipeId, type WeatherOption,
 } from './game/town';
-import { applyA11y, applyTouchSettings, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, loadTouchSettings, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, saveTouchSettings, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings, type TouchSettings } from './ui/settings';
+import { applyA11y, applyTouchSettings, exportSettings, importSettings, keyLabel, loadA11y, loadBloom, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, loadTouchSettings, saveA11y, saveBloom, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, saveTouchSettings, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings, type TouchSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
   SAVE_SLOTS,
@@ -155,6 +155,7 @@ class Game {
   private bloomPass: UnrealBloomPass;
   private gradePass: ShaderPass;
   private quality: GraphicsQuality = loadQuality();
+  private bloom = loadBloom();
   private renderScale = 1;
   private fpsAccum = 0;
   private fpsFrames = 0;
@@ -326,7 +327,7 @@ class Game {
     this.animate();
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       // Cache-buster forces Cloudflare edge to serve the current worker (v52) immediately.
-      void navigator.serviceWorker.register('./sw.js?v=52').catch(() => {});
+      void navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
     }
   }
 
@@ -344,7 +345,8 @@ class Game {
     // Medium re-renders the shadow map every other frame (see animate); High/Low render it each frame.
     this.renderer.shadowMap.autoUpdate = true;
     this.renderer.shadowMap.needsUpdate = true;
-    this.bloomPass.enabled = q === 'high';
+    // Bloom/grading is an opt-in cinematic effect; High stays crisp and direct like Low.
+    this.bloomPass.enabled = this.bloom;
     this.applySunShadow();
     this.world?.setLightBudget(this.lightBudget());
     this.weather?.setDensity(this.weatherDensity());
@@ -413,7 +415,7 @@ class Game {
 
   private applyPixelRatio(): void {
     const dpr = window.devicePixelRatio || 1;
-    const base = this.quality === 'low' ? 1 : this.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    const base = this.quality === 'low' ? 1 : this.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 1.5);
     this.renderer.setPixelRatio(Math.max(0.5, base * this.renderScale));
   }
 
@@ -456,7 +458,7 @@ class Game {
 
   private renderFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     if (this.contextLost) return;
-    if (this.quality !== 'high') {
+    if (!this.bloom) {
       this.renderer.render(scene, camera);
       return;
     }
@@ -591,11 +593,7 @@ class Game {
       const twitch = Math.max(0, Math.sin(t * 0.8) - 0.92) * 6;
       ears.forEach((e, i) => { e.rotation.z = (i ? 1 : -1) * twitch * 0.25; });
     }
-    const eyes = f.userData.eyes as THREE.Group[] | undefined;
-    if (eyes) {
-      const blink = t % 3.1 > 2.98 ? 0.12 : 1;
-      for (const e of eyes) e.scale.y = blink;
-    }
+    setCreatureBlink(f.userData.eyes as THREE.Group[] | undefined, blinkAmount(t, 3.1));
     const crest = f.userData.crest as THREE.Group | undefined;
     if (crest) {
       crest.rotation.z = Math.sin(t * (moving ? 5.5 : 2.8)) * 0.05;
@@ -942,6 +940,7 @@ class Game {
         onKeys: (keys) => { this.keyMap = keys; saveKeys(keys); this.overlays.setKeyHints(keys); },
         onPad: (cfg) => { this.padSettings = cfg; savePadSettings(cfg); this.pad.setSettings(cfg); },
         onQuality: (q) => { this.applyQuality(q, true); },
+        onBloom: (on) => { this.bloom = on; saveBloom(on); this.bloomPass.enabled = on; },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
         onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); this.overlays.setTouchSettings(cfg); },
@@ -978,6 +977,7 @@ class Game {
       this.petHidden,
       this.lastSlot(),
       this.touchSettings,
+      this.bloom,
     );
   }
 
@@ -1000,6 +1000,9 @@ class Game {
       this.padSettings = cfg.pad;
       this.pad.setSettings(cfg.pad);
       this.applyQuality(cfg.quality, true);
+      this.bloom = cfg.bloom;
+      saveBloom(cfg.bloom);
+      this.bloomPass.enabled = cfg.bloom;
       this.fast = cfg.fast;
       this.battleUI.setFast(cfg.fast);
       this.overlays.setFast(cfg.fast);
@@ -1455,6 +1458,11 @@ class Game {
         onQuality: (q) => {
           this.applyQuality(q, true);
         },
+        onBloom: (on) => {
+          this.bloom = on;
+          saveBloom(on);
+          this.bloomPass.enabled = on;
+        },
         onFast: (v) => {
           this.fast = v;
           saveFast(v);
@@ -1481,6 +1489,7 @@ class Game {
       this.fast,
       this.petHidden,
       this.touchSettings,
+      this.bloom,
     );
   }
 

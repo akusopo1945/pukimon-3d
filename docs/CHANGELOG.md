@@ -1,3 +1,9 @@
+## v2.15.1 — Eyelid blink realism & calmer graphics quality
+
+- **Eyelid blink (`src/engine/procedural.ts`, `src/main.ts`, `src/engine/battle-scene.ts`, `src/engine/title-scene.ts`):** replaced vertical eye squashing with a sliding body-coloured eyelid + lash line driven by `smoothstep`, `blinkAmount()`, `blinkFromTimer()` and `setCreatureBlink()`. The lid is parked at `y = 100` and `visible = false` by default so `adoptModel()` keeps overworld instancing safe. Open eyes stay unchanged while blinking/squinting reads as a real lid closing.
+- **Calmer High quality & opt-in bloom (`src/main.ts`, `src/ui/settings.ts`, `src/ui/overlays.ts`, `src/i18n.ts`):** bloom + colour grading now run only when explicitly enabled (default off), so High renders directly like Low instead of going through `EffectComposer`. High DPR cap lowered from 2 to 1.5; Low/Medium/High differ by shadows, light budget, weather density and resolution. Added a persistent `Cinematic bloom & grading` toggle in title graphics settings and pause display settings, plus `loadBloom()`/`saveBloom()` and settings export/import support.
+- **PWA:** service worker cache `pukimon3d-v53`; Credits version 2.15.1.
+
 # Changelog
 
 ## v2.15.0 — Procedural modeling, seeded individuals & cel shading

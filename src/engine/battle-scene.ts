@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildTrainer, mat } from './models';
-import { buildProceduralCreature } from './procedural';
+import { buildProceduralCreature, blinkFromTimer, setCreatureBlink } from './procedural';
 import { applyToonLook } from './toon';
 import type { BattleWeather } from '../game/battle';
 import { MOVE_FX, TYPE_FX_COLOR, type MoveFxDef } from './move-fx';
@@ -803,7 +803,7 @@ export class BattleScene {
     }
     const t = this.t;
     this.blinkTimer -= adt;
-    const blink = this.blinkTimer > 0 ? 0.15 : 1;
+    const blink = blinkFromTimer(this.blinkTimer);
     if (this.blinkTimer <= -0.14) this.blinkTimer = 2.2 + Math.random() * 3.2;
 
     if (this.cine) {
@@ -1000,8 +1000,7 @@ export class BattleScene {
       if (side === 'player') g.rotation.y = Math.PI + Math.sin(t * 1.3) * 0.06;
       else g.rotation.y = Math.sin(t * 1.5 + 1) * 0.06;
 
-      const eyes = g.userData.eyes as THREE.Group[] | undefined;
-      if (eyes) for (const e of eyes) e.scale.y = blink;
+      setCreatureBlink(g.userData.eyes as THREE.Group[] | undefined, blink);
       const tail = g.userData.tail as THREE.Group | null | undefined;
       if (tail) tail.rotation.y = Math.sin(t * 3.4 + phase) * 0.32;
       const ears = g.userData.ears as THREE.Group[] | undefined;

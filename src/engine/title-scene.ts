@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildTrainer, mat } from './models';
-import { buildProceduralCreature } from './procedural';
+import { buildProceduralCreature, blinkAmount, setCreatureBlink } from './procedural';
 import { applyToonLook } from './toon';
 
 export class TitleScene {
@@ -150,11 +150,7 @@ export class TitleScene {
     if (tail) tail.rotation.y = Math.sin(this.t * 3.2) * 0.35;
     const ears = this.hero.userData.ears as THREE.Group[] | undefined;
     if (ears) ears.forEach((e, i) => { e.rotation.z = Math.sin(this.t * 2.4 + i) * 0.08; });
-    const eyes = this.hero.userData.eyes as THREE.Group[] | undefined;
-    if (eyes) {
-      const blink = this.t % 3.4 > 3.24 ? 0.12 : 1;
-      for (const e of eyes) e.scale.y = blink;
-    }
+    setCreatureBlink(this.hero.userData.eyes as THREE.Group[] | undefined, blinkAmount(this.t, 3.4));
     const crest = this.hero.userData.crest as THREE.Group | undefined;
     if (crest) {
       crest.rotation.z = Math.sin(this.t * 2.9) * 0.05;

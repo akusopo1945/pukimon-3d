@@ -44,6 +44,16 @@ export function saveQuality(q: GraphicsQuality, explicit = false): void {
   } catch { /* ignore */ }
 }
 
+/** Cinematic bloom + colour grading via post-processing; off by default for crisp, low-latency rendering. */
+export function loadBloom(): boolean {
+  try { return localStorage.getItem('pukimon3d_bloom') === '1'; } catch { /* ignore */ }
+  return false;
+}
+
+export function saveBloom(on: boolean): void {
+  try { localStorage.setItem('pukimon3d_bloom', on ? '1' : '0'); } catch { /* ignore */ }
+}
+
 export interface KeyMap {
   interact: string;
   fish: string;
@@ -313,6 +323,7 @@ export interface ExportedSettings {
   pad: PadSettings;
   touch: TouchSettings;
   quality: GraphicsQuality;
+  bloom: boolean;
   fast: boolean;
   petHidden: boolean;
   hintHidden: boolean;
@@ -327,6 +338,7 @@ export function exportSettings(): string {
     pad: loadPadSettings(),
     touch: loadTouchSettings(),
     quality: loadQuality(),
+    bloom: loadBloom(),
     fast: loadFast(),
     petHidden: loadPetHidden(),
     hintHidden: loadHintHidden(),
@@ -352,6 +364,7 @@ export function importSettings(raw: string): ExportedSettings | null {
       pad: normalizePadSettings(d.pad),
       touch,
       quality,
+      bloom: d.bloom === undefined ? false : !!d.bloom,
       fast: !!d.fast,
       petHidden: !!d.petHidden,
       hintHidden: !!d.hintHidden,
@@ -362,6 +375,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     savePadSettings(out.pad);
     saveTouchSettings(out.touch);
     saveQuality(out.quality, true);
+    saveBloom(out.bloom);
     saveFast(out.fast);
     savePetHidden(out.petHidden);
     saveHintHidden(out.hintHidden);

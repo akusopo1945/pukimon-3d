@@ -142,8 +142,8 @@ function mixColor(a: number, b: number, t: number): number {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** Deterministic layered eyes with iris ring, pupil, twin catchlights and optional brow. */
-function procEyes(g: THREE.Group, x: number, y: number, z: number, size: number, brow: number): THREE.Group[] {
+/** Deterministic layered eyes with iris ring, pupil, twin catchlights and a sliding eyelid. */
+function procEyes(g: THREE.Group, x: number, y: number, z: number, size: number, brow: number, lidColor: number): THREE.Group[] {
   const groups: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
@@ -153,10 +153,62 @@ function procEyes(g: THREE.Group, x: number, y: number, z: number, size: number,
     eye.add(ellip(size * 0.34, 0x16202b, side * -0.018, -0.008, size * 0.28, 0.9, 1.05, 0.35));
     eye.add(ellip(size * 0.16, 0xffffff, side * -0.055, size * 0.2, size * 0.4, 1, 1, 0.6));
     eye.add(ellip(size * 0.08, 0xffffff, side * 0.04, -size * 0.2, size * 0.38, 1, 1, 0.6));
+    // Eyelid parks off-screen by default: adoptModel() copies transforms but ignores visible flags,
+    // so overworld wild creatures never show a lid. setCreatureBlink() lowers it for blink frames.
+    const lid = new THREE.Group();
+    const openY = size * 1.3;
+    const closedY = -size * 0.02;
+    lid.position.y = 100;
+    lid.visible = false;
+    lid.add(ellip(size * 0.92, lidColor, 0, 0, size * 0.02, 1.06, 1.02, 0.58));
+    lid.add(ellip(size * 0.88, 0x16202b, 0, -size * 0.84, size * 0.28, 1.02, 0.09, 0.24));
+    eye.add(lid);
+    eye.userData.lid = lid;
+    eye.userData.openY = openY;
+    eye.userData.closedY = closedY;
     g.add(eye);
     groups.push(eye);
   }
   return groups;
+}
+
+const smoothstep = (v: number): number => {
+  const x = Math.max(0, Math.min(1, v));
+  return x * x * (3 - 2 * x);
+};
+
+/** Natural periodic blink amount: 0 = open, 1 = fully closed (fast close, slightly softer open). */
+export function blinkAmount(t: number, period = 3.1, phase = 0): number {
+  const u = ((t + phase) % period + period) % period;
+  const start = period - 0.17;
+  if (u < start) return 0;
+  if (u < start + 0.065) return smoothstep((u - start) / 0.065);
+  if (u < start + 0.17) return 1 - smoothstep((u - start - 0.065) / 0.105);
+  return 0;
+}
+
+/** Blink amount from a countdown timer (used by the battle scene's randomized blink schedule). */
+export function blinkFromTimer(timer: number, dur = 0.14, close = 0.06): number {
+  if (timer > 0 || timer <= -dur) return 0;
+  const u = -timer;
+  return u < close ? smoothstep(u / close) : 1 - smoothstep((u - close) / (dur - close));
+}
+
+/** Lowers eyelids + lash line over the eyes instead of flattening them into a bar. */
+export function setCreatureBlink(eyes: THREE.Group[] | undefined, k: number): void {
+  if (!eyes) return;
+  const c = Math.max(0, Math.min(1, k));
+  for (const eye of eyes) {
+    const lid = eye.userData.lid as THREE.Group | undefined;
+    if (lid) {
+      const openY = eye.userData.openY as number;
+      const closedY = eye.userData.closedY as number;
+      lid.visible = c > 0.02;
+      lid.position.y = openY + (closedY - openY) * c;
+      lid.scale.y = 0.82 + 0.22 * c;
+    }
+    eye.scale.y = 1 - 0.08 * c;
+  }
 }
 
 function procMouth(g: THREE.Group, y: number, z: number, w: number, dark: number): void {
@@ -336,7 +388,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     g.add(ellip(0.22 * tr.snout, belly, 0, 0.9 * h, 0.74 + 0.03 * tr.snout, 1, 0.75, 0.8));
     g.add(ellip(0.07, dark, 0, 0.94 * h, 0.92 + 0.03 * tr.snout, 1, 0.8, 0.8));
     earGroups = procEars(g, sp.type, accent, 0.22 * h, 1.32 * h, 0.42, tr);
-    eyeGroups = procEyes(g, 0.17 * h, 1.04 * h, 0.78 + 0.02 * tr.snout, 0.115 * tr.eyeSize, accent);
+    eyeGroups = procEyes(g, 0.17 * h, 1.04 * h, 0.78 + 0.02 * tr.snout, 0.115 * tr.eyeSize, accent, body);
     procMouth(g, 0.84 * h, 0.87 + 0.02 * tr.snout, 0.14, dark);
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -360,7 +412,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     g.add(ellip(0.31 * h, body, 0, 1.3 * h, 0.04, 1, 0.96, 0.95));
     g.add(ellip(0.18 * tr.snout, belly, 0, 1.2 * h, 0.24, 1, 0.65, 0.6));
     earGroups = procEars(g, sp.type, accent, 0.2 * h, 1.64 * h, 0.02, tr);
-    eyeGroups = procEyes(g, 0.15 * h, 1.36 * h, 0.28, 0.105 * tr.eyeSize, accent);
+    eyeGroups = procEyes(g, 0.15 * h, 1.36 * h, 0.28, 0.105 * tr.eyeSize, accent, body);
     procMouth(g, 1.16 * h, 0.34, 0.13, dark);
     for (const sx of [-1, 1]) {
       const arm = cap(0.09 * s, 0.2, accent, sx * 0.42 * b, 0.88, 0.02, 0, 0, sx * -0.18);
@@ -375,7 +427,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     g.add(ellip(0.5 * b, body, 0, 0.58, 0, 1, 0.92 * b, 0.95 * s));
     g.add(ellip(0.32 * b, belly, 0, 0.46, 0.3, 1, 0.82, 0.55));
     earGroups = procEars(g, sp.type, accent, 0.28 * h, 1.06 * h, 0, tr);
-    eyeGroups = procEyes(g, 0.19 * h, 0.72 * h, 0.45, 0.12 * tr.eyeSize, accent);
+    eyeGroups = procEyes(g, 0.19 * h, 0.72 * h, 0.45, 0.12 * tr.eyeSize, accent, body);
     procMouth(g, 0.52 * h, 0.5, 0.15, dark);
     for (const sx of [-1, 1]) {
       g.add(ellip(0.17 * b, accent, sx * 0.32 * b, 0.5, 0.38, 0.7, 0.5, 0.5));
