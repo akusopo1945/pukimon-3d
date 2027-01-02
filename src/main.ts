@@ -312,9 +312,9 @@ class Game {
     }
   }
 
-  private applyQuality(q: GraphicsQuality): void {
+  private applyQuality(q: GraphicsQuality, explicit = false): void {
     this.quality = q;
-    saveQuality(q);
+    saveQuality(q, explicit);
     this.renderScale = 1;
     this.fpsAccum = 0;
     this.fpsFrames = 0;
@@ -775,7 +775,7 @@ class Game {
         onA11y: (cfg) => { this.a11y = cfg; saveA11y(cfg); applyA11y(cfg); },
         onKeys: (keys) => { this.keyMap = keys; saveKeys(keys); this.overlays.setKeyHints(keys); },
         onPad: (cfg) => { this.padSettings = cfg; savePadSettings(cfg); this.pad.setSettings(cfg); },
-        onQuality: (q) => { this.applyQuality(q); },
+        onQuality: (q) => { this.applyQuality(q, true); },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
         onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); this.overlays.setTouchSettings(cfg); },
@@ -833,7 +833,7 @@ class Game {
       this.overlays.setKeyHints(cfg.keys);
       this.padSettings = cfg.pad;
       this.pad.setSettings(cfg.pad);
-      this.applyQuality(cfg.quality);
+      this.applyQuality(cfg.quality, true);
       this.fast = cfg.fast;
       this.battleUI.setFast(cfg.fast);
       this.overlays.setFast(cfg.fast);
@@ -1287,7 +1287,7 @@ class Game {
           this.pad.setSettings(cfg);
         },
         onQuality: (q) => {
-          this.applyQuality(q);
+          this.applyQuality(q, true);
         },
         onFast: (v) => {
           this.fast = v;

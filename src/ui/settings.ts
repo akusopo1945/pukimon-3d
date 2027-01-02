@@ -25,15 +25,23 @@ export function detectDefaultQuality(): GraphicsQuality {
 }
 
 export function loadQuality(): GraphicsQuality {
+  const detected = detectDefaultQuality();
   try {
     const q = localStorage.getItem('pukimon3d_gfx');
-    if (q === 'low' || q === 'medium' || q === 'high') return q;
+    const valid = q === 'low' || q === 'medium' || q === 'high';
+    // Values auto-saved by older versions (v2.12 always saved 'high') are not treated as a user choice:
+    // only an explicit Settings pick, a stored 'low', or any value on desktop is kept.
+    const explicit = localStorage.getItem('pukimon3d_gfx_user') === '1';
+    if (valid && (explicit || q === 'low' || detected === 'high')) return q as GraphicsQuality;
   } catch { /* ignore */ }
-  return detectDefaultQuality();
+  return detected;
 }
 
-export function saveQuality(q: GraphicsQuality): void {
-  try { localStorage.setItem('pukimon3d_gfx', q); } catch { /* ignore */ }
+export function saveQuality(q: GraphicsQuality, explicit = false): void {
+  try {
+    localStorage.setItem('pukimon3d_gfx', q);
+    if (explicit) localStorage.setItem('pukimon3d_gfx_user', '1');
+  } catch { /* ignore */ }
 }
 
 export interface KeyMap {
@@ -353,7 +361,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     saveKeys(out.keys);
     savePadSettings(out.pad);
     saveTouchSettings(out.touch);
-    saveQuality(out.quality);
+    saveQuality(out.quality, true);
     saveFast(out.fast);
     savePetHidden(out.petHidden);
     saveHintHidden(out.hintHidden);

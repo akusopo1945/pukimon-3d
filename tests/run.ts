@@ -19,7 +19,7 @@ import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/ac
 import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
 import { clockHour, formatClock, dayTimeForHour, daylightFactor, isNightTime, partOfDay } from '../src/game/time';
 import { ROOM_STYLES, RECIPES, WEATHER_OPTIONS, CLOCK_PRESETS, ALARM_PRESETS, SLEEP_WAKE_HOUR, INN_COST, INN_REST_HOUR, BERRY_TEA_HEAL, BERRY_TEA_FRIENDSHIP, ENERGY_TART_PP, roomStyle, recipeById } from '../src/game/town';
-import { DEFAULT_PAD_BUTTONS, DEFAULT_TOUCH, detectDefaultQuality, exportSettings, importSettings, loadFast, loadPadSettings, loadTouchSettings, normalizeTouchSettings, savePadSettings, saveTouchSettings } from '../src/ui/settings';
+import { DEFAULT_PAD_BUTTONS, DEFAULT_TOUCH, detectDefaultQuality, exportSettings, importSettings, loadFast, loadPadSettings, loadQuality, loadTouchSettings, normalizeTouchSettings, savePadSettings, saveQuality, saveTouchSettings } from '../src/ui/settings';
 
 const store = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -201,6 +201,14 @@ assert(normalizeTouchSettings({ joyDeadzone: 0.01 }).joyDeadzone === 0.05 && nor
 assert(normalizeTouchSettings({ joyX: -3, joyY: 5 }).joyX === 0.08 && normalizeTouchSettings({ joyX: -3, joyY: 5 }).joyY === 0.92, 'joystick anchor clamp');
 assert(normalizeTouchSettings({ lefty: 'yes' as never }).lefty === false && normalizeTouchSettings({ lefty: true }).lefty === true, 'lefty flag');
 assert(['low', 'medium', 'high'].includes(detectDefaultQuality()), 'default quality detection');
+saveQuality('high');
+assert(loadQuality() === detectDefaultQuality(), 'auto-saved quality falls back to the detected tier');
+saveQuality('medium', true);
+assert(loadQuality() === 'medium', 'explicit quality choice is kept');
+store.delete('pukimon3d_gfx_user');
+store.set('pukimon3d_gfx', 'low');
+assert(loadQuality() === 'low', 'stored low quality is kept without marker');
+saveQuality('high', true);
 saveTouchSettings({ opacity: 0.55, size: 'large', hudText: 'compact', vibrate: false, joyMode: 'fixed', joySensitivity: 1.2, joyDeadzone: 0.2, joyX: 0.7, joyY: 0.4, lefty: true });
 const tLoaded = loadTouchSettings();
 assert(tLoaded.opacity === 0.55 && tLoaded.size === 'large' && tLoaded.hudText === 'compact' && tLoaded.vibrate === false, 'touch load roundtrip');
