@@ -5,7 +5,7 @@
 Original browser 3D monster-collecting game inspired by the classic *Pokémon 3D* fan game (pokemon3d.net). Built with Three.js, TypeScript, and Vite. All Pukimon, characters, maps, and names are original creations; no Nintendo / Game Freak / Creatures assets or names are used or shipped.
 
 - **Live demo:** https://pukimon.indo.dev
-- **Version:** 2.14.0
+- **Version:** 2.15.0
 - **Docs:** [PRD](docs/PRD.md) · [Changelog](docs/CHANGELOG.md) · [Workflow](docs/WORKFLOW.md) · [Audit](docs/AUDIT.md) · [RE findings](docs/RE-FINDINGS.md)
 
 ## Run locally
@@ -69,7 +69,8 @@ npm run preview  # serve dist/
 25. **Palmwind Town overhaul (v2.10–v2.11):** Palmwind Hall (Clockkeeper Oren, quest board, trophy wall, weather vane, Inn), clock tower + HUD `Day N · HH:MM`, sleep cutscene, alarm clock, night NPC schedules, home furniture/room styles (Meadow/Sunset/Ocean/Starry), Berry Tea & Energy Tart recipes, Rain/Snow/Auto weather, and clickable HUD party chips opening a **Pukimon Details** card (stats, moves, Set as Lead).
 26. **Mobile core & smoothness (v2.12–v2.13.1):** touch Run toggle, Touch settings tab (opacity, button/HUD size, vibration, joystick Floating/Fixed, deadzone, sensitivity, left-handed), auto quality detection on first run (phones start Low/Medium, desktop High), adaptive resolution, instant `pointerdown` multi-touch, and a fix for auto-walk after battles.
 27. **Performance Pass (v2.14.0):** world instancing (`src/engine/world-batch.ts`), pooled point lights (Town 12 → ≤5), Medium 512 shadows @30 Hz, High adaptive resolution floor 0.75, half-res bloom, 3-map LRU cache, 10 Hz interaction prompt + 30 Hz world render behind menus, and DOM-write caches.
-28. **Stability & internal modals:** WebGL startup retries safer renderer options (antialias off, low-power) and shows a localized reload screen instead of crashing when context creation fails; context loss pauses rendering and recovers on restore. Copy/paste of save/settings JSON and nickname entry use internal modals (clipboard buttons, gamepad-navigable) — no native `window.prompt`.
+28. **Procedural modeling & cel shading (v2.15.0):** `src/engine/procedural.ts` synthesises every Pukimon from a deterministic anatomy grammar (species stats, type, evolution stage + individual seed) using 5 shared unit primitives (`CAPSULE`, `OCTA`, `TORUS`, `DISC`, `DROP`) that stay fully compatible with the world `Instancer` — spots/stripes/patches/runes surface markings, type-specific ears/tails/crests, evolution halos, shiny prism sparkles, and living crest flutter. Wild Pukimon vary per tile; caught Pukimon keep their unique look via `uid` across the overworld follower and battle. Battle & title hero models use 3-band `MeshToonMaterial` + normal-pushed inverted-hull outlines (`src/engine/toon.ts`), with zero extra draw calls in the overworld.
+29. **Stability & internal modals:** WebGL startup retries safer renderer options (antialias off, low-power) and shows a localized reload screen instead of crashing when context creation fails; context loss pauses rendering and recovers on restore. Copy/paste of save/settings JSON and nickname entry use internal modals (clipboard buttons, gamepad-navigable) — no native `window.prompt`.
 
 ## Content
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.15.0 — Procedural modeling, seeded individuals & cel shading
+
+- **Procedural anatomy grammar (`src/engine/procedural.ts`):** `buildProceduralCreature(speciesId, shiny?, seed?)` synthesises all 26 species from deterministic traits derived from `SPECIES` stats, type, evolution stage and an optional individual seed (FNV-1a + mulberry32). Traits drive head/body proportions, ear length & tilt, tail curl, crest style/count and surface pattern; every part is a tagged unit-primitive mesh so `Instancer` buckets stay shared.
+- **Instancer-native primitive library (`src/engine/models.ts`):** added `UNIT_CAPSULE`, `UNIT_OCTA`, `UNIT_TORUS`, `UNIT_DISC`, `UNIT_DROP` (lathe teardrop) and extended `geoKey()` with radial/tubular/cap/detail/point-count fields. Richer anatomy costs no extra draw calls per creature (≤10 buckets per model, regression-tested).
+- **Surface & silhouette detail:** projected spots/stripes/patches/runes on body ellipsoids, layered eyes with iris ring + twin catchlights, type-specific ears/tails/crests, evolution halo ring, shiny orbiting prism sparkles. `userData.eyes/ears/tail` contracts preserved for existing animations; new `crest` and `sparkles` pivots gently animate on the follower, battle and title hero.
+- **Seeded individual variation:** wild Pukimon use a stable tile+slot seed (`src/engine/world.ts`); caught Pukimon pass `uid` from `src/main.ts` into the overworld follower and battle scene (`setCombatants`/`setPlayerSpecies`/`setEnemySpecies` accept an optional `seed` argument), so an individual keeps its markings everywhere.
+- **Cel shading & outlines (`src/engine/toon.ts`):** battle & title hero models (creatures + trainers) use 3-band `MeshToonMaterial` (`NearestFilter` gradient) plus normal-pushed inverted-hull outlines; tiny detail parts skip the shell to avoid visual noise. Overworld instanced PBR path is untouched.
+- **Tests / PWA:** regression assertions for all 26 species' contracts, seed determinism/variation, shiny sparkles, evolution stages, bucket budget, root transforms, toon gradient and outline shells. Credits version 2.15.0; service worker cache `pukimon3d-v52`.
+
 ## v2.14.0 Hotfixes — startup crash & missing NPC bodies
 
 - **Startup crash (`src/main.ts`, commit `3801854`):** `Game` calls `applyQuality()` once in its constructor before the sun `DirectionalLight` is created, so the new `applySunShadow()` helper hit `this.sun.shadow` while `this.sun` was still `undefined` (`Uncaught TypeError: Cannot read properties of undefined (reading 'shadow')`). Added an early `if (!this.sun) return;` guard; the constructor re-calls `applySunShadow()` right after creating the sun, so per-tier shadow settings still apply.
