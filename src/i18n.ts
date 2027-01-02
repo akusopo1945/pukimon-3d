@@ -33,6 +33,7 @@ export function setLang(l: Lang): void {
 
 const ID: Record<string, string> = {
   'OLD-SCHOOL MONSTER COLLECTING IN A BLOCKY 3D WORLD': 'PETUALANGAN MONSTER JADUL DI DUNIA 3D KOTAK-KOTAK',
+  'Press SPACE or click anywhere to continue': 'Tekan SPASI atau klik di mana saja untuk lanjut',
   'Continue': 'Lanjut',
   'New Game': 'Game Baru',
   'Load Game': 'Muat Game',
@@ -683,6 +684,7 @@ const ID: Record<string, string> = {
 
 const JV: Record<string, string> = {
   'OLD-SCHOOL MONSTER COLLECTING IN A BLOCKY 3D WORLD': 'NANGKEP MONSTER JADUL NING DUNYA 3D KOTAK-KOTAK, OJO NGELU, COK',
+  'Press SPACE or click anywhere to continue': 'Pencet SPASI utawa klik nang endi wae ben lanjut, cok',
   'Continue': 'Lanjut, cak',
   'New Game': 'Game Anyar',
   'Load Game': 'Buka Game',

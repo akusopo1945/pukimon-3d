@@ -155,6 +155,33 @@ export class Overlays {
     this.npcTags.innerHTML = tags.map((t) => `<div class="npc-tag" style="left:${t.x.toFixed(1)}px;top:${t.y.toFixed(1)}px">${t.marker ? `<span class="npc-marker">${t.marker}</span>` : ''}<span class="npc-name">${t.name}</span></div>`).join('');
   }
 
+  showPressStart(onStart: () => void): void {
+    const el = document.createElement('div');
+    el.className = 'overlay press-start-overlay';
+    el.innerHTML = `
+      <div class="press-start">
+        <div class="title-logo"><h1>PUKIMON <span>3D</span></h1><p>${t('OLD-SCHOOL MONSTER COLLECTING IN A BLOCKY 3D WORLD')}</p></div>
+        <button class="btn press-start-btn" data-start>${t('Press SPACE or click anywhere to continue')}</button>
+        <div class="sub press-start-hint">${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</div>
+      </div>`;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('keydown', onKey, true);
+      el.remove();
+      onStart();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      finish();
+    };
+    window.addEventListener('keydown', onKey, true);
+    el.addEventListener('pointerdown', finish);
+    this.root.append(el);
+  }
+
   private tabsHtml(active: string, tabs: [string, string][]): string {
     return `<div class="tab-bar" style="--tabs:${tabs.length}" role="tablist">${tabs.map(([id, label]) =>
       `<button class="btn alt tab-btn ${id === active ? 'active' : ''}" data-tab="${id}" role="tab" aria-selected="${id === active}">${t(label)}</button>`).join('')}</div>`;
@@ -308,7 +335,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.7.0' })}</p>
+              <p>${t('Version {v}', { v: '2.7.1' })}</p>
             </div>
           </div>`;
       }

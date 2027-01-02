@@ -282,7 +282,10 @@ class Game {
     this.bindEvents();
     this.audio.startMusic('title');
     this.loadWorld('town');
-    this.showTitle();
+    this.overlays.showPressStart(() => {
+      this.audio.unlock();
+      this.showTitle();
+    });
     this.animate();
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       void navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.7.1 — Press-start splash gate
+
+- **Startup (`src/ui/overlays.ts`, `src/main.ts`, `src/style.css`):** added a centered "Press SPACE or click anywhere to continue" gate before the Main Menu; any key or pointer click dismisses it and calls `audio.unlock()` so title BGM starts reliably. Main Menu itself stays centered.
+- **i18n / PWA:** new prompt string in EN/ID/JV + regression key in `tests/run.ts`; Credits version 2.7.1; service worker cache `pukimon3d-v38`.
+
 ## v2.7.0 — No-scroll tabbed menus
 
 - **Main menu (`src/ui/overlays.ts`, `src/style.css`):** compact logo + 2-column button grid with a full-width primary Continue/New Game, quick EN/ID/JV language toggle, no subtitles or bottom footer. Load/New Game now shows 3 side-by-side slot cards.
