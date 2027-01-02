@@ -274,7 +274,9 @@ export class PartSet {
         this.tmp.multiplyMatrices(p.pivot.matrixWorld, p.local);
         inst.setRaw(p.ref.b, p.ref.i, this.tmp);
       } else {
-        inst.setRaw(p.ref.b, p.ref.i, p.local);
+        // Root-level parts still inherit the model root's position, rotation and scale.
+        this.tmp.multiplyMatrices(this.root.matrixWorld, p.local);
+        inst.setRaw(p.ref.b, p.ref.i, this.tmp);
       }
     }
   }

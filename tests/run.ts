@@ -504,6 +504,15 @@ townWorld.setLightBudget(2);
 assert(townWorld.activeLights() <= 2, 'point light budget respected');
 townWorld.update(1 / 60, true, 12.5, 16, { outfit: 1 });
 assert(townWorld.activeLights() <= 2, 'point light budget respected after focus');
+// Adopted NPC root-level parts must inherit the model root's position / rotation / scale.
+const rt = (townWorld as unknown as { npcRuntimes: { x: number; z: number; ps: { parts: { ref: { b: number; i: number }; pivot: unknown }[] } }[] }).npcRuntimes[0];
+const rootPart = rt.ps.parts.find((p) => p.pivot === null);
+assert(!!rootPart, 'NPC has root-level parts');
+const rp = rootPart!.ref;
+const rMat = townWorld.inst.buckets[rp.b].mesh.instanceMatrix.array as Float32Array;
+const rx = rMat[rp.i * 16 + 12];
+const rz = rMat[rp.i * 16 + 14];
+assert(Math.hypot(rx - rt.x, rz - rt.z) < 1.5, 'NPC root part follows NPC position: ' + rx.toFixed(2) + ',' + rz.toFixed(2) + ' vs ' + rt.x + ',' + rt.z);
 townWorld.dispose();
 
 const inst = new Instancer(new THREE.Group());
