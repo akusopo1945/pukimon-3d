@@ -36,15 +36,15 @@ npm run preview  # serve dist/
 | `N` | Mute / unmute music & SFX |
 | Menu | Music/SFX toggles + volume, Outfit, graphics quality, fast text, hide follower (Pukimon in bag), accessibility, key remap, 3 save slots, Export/Import, Medals |
 | Fullscreen | Auto-enters on New Game/Continue/starter pick; HUD top-right button toggles |
-| Touch | Virtual joystick + Interact/Fish/Bag/Pet buttons on coarse-pointer devices; Menu and Fullscreen buttons top-right |
+| Touch | Floating (spawn under thumb) or Fixed virtual joystick with deadzone/sensitivity/left-handed options, Run toggle + Interact/Fish/Bag/Pet buttons on coarse-pointer devices; adjustable opacity, button/HUD size; Menu and Fullscreen buttons top-right |
 | `M` or `Esc` | Pause menu (party, bag, box, journal, save, accessibility & key remap) |
 | `Enter` / `Space` / click | Advance battle and dialog messages |
 
 ## Gameplay loop
 
 1. Choose your trainer (**Loki**, chibi silver-haired red Meadow look, or **Ush**, the matching male trainer), then pick a starter: **Emberkit** (Fire), **Tidepup** (Water), or **Leafling** (Grass). Outfit colors remain switchable in the Pause Menu.
-2. Explore **5 regions** and **15 maps**: Palmwind Town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ Stillwater Pond ↔ Route 29, plus Frostpeak east of Tidal Shore. Cross-region gates play a fade-to-black cutscene, a real render-progress loading screen, and a region title card.
-3. Big regions are 64×64 tiles, rendered in 32×32 chunks with `InstancedMesh` for low draw calls. The world runs a 4-minute day/night cycle.
+2. Explore **5 regions** and **16 maps**: Palmwind Town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ Stillwater Pond ↔ Route 29, plus Frostpeak east of Tidal Shore. Cross-region gates play a fade-to-black cutscene, a real render-progress loading screen, and a region title card.
+3. Big regions are 64×64 tiles. The entire world (terrain, props, landmarks, NPCs, wild Pukimon, animated details) is batched into shared `InstancedMesh` buckets by geometry × white material template × shadow flags with per-instance colour, so a town that used 444 meshes now draws in ~27 calls. Real-time point lights are pooled to the nearest 2–5 sites based on quality. The world runs a 4-minute day/night cycle.
 4. Walk in tall grass for wild encounters. Weaken a Pukimon and throw a **Puki Orb** or **Great Orb** to catch it; party holds up to 6, extra catches and hatched eggs go to the unlimited **Puki Box** (HUD shows `Party x/6 · Box n`; move Box → party in the Pause Menu).
 5. Battle wild Pukimon, route/region trainers, four region Wardens (Fern, Ignis, Coral, Bora), cave keepers/guards and three Deep Wardens in turn-based combat with type effectiveness, potions, switching, XP, level-ups, evolution at Lv.7, and coin drops.
 6. Heal at the Puki Center (Nurse Lila) or Home (Mom); buy items from Shopkeeper Mira in town; track goals in the Journal (`J`).
@@ -66,7 +66,10 @@ npm run preview  # serve dist/
 22. **Shop & economy balance:** Shopkeeper Mira sells Puki Orbs (100), Great Orbs (300), Potions (150), Berries (80), Power Bands (600), Guard Shells (600) and the Puki Bike (1500). Wild wins give 12 coins per enemy level (+25 with Pickup), trainer battles give 1.5× XP, rematch coin bonuses cap at 3×, and the Battle Tower / side quests / daily minigame pay more to match the added sinks.
 23. **Mobile & fullscreen:** starting a New Game or Continue enters fullscreen automatically (Fullscreen API with webkit fallback; HUD has a fullscreen toggle button). Coarse-pointer devices get a redesigned virtual gamepad — large analog stick on the left, primary Interact button plus Fish/Bag/Pet arc on the right, duplicate Menu/Hint buttons removed — compact horizontal party chips, safe-area-aware HUD/dialogs/battle cards, touch controls hidden during dialogs, pinch-to-zoom camera, and larger mobile menus/buttons. `viewport-fit=cover` supports notched screens.
 24. **Gamepad support:** plug in a standard controller (D-pad/left stick to move and navigate menus, right stick to orbit the camera, A confirm/interact, B back/bag, X fish/advance, Y hint, LB journal, Select/Back map, Start menu). Menus, starter pick, dialog, battle and fishing timing all work with the pad via spatial focus highlighting. While a gamepad is connected, mobile touch controls are hidden automatically for a clean full-screen view. Settings → Controls lets you pick the active controller, toggle rumble (hits, crits, captures, encounters), tune stick deadzone and remap all gamepad actions; settings export/import includes pad config.
-25. **Stability & internal modals:** WebGL startup retries safer renderer options (antialias off, low-power) and shows a localized reload screen instead of crashing when context creation fails; context loss pauses rendering and recovers on restore. Copy/paste of save/settings JSON and nickname entry use internal modals (clipboard buttons, gamepad-navigable) — no native `window.prompt`.
+25. **Palmwind Town overhaul (v2.10–v2.11):** Palmwind Hall (Clockkeeper Oren, quest board, trophy wall, weather vane, Inn), clock tower + HUD `Day N · HH:MM`, sleep cutscene, alarm clock, night NPC schedules, home furniture/room styles (Meadow/Sunset/Ocean/Starry), Berry Tea & Energy Tart recipes, Rain/Snow/Auto weather, and clickable HUD party chips opening a **Pukimon Details** card (stats, moves, Set as Lead).
+26. **Mobile core & smoothness (v2.12–v2.13.1):** touch Run toggle, Touch settings tab (opacity, button/HUD size, vibration, joystick Floating/Fixed, deadzone, sensitivity, left-handed), auto quality detection on first run (phones start Low/Medium, desktop High), adaptive resolution, instant `pointerdown` multi-touch, and a fix for auto-walk after battles.
+27. **Performance Pass (v2.14.0):** world instancing (`src/engine/world-batch.ts`), pooled point lights (Town 12 → ≤5), Medium 512 shadows @30 Hz, High adaptive resolution floor 0.75, half-res bloom, 3-map LRU cache, 10 Hz interaction prompt + 30 Hz world render behind menus, and DOM-write caches.
+28. **Stability & internal modals:** WebGL startup retries safer renderer options (antialias off, low-power) and shows a localized reload screen instead of crashing when context creation fails; context loss pauses rendering and recovers on restore. Copy/paste of save/settings JSON and nickname entry use internal modals (clipboard buttons, gamepad-navigable) — no native `window.prompt`.
 
 ## Content
 
@@ -78,7 +81,7 @@ npm run preview  # serve dist/
 - **Quests & medals:** 11 side quests (Journal) and 10 achievements/medals; 3 medals unlock the Propeller Hat.
 - **Not yet realized:** trading/link battles, online accounts/cloud saves, global leaderboards, and other roadmap items are listed in [docs/AUDIT.md](docs/AUDIT.md).
 - **Automated tests:** `npm test` runs `tests/run.ts` (map/dungeon validation, i18n, save/export, settings/pad config, battle logic, PWA assets); CI runs it before build.
-- **Maps (15):** 5 small Palmwind maps + 4 generated 64×64 regions (Mosswood, Ember Ridge, Tidal Shore, Frostpeak) with landmarks, trainers, wardens, signs, shrines and encounter tables + 6 cave dungeon floors (Mossy Cave, Mossy Cave B2, Ember Mine, Ember Mine B2, Frost Hollow, Frost Hollow B2).
+- **Maps (16):** 5 small Palmwind maps + 4 generated 64×64 regions (Mosswood, Ember Ridge, Tidal Shore, Frostpeak) with landmarks, trainers, wardens, signs, shrines and encounter tables + 6 cave dungeon floors (Mossy Cave, Mossy Cave B2, Ember Mine, Ember Mine B2, Frost Hollow, Frost Hollow B2).
 - **Items:** Puki Orb (100 coins), Great Orb (300, ×1.6 catch), Potion (150, +30 HP), Berry (+20 HP, or held to auto-heal below 1/3 HP), Power Band (+15% atk), Guard Shell (+15% def), Evolution Stone (instant evolution), Puki Bike (1500, parks beside Home; mount/dismount with E for faster travel + fewer encounters). Hidden sparkles on every map and in caves give bonus orbs, potions, coins, and gear.
 - **Visual & animation overhaul (v0.8.0):** post-processing pipeline (bloom, color grading, vignette) with Low/Medium/High graphics quality; animated 3D title diorama with starter, trainer and clouds; living world (waving flags, chimney smoke, butterflies, circling birds, night fireflies, pulsing lava, flickering cave torches, rotating lighthouse beam, wild Pukimon wandering in tall grass); procedural character animation (tail wag, ear twitch, breathing, blinking, trainer arm swing/run lean, throw pose); battle cinematics (per-biome 3D arenas, 3D weather particles, projectile arcs, electric bolts, impact rings, crit zoom, hit-stop, dynamic camera); expressive SVG portraits (hurt/happy/faint), battle HUD slide-ins, typewriter battle/dialog text, iris region transitions, animated title card, confetti, HP low pulse, dynamic FOV on sprint; reduces motion and respects accessibility settings.
 - **Gameplay depth (v0.7.0):** trainer sightline auto-challenges; rematch scaling (+2 levels per rematch, capped 40, scaled rewards); 11 side quests claimed from Quest Clerk Rani; 6 cave floors across 3 dungeons (Mossy Cave, Ember Mine, Frost Hollow) with dark lighting/fog, keepers/guards, Deep Wardens, and guide NPCs; held items and Evolution Stone; accessibility settings (reduce motion, large text, high contrast) and remappable action keys persisted in localStorage; dynamic HUD key hints.
@@ -116,10 +119,11 @@ src/
     economy.ts            shared shop prices, coin/XP/relearn constants
     tower.ts              Battle Tower teams, rewards, local top-5 board
   engine/
-    models.ts             rounded procedural Pukimon + customizable trainer meshes
+    models.ts             rounded procedural Pukimon + customizable trainer meshes, shared unit geometries & material cache
     sky.ts                gradient sky dome, stars, drifting clouds
     title-scene.ts        animated 3D title diorama
-    world.ts              tile map -> chunked InstancedMesh scene, collision, NPC meshes
+    world-batch.ts        Instancer (growable InstancedMesh buckets, per-instance colour, free-list), PartSet/adoptModel (instanced animated NPC/wild models via pivot trees)
+    world.ts              tile map -> instanced world, pooled point lights, collision, NPC AI & animations
     battle-scene.ts       battle arena scene + animations, shake, particle bursts
     weather.ts            region-themed particle weather system
   ui/

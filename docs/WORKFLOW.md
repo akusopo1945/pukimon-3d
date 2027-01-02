@@ -70,6 +70,6 @@ tmux kill-session -t pukimon-web
 
 ## 7. Transition & rendering notes
 
-- Cross-region warps call `Game.transitionToRegion`: fade → `World.buildAsync` with progress callback → title card → fade in. Same-region warps call `enterWorld` synchronously.
-- `World` stores instances in chunked buckets (`32×32`) keyed by geometry/color/material; `dispose()` releases instanced buffers when switching maps.
+- Cross-region warps call `Game.transitionToRegion`: fade → `World.buildAsync` with progress callback (or an instant LRU cache hit) → title card → fade in. Same-region warps call `enterWorld` synchronously.
+- `World` batches every static and small-animated part through `Instancer` (`src/engine/world-batch.ts`): growable `InstancedMesh` buckets keyed by geometry × white material template × shadow flags, per-instance colour, slot free-list and dirty-flag uploads; `PartSet`/`adoptModel` mirror group hierarchies so NPC/wild animations drive instanced parts. Real-time point lights come from a 5-light pool assigned to the nearest lamp/torch sites. `dispose()` releases instanced buffers; up to 3 finished `World`s stay in an LRU cache (`Game.worldCache`).
 - Day/night is computed in `Game.applyEnvironment()` from `dayTime` (0..1, 4-minute cycle) and the map's region palette.

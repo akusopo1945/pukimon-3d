@@ -131,7 +131,7 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 
 - **Regions:** 4 regions (`palmwind`, `mosswood`, `ember`, `tidal`) with palettes, sky/fog, taglines. Region loop: town ↔ Mosswood ↔ Ember Ridge ↔ Tidal Shore ↔ pond ↔ route ↔ town.
 - **Big maps:** generated 64×64 tile maps with carved paths, ponds/lava/ocean, tree/rock/grass scatter, reserved NPC/sign clearings, and seeded deterministic layout. Validated with BFS reachability.
-- **Chunked renderer:** 32×32 chunks, one `InstancedMesh` per tile-type bucket, frustum culling per chunk, shared materials/geometries, `dispose()` on map unload.
+- **Instanced renderer (updated in v2.14.0):** originally 32×32 chunk buckets; now the whole world is batched by `Instancer` (`src/engine/world-batch.ts`) into growable `InstancedMesh` buckets keyed by geometry × white material template × shadow flags with per-instance colour, a free-list and dirty uploads; `PartSet`/`adoptModel` keep animated NPCs/wild Pukimon instanced; `dispose()` on eviction, 3-entry LRU cache in `Game`.
 - **Cinematics:** `Cinematics` overlay with fade-to-black, loading screen showing real progress from `World.buildAsync` (4 rows per frame → finalize → warm-up, minimum 1.2s), skippable region title card, fade-in. Same-region warps stay instant.
 - **Day/night:** 4-minute cycle blending region sky/fog/sun/hemisphere lights; persisted in save; interiors stay fixed.
 - **Economy & items:** coins from battles/trainers; shop (Orb 100, Great Orb 300, Potion 150); Great Orb ×1.6 catch multiplier.
@@ -338,7 +338,7 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 - **PWA icons:** generated `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png` (full-bleed maskable, content in safe zone); manifest lists PNG + maskable icons; `apple-touch-icon` uses PNG; SW precaches all icons.
 - **i18n:** 4 clipboard fallback `window.prompt` labels translated in ID/JV.
 - **Tests/CI:** `tests/run.ts` bundled by rolldown and run via `npm test`; covers maps/warps/signs, dungeons, content counts, economy/tower/quests/achievements, save/backup/export, settings/i18n parity, battle/friendship/weather/capture/sturdy, bike model, PWA manifest/icons/SW. GitHub Actions runs `npm test` before build.
-- **Docs/PWA:** service worker cache `pukimon3d-v32`; version 2.4.0.
+- **Docs/PWA (at v2.4.0):** service worker cache `pukimon3d-v32`; version 2.4.0.
 
 ## 5.36 Gamepad polish, internal modals & WebGL resilience (v2.5.0)
 
@@ -348,6 +348,14 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 - **Gamepad settings UI (`src/ui/overlays.ts`):** shared `padSettingsHtml()` rendered in Title → Settings → Controls and Pause Menu → Accessibility & Controls: controller select (Auto + connected pads), Rumble checkbox, deadzone range with live %, and 8 action remap selects. Callbacks `onPad` persist and reconfigure tracker live.
 - **Internal modals:** `showCopyModal(title, text)` shows readonly textarea + Copy (clipboard API with `execCommand` fallback) + Done; `promptTextarea(title, placeholder)` shows textarea + Cancel/Paste/OK (clipboard readText with manual fallback). All four `window.prompt` fallbacks removed from `src/main.ts`; `activateFocused()` supports textarea via `[data-ok]`, and readonly fields are skipped in focus navigation.
 - **Tests/docs/PWA:** `tests/run.ts` covers pad defaults/export/import and new i18n keys; service worker cache `pukimon3d-v33`; version 2.5.0.
+
+## 5.37 Town overhaul, mobile polish & Performance Pass (v2.10.0–v2.14.0)
+
+- **Palmwind Town & QoL (v2.10–v2.11):** `src/game/time.ts` (`clockHour`, `dayTimeForHour`, `daylightFactor`, `isNightTime`, `partOfDay`, 4-minute day/night cycle with `dayTime 0 = 06:00`), `src/game/town.ts` (`ROOM_STYLES` Meadow/Sunset/Ocean/Starry, `RECIPES`, `CLOCK_PRESETS`, `ALARM_PRESETS`, `WEATHER_OPTIONS`, `INN_COST 40`), new `hall` map (Clockkeeper Oren, quest board, trophy wall, weather vane, Inn) and expanded `home` with bed/alarm/kitchen/wardrobe props; HUD `Day N · HH:MM`, sleep cutscene, daily minigame reset by `dayCount`, night NPC spots, room cosmetics, Rain/Snow/Auto weather, animated clock tower/flags/smoke; clickable HUD party chips → **Pukimon Details** card with Set as Lead.
+- **Mobile core & smoothness (v2.12–v2.13.1):** `TouchSettings` (opacity 25–100%, button size S/M/L, HUD text scale, vibration, Floating/Fixed joystick, deadzone, sensitivity, left-handed, drag-to-move layout preview) persisted in `pukimon3d_touch` and included in export/import; touch Run toggle in the action arc; `detectDefaultQuality()` in `src/ui/settings.ts` picks Low/Medium on phones and High on desktop, with explicit picks tracked via `pukimon3d_gfx_user`; Low/Medium bypass the composer, `Weather.setDensity(frac)` scales particles, adaptive resolution scales `renderScale`; `pointerdown` touch buttons and ~10 Hz NPC name tags; auto-walk-after-battle fix (input authority + `releaseJoystick()` + window safety listeners).
+- **Performance Pass (v2.14.0):** `src/engine/world-batch.ts` (`Instancer`, `PartSet`, `adoptModel`, `pivotNode`) batches the world into shared `InstancedMesh` buckets (Town 444 → 27 meshes, 107 → 27 materials, 289 → 9 casters; region maps 13–18 meshes), with shared vertex hooks for grass sway / water ripple, dirty-buffer uploads and free-list slot recycling. Pooled point lights (`LIGHT_POOL = 5`, Low 2 / Medium 3 / High 5) replace 12 town lights, re-picked when the player crosses half a tile while lamp bodies remain emissive. `Game.applySunShadow()` sets High 1024/±16, Medium 512/±12 @30 Hz shadows, Low 256; half-res bloom; adaptive resolution on High (floor 0.75); desktop `powerPreference: 'high-performance'`; 3-entry LRU `worldCache`; `applyEnvironment()` once per game minute; `findTarget()`/prompt at 10 Hz; `setPrompt`/`positionEmote` DOM caches; 30 Hz world render behind menus/dialogs; player shirt materials cloned so outfit swaps never tint shared world materials.
+- **Hotfixes:** `applySunShadow()` guards `this.sun` during constructor quality init (`3801854`); `PartSet.flush()` multiplies `root.matrixWorld × local` for root-level model parts so NPC/wild bodies follow their root pivot (`71964f3`).
+- **Tests/docs/PWA:** instancing, free-list, pooled-light budget and NPC-root-part assertions in `tests/run.ts`; service worker cache `pukimon3d-v51`; version 2.14.0.
 
 ## 7. Technical architecture
 
@@ -371,4 +379,5 @@ Other service NPCs: Mom (heal), Breeder Nia (nursery), Nurse Lila (heal), Aide J
 - **Partial mechanisms:** storage is local-only (manual `.puki`/JSON export/import); everything else from the previous partial list is resolved.
 - **Resolved in v2.4.0:** friendship Bond bonus; Frostpeak in `explore4` + `warden_trio` + new `guardian_frost` quest; PNG/maskable PWA icons; prompt fallback i18n; committed `tests/run.ts` + `npm test` + CI.
 - **Resolved in v2.5.0:** WebGL startup fallback + context-loss recovery; gamepad rumble, controller selection, deadzone and button remap with settings UI/export; internal copy/paste modals replacing `window.prompt`.
+- **Resolved in v2.10.0–v2.14.0:** Palmwind Town overhaul & living clock, clickable party chips, mobile touch/quality polish, and the Performance Pass (instancing, pooled lights, map LRU, shadow/render throttling).
 - Full evidence, file references and prioritized gaps: [AUDIT.md](AUDIT.md).

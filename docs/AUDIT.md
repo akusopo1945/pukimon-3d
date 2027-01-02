@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.14.0
+# Audit Implementasi — PUKIMON 3D v2.14.0 (hotfix)
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.14.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.14.0 hotfix)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -32,8 +32,9 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.12.0 | Paket inti mobile: tombol **Run** toggle di kanan-atas bawah Menu (hanya perangkat sentuh), tab **Settings → Touch** (transparansi tombol 25–100%, ukuran tombol S/M/L, ukuran teks HUD Compact/Normal/Large, getaran), ikut export/import settings | `src/ui/settings.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 | Penambahan v2.13.0 | **Mobile Smooth**: deteksi kualitas otomatis (HP lemah → Low, perangkat sentuh lain → Medium, desktop → High; nilai `high` auto-save versi lama diabaikan di HP kecuali dipilih eksplisit di Settings → Graphics), tier Low/Medium render langsung tanpa composer + bayangan Basic + partikel cuaca 50%/75%, resolusi adaptif berbasis FPS, tombol sentuh fire di `pointerdown` (multi-touch instan, tanpa tap-highlight/zoom), tuas analog **Floating** (default, muncul di bawah jempol) / **Fixed** dengan deadzone, sensitivitas, pratinjau geser + Reset, mode **Left-handed**, tombol **Run** dipindah ke gugus tombol aksi kanan, tag NPC di-throttle ~10 Hz | `src/main.ts`, `src/ui/overlays.ts`, `src/ui/settings.ts`, `src/engine/weather.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 | Perbaikan v2.13.1 | Karakter berjalan sendiri setelah battle/dialog di mobile: `Game.animate()` mengosongkan `touchMove` setiap frame saat `mode !== 'world'`, `startBattle()` mengosongkan `touchMove`, `Overlays.hideHud()` melepas tuas yang sedang aktif sebelum HUD dihapus, `showDialog()` melepas tuas saat `.dialog-open`, ditambah listener jendela `pointerup`/`pointercancel`/`blur`/`visibilitychange` sebagai pengaman | `src/main.ts`, `src/ui/overlays.ts` |
-
 | Optimasi v2.14.0 | **Performance Pass** untuk desktop & mobile: `Instancer` + `PartSet`/`adoptModel` menggabungkan seluruh world ke bucket `InstancedMesh` (Town 444 → 27 mesh, 12 → ≤5 PointLight yang dipool mengikuti posisi pemain, NPC/wild/animasi tetap berjalan lewat pivot tree), bayangan Medium 512/±12 @30 Hz, resolusi adaptif High (floor 0.75), bloom setengah resolusi, LRU 3 peta, prompt/target 10 Hz, render world 30 Hz di balik menu, cache DOM `setPrompt`/`positionEmote` | `src/engine/world-batch.ts`, `src/engine/world.ts`, `src/engine/models.ts`, `src/main.ts`, `src/ui/overlays.ts` |
+| Hotfix v2.14.0 (`3801854`) | Error startup `Cannot read properties of undefined (reading 'shadow')`: `applyQuality()` dipanggil di constructor sebelum `this.sun` dibuat; `applySunShadow()` kini di-guard `if (!this.sun) return;` dan dipanggil ulang setelah sun dibuat | `src/main.ts` |
+| Hotfix v2.14.0 (`71964f3`) | Badan NPC/Pukimon liar hilang setelah instancing: bagian root-level (`pivot = null`) ditulis tanpa `root.matrixWorld` sehingga menumpuk di origin; `PartSet.flush()` kini mengalikan `root.matrixWorld × local`, plus assertion regresi di `tests/run.ts` | `src/engine/world-batch.ts`, `tests/run.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

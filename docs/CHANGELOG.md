@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.14.0 Hotfixes — startup crash & missing NPC bodies
+
+- **Startup crash (`src/main.ts`, commit `3801854`):** `Game` calls `applyQuality()` once in its constructor before the sun `DirectionalLight` is created, so the new `applySunShadow()` helper hit `this.sun.shadow` while `this.sun` was still `undefined` (`Uncaught TypeError: Cannot read properties of undefined (reading 'shadow')`). Added an early `if (!this.sun) return;` guard; the constructor re-calls `applySunShadow()` right after creating the sun, so per-tier shadow settings still apply.
+- **Invisible NPC / wild bodies (`src/engine/world-batch.ts`, commit `71964f3`):** `adoptModel()` attaches parts of the model root with `pivot = null` (torso, head, hair, hat, belt, backpack…). `PartSet.flush()` wrote `p.local` directly for those parts, omitting the model root's position, rotation and scale, so they piled up at world origin `(0, y, 0)` while only limb parts under child pivots followed the NPC. Root-level parts now compute `root.matrixWorld × local`. Added a regression assertion in `tests/run.ts` verifying a root-level NPC part's instance matrix stays within 1.5 tiles of the runtime NPC position.
+
 ## v2.14.0 — Performance Pass: instanced world, pooled lights, cached maps & smoother frames
 
 - **World instancing (`src/engine/world-batch.ts`, `src/engine/world.ts`, `src/engine/models.ts`):** new `Instancer` batches every static and small-animated world part (terrain, props, landmarks, NPCs, wild Pukimon, garden plots, pickups, flags, smoke, butterflies, birds, clock hands) into growable `InstancedMesh` buckets keyed by geometry × material template × shadow flags, with per-instance colour, a slot free-list and dirty-buffer uploads. Town collapsed from **444 meshes / 107 materials / 289 shadow casters** down to **27 meshes / 27 materials / 9 shadow casters** (~3,100 instances); the big region maps dropped from 300–380 meshes to **13–18 meshes** while keeping 11k–15k instances. Grass sway, water ripple and lava glow are shared vertex/material hooks on the bucket materials. `flatShading: false` on `mat()` gives faceted shapes smoother shading without extra geometry.
