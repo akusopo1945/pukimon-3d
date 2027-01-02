@@ -8,7 +8,7 @@ export interface NpcDef {
   z: number;
   color: number;
   dialog: string[];
-  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest' | 'tower' | 'breed' | 'relearner' | 'legend';
+  kind?: 'heal' | 'gift' | 'shop' | 'minigame' | 'quest' | 'tower' | 'breed' | 'relearner' | 'legend' | 'clock';
   legendSpecies?: string;
   giftFlag?: string;
   facing?: number;
@@ -46,6 +46,15 @@ export interface HiddenItemDef {
   amount: number;
 }
 
+/** Interactive furniture / fixtures placed on indoor maps (bed, kitchen, quest board, ...). */
+export type PropKind = 'bed' | 'kitchen' | 'wardrobe' | 'alarm' | 'board' | 'trophy' | 'vane' | 'inn' | 'clock';
+export interface PropDef {
+  id: string;
+  kind: PropKind;
+  x: number;
+  z: number;
+}
+
 export interface MapDef {
   id: string;
   name: string;
@@ -57,6 +66,9 @@ export interface MapDef {
   encounters: EncounterEntry[];
   hidden?: HiddenItemDef[];
   garden?: { x: number; z: number }[];
+  props?: PropDef[];
+  /** Tile coordinates where an outdoor NPC heads after dark. */
+  nightSpots?: Record<string, { x: number; z: number }>;
   cave?: boolean;
   music: string;
 }
@@ -92,15 +104,15 @@ export const MAPS: Record<string, MapDef> = {
       'TTTTTTTTTTTTT.TTTTTTTTTT',
     ],
     warps: [
-      { x: 5, z: 4, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
-      { x: 17, z: 4, to: 'home', toX: 4, toZ: 5, label: 'Home' },
+      { x: 5, z: 4, to: 'hall', toX: 8, toZ: 9, label: 'Palmwind Hall' },
+      { x: 17, z: 4, to: 'home', toX: 5, toZ: 7, label: 'Home' },
       { x: 12, z: 14, to: 'center', toX: 5, toZ: 7, label: 'Puki Center' },
       { x: 13, z: 19, to: 'route', toX: 8, toZ: 1, label: 'Route 29' },
       { x: 11, z: 0, to: 'mosswood', toX: 32, toZ: 62, label: 'Mosswood' },
     ],
     npcs: [
       { id: 'kid', name: 'Town Kid', x: 9, z: 10, color: 0x4a7bd1, dialog: ['Tall grass hides wild Pukimon!', 'Walk through it and one might jump out.'] },
-      { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.'] },
+      { id: 'elder', name: 'Elder Miri', x: 18, z: 8, color: 0x8f5bb8, dialog: ['Palmwind Town is small, but our hearts are big.', 'The Puki Center heals your team for free.', 'Palmwind Hall is on the left — Clockkeeper Oren can set the clock for you.'] },
       { id: 'ranger', name: 'Ranger Tobi', x: 11, z: 17, color: 0x2f8f6b, dialog: ['Route 29 is south of town.', 'Sparkit and Pebblo live there. Watch your step!'] },
       { id: 'shop_mira', name: 'Shopkeeper Mira', x: 15, z: 7, color: 0xe0a53a, kind: 'shop', dialog: ['Welcome to Palmwind Supplies!', 'Stock up before heading into the wild.'] },
       { id: 'host_pip', name: 'Game Host Pip', x: 20, z: 10, color: 0xe05a9a, kind: 'minigame', dialog: ['Daily Game Corner! One round per day.', 'Win a Berry or 200 coins — and maybe a silly dance!'] },
@@ -110,7 +122,13 @@ export const MAPS: Record<string, MapDef> = {
     signs: [
       { x: 16, z: 5, text: 'PALMWIND TOWN — Where every journey starts.' },
       { x: 12, z: 16, text: 'ROUTE 29 — South. Wild Pukimon ahead.' },
+      { x: 3, z: 5, text: 'PALMWIND HALL — Clockkeeper Oren · Quest Board · Weather Vane' },
     ],
+    nightSpots: {
+      elder: { x: 4, z: 5 },
+      ranger: { x: 19, z: 5 },
+      kid: { x: 11, z: 15 },
+    },
     encounters: [
       { species: 'wispurr', weight: 60, min: 2, max: 4 },
       { species: 'leafling', weight: 40, min: 2, max: 4 },
@@ -250,20 +268,22 @@ export const MAPS: Record<string, MapDef> = {
     region: 'palmwind',
     music: 'home',
     rows: [
-      '#########',
-      '#.......#',
-      '#.......#',
-      '#.......#',
-      '#.......#',
-      '#.......#',
-      '####=####',
+      '###########',
+      '#.........#',
+      '#.........#',
+      '#.........#',
+      '#.........#',
+      '#.........#',
+      '#.........#',
+      '#.........#',
+      '#####=#####',
     ],
-    warps: [{ x: 4, z: 6, to: 'town', toX: 17, toZ: 5, label: 'Palmwind Town' }],
+    warps: [{ x: 5, z: 8, to: 'town', toX: 17, toZ: 5, label: 'Palmwind Town' }],
     npcs: [
       {
         id: 'mom',
         name: 'Mom',
-        x: 4,
+        x: 5,
         z: 1,
         color: 0xd97a9a,
         kind: 'heal',
@@ -272,7 +292,7 @@ export const MAPS: Record<string, MapDef> = {
       {
         id: 'breeder',
         name: 'Breeder Nia',
-        x: 6,
+        x: 7,
         z: 1,
         color: 0xe08a4a,
         kind: 'breed',
@@ -281,7 +301,13 @@ export const MAPS: Record<string, MapDef> = {
     ],
     signs: [],
     encounters: [],
-    garden: [{ x: 1, z: 4 }, { x: 2, z: 4 }, { x: 3, z: 4 }],
+    garden: [{ x: 1, z: 6 }, { x: 2, z: 6 }, { x: 3, z: 6 }],
+    props: [
+      { id: 'home_bed', kind: 'bed', x: 1, z: 1 },
+      { id: 'home_alarm', kind: 'alarm', x: 2, z: 2 },
+      { id: 'home_kitchen', kind: 'kitchen', x: 9, z: 1 },
+      { id: 'home_wardrobe', kind: 'wardrobe', x: 9, z: 3 },
+    ],
   },
   center: {
     id: 'center',
@@ -332,6 +358,54 @@ export const MAPS: Record<string, MapDef> = {
     ],
     signs: [],
     encounters: [],
+  },
+  hall: {
+    id: 'hall',
+    name: 'Palmwind Hall',
+    region: 'palmwind',
+    music: 'hall',
+    rows: [
+      '#################',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#...............#',
+      '#.......=.......#',
+      '########=########',
+    ],
+    warps: [{ x: 8, z: 10, to: 'town', toX: 5, toZ: 5, label: 'Palmwind Town' }],
+    npcs: [
+      {
+        id: 'clock_oren',
+        name: 'Clockkeeper Oren',
+        x: 7,
+        z: 1,
+        color: 0x3f6f9f,
+        kind: 'clock',
+        dialog: ['This old clock keeps the whole town ticking.', 'Want me to wind it? I can set the time of day for you.'],
+      },
+      {
+        id: 'clerk_bimo',
+        name: 'Clerk Bimo',
+        x: 11,
+        z: 4,
+        color: 0x6f9f4a,
+        dialog: ['Welcome to Palmwind Hall!', 'Read the quest board, admire the trophy wall, or try the weather vane.'],
+      },
+    ],
+    signs: [],
+    encounters: [],
+    props: [
+      { id: 'hall_board', kind: 'board', x: 3, z: 1 },
+      { id: 'hall_trophy', kind: 'trophy', x: 5, z: 1 },
+      { id: 'hall_clock', kind: 'clock', x: 9, z: 1 },
+      { id: 'hall_vane', kind: 'vane', x: 12, z: 1 },
+      { id: 'hall_inn', kind: 'inn', x: 14, z: 1 },
+    ],
   },
 };
 

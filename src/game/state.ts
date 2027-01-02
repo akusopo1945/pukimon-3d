@@ -63,6 +63,11 @@ export interface GameState {
   gender?: 'male' | 'female';
   outfit?: number;
   returnCharges?: number;
+  dayCount?: number;
+  lastMinigameDay?: number;
+  weather?: 'auto' | 'clear' | 'rain' | 'snow';
+  alarm?: number | null;
+  roomStyle?: number;
   rematches?: Record<string, number>;
   towerBest?: number;
   daycare?: { a: string; b: string; steps: number } | null;
@@ -288,6 +293,11 @@ export function newGame(starterId: string, gender: 'male' | 'female' = 'female')
     gender,
     outfit: 0,
     returnCharges: 0,
+    dayCount: 1,
+    lastMinigameDay: 0,
+    weather: 'auto',
+    alarm: null,
+    roomStyle: 0,
     rematches: {},
   };
 }
@@ -329,6 +339,11 @@ function normalizeState(raw: unknown): GameState | null {
   if (!data.garden || typeof data.garden !== 'object') data.garden = {};
   if (data.gender !== 'male' && data.gender !== 'female') data.gender = 'female';
   if (typeof data.outfit !== 'number') data.outfit = 0;
+  if (typeof data.dayCount !== 'number' || data.dayCount < 1) data.dayCount = 1;
+  if (typeof data.lastMinigameDay !== 'number' || data.lastMinigameDay < 0) data.lastMinigameDay = 0;
+  if (data.weather !== 'auto' && data.weather !== 'clear' && data.weather !== 'rain' && data.weather !== 'snow') data.weather = 'auto';
+  if (typeof data.alarm !== 'number' || data.alarm < 0 || data.alarm > 23) data.alarm = null;
+  if (typeof data.roomStyle !== 'number' || data.roomStyle < 0 || data.roomStyle > 3) data.roomStyle = 0;
   if (!data.rematches || typeof data.rematches !== 'object') data.rematches = {};
   if (typeof data.towerBest !== 'number') data.towerBest = 0;
   if (data.daycare && (typeof data.daycare !== 'object' || typeof data.daycare.a !== 'string' || typeof data.daycare.b !== 'string' || typeof data.daycare.steps !== 'number')) data.daycare = null;

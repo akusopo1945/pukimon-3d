@@ -3,6 +3,8 @@ import { BLOCKED, getMap, tileAt, type MapDef } from '../data/maps';
 import { REGIONS, type RegionPalette } from '../data/regions';
 import { buildCreature, buildTrainer, mat } from './models';
 import { SPECIES } from '../data/species';
+import { roomStyle as getRoomStyle, type RoomStyle } from '../game/town';
+import { clockHour } from '../game/time';
 const SPECIES_EXISTS = (id: string) => !!SPECIES[id];
 
 const CHUNK = 32;
@@ -100,13 +102,24 @@ export class World {
   private torchFlames: { mesh: THREE.Mesh; light: THREE.PointLight | null; phase: number }[] = [];
   private dayFactor = 1;
   private night = false;
+  private roomStyle: RoomStyle;
+  private lamps: { light: THREE.PointLight; mat: THREE.MeshStandardMaterial; power: number }[] = [];
+  private clockHands: { hour: THREE.Group; minute: THREE.Group } | null = null;
+  private vaneArrow: THREE.Group | null = null;
+  private pendulum: THREE.Group | null = null;
   onNpcEmote: ((x: number, z: number, text: string) => void) | null = null;
 
-  constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number) {
+  constructor(mapId: string, hiddenCollected?: (x: number, z: number) => boolean, gardenStage?: (x: number, z: number) => number, roomStyle = 0) {
     this.map = getMap(mapId);
     this.palette = (REGIONS[this.map.region] ?? REGIONS.palmwind).palette;
     this.hiddenCollected = hiddenCollected ?? (() => false);
     this.gardenStage = gardenStage ?? (() => 0);
+    this.roomStyle = getRoomStyle(roomStyle);
+  }
+
+  private isIndoor(): boolean {
+    const id = this.map.id;
+    return id === 'center' || id === 'home' || id === 'hall' || !!this.map.cave;
   }
 
   private add(
@@ -168,7 +181,7 @@ export class World {
   private addTile(x: number, z: number, ch: string): void {
     const p = this.palette;
     const cave = !!this.map.cave;
-    const indoor = this.map.id === 'center' || this.map.id === 'home' || cave;
+    const indoor = this.isIndoor();
     const cx = x + 0.5;
     const cz = z + 0.5;
     const alt = (x + z) % 2 === 0;
@@ -177,10 +190,20 @@ export class World {
       if (cave) {
         this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0x5a554e : 0x524d46) : (alt ? 0x4b4742 : 0x433f3a), cx, 0.01, cz);
       } else {
-        this.addPlane(ch === '=' || ch === 'D' ? (alt ? 0xb89468 : 0xae8a5f) : 0xcdb78f, cx, 0.01, cz);
+        const id = this.map.id;
+        const home = id === 'home';
+        const hall = id === 'hall';
+        const pathCol = home ? (alt ? 0xc9a878 : 0xbe9d6c) : hall ? (alt ? 0xa9855c : 0xa07c55) : (alt ? 0xb89468 : 0xae8a5f);
+        const floorCol = home ? this.roomStyle.floor : hall ? 0xc6b18b : 0xcdb78f;
+        this.addPlane(ch === '=' || ch === 'D' ? pathCol : floorCol, cx, 0.01, cz);
       }
     } else if (ch === '=' || ch === 'D') {
-      this.addPlane(alt ? p.pathA : p.pathB, cx, 0.01, cz);
+      if (this.map.id === 'town') {
+        const tones = [0xdcc48f, 0xd2b983, 0xe4cf9f, 0xd7bf8a];
+        this.addPlane(tones[(x * 3 + z * 5) % 4], cx, 0.01, cz);
+      } else {
+        this.addPlane(alt ? p.pathA : p.pathB, cx, 0.01, cz);
+      }
     } else if (ch === '~') {
       this.addPlane(p.waterBed, cx, 0.01, cz);
     } else if (ch === 'L') {
@@ -216,8 +239,12 @@ export class World {
             this.addBox(alt ? 0x3a3836 : 0x343230, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
             this.addBox(0x262422, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
           } else {
-            this.addBox(alt ? 0xf2e6c9 : 0xe7d8b6, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
-            this.addBox(0x8a6a4a, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
+            const home = this.map.id === 'home';
+            const wallA = home ? this.roomStyle.wall : this.map.id === 'hall' ? 0xf1e7d2 : 0xf2e6c9;
+            const wallB = home ? this.roomStyle.wall : this.map.id === 'hall' ? 0xe6dac2 : 0xe7d8b6;
+            const trim = home ? this.roomStyle.trim : this.map.id === 'hall' ? 0x7a5a3a : 0x8a6a4a;
+            this.addBox(alt ? wallA : wallB, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
+            this.addBox(trim, undefined, true, cx, 2.05, cz, 1.02, 0.18, 1.02);
           }
         } else {
           this.addBox(p.rock, undefined, true, cx, 0.41, cz, 0.92, 0.82, 0.92, ((x * 7 + z * 13) % 5) * 0.08);
@@ -228,11 +255,16 @@ export class World {
       case 'H':
       case 'o': {
         const isCenter = ch === 'o';
-        const wallCol = isCenter ? 0xf7efe0 : alt ? 0xf2e6c9 : 0xe7d8b6;
+        const town = this.map.id === 'town';
+        const isHall = town && x >= 3 && x <= 7 && z >= 2 && z <= 4;
+        const isHome = town && x >= 15 && x <= 19 && z >= 2 && z <= 4;
+        const wallCol = isCenter ? 0xf7efe0 : isHall ? (alt ? 0xece5d6 : 0xe0d8c6) : isHome ? (alt ? 0xf6e5c8 : 0xecd9b9) : alt ? 0xf2e6c9 : 0xe7d8b6;
+        const roofCol = isCenter ? 0xe0566f : isHall ? (alt ? 0x3f8798 : 0x357586) : alt ? 0xc8553d : 0xb3452f;
         this.addBox(wallCol, undefined, true, cx, 1.0, cz, 0.98, 2.0, 0.98);
-        this.addBox(isCenter ? 0xe0566f : alt ? 0xc8553d : 0xb3452f, undefined, true, cx, 2.21, cz, 1.02, 0.42, 1.02);
+        this.addBox(roofCol, undefined, true, cx, 2.21, cz, 1.02, 0.42, 1.02);
         if (!isCenter && (x + z) % 3 === 0 && !'Ho'.includes(this.map.rows[z + 1]?.[x] ?? 'T')) {
-          this.addBox(0x8fd3ff, { emissive: 0x3f8fd6 }, false, cx, 1.35, cz + 0.5, 0.36, 0.36, 0.04);
+          const warm = isHome || isHall;
+          this.addBox(warm ? 0xffe2a0 : 0x8fd3ff, { emissive: warm ? 0xff9d3a : 0x3f8fd6 }, false, cx, 1.35, cz + 0.5, 0.36, 0.36, 0.04);
         }
         break;
       }
@@ -362,7 +394,7 @@ export class World {
     const H = rows.length;
     const W = rows[0]?.length ?? 0;
     const cave = !!this.map.cave;
-    const indoor = this.map.id === 'center' || this.map.id === 'home' || cave;
+    const indoor = this.isIndoor();
     const region = this.map.region;
     const margin = 7;
     const filler = (x: number, z: number): string => {
@@ -448,8 +480,8 @@ export class World {
     const skins = [0xf2c9a0, 0xd9a06f, 0x8d5a3b, 0xffdfc4];
     const hairs = [0x3b2a20, 0x1f1a17, 0x8a4b2a, 0xd9c07a, 0x9aa0a8, 0x5b3a8a];
     const pantsCols = [0x2d3f58, 0x3b2f4a, 0x2f4a3f, 0x4a3b2d];
-    const stationaryKinds = new Set(['heal', 'gift', 'shop', 'minigame', 'quest', 'tower', 'breed', 'relearner', 'legend']);
-    const indoor = this.map.id === 'center' || this.map.id === 'home';
+    const stationaryKinds = new Set(['heal', 'gift', 'shop', 'minigame', 'quest', 'tower', 'breed', 'relearner', 'legend', 'clock']);
+    const indoor = this.isIndoor();
     for (const npc of this.map.npcs) {
       let h = 0;
       for (let i = 0; i < npc.id.length; i++) h = (h * 31 + npc.id.charCodeAt(i)) >>> 0;
@@ -498,6 +530,8 @@ export class World {
     }
     this.buildLandmark();
     this.buildDecor();
+    this.buildTownExtras();
+    this.buildProps();
     for (const h of this.map.hidden ?? []) {
       if (this.hiddenCollected(h.x, h.z)) continue;
       const mesh = new THREE.Mesh(BOX, mat(0xffcf4a, { emissive: 0xffa000, rough: 0.3 }));
@@ -520,7 +554,7 @@ export class World {
     const map = this.map;
     const rows = map.rows;
     const cave = !!map.cave;
-    const indoor = map.id === 'center' || map.id === 'home' || cave;
+    const indoor = this.isIndoor();
     const open: { x: number; z: number }[] = [];
     const grass: { x: number; z: number }[] = [];
     const roofs: { x: number; z: number; ch: string }[] = [];
@@ -542,6 +576,7 @@ export class World {
       for (let i = 0; i < roofs.length && this.flags.length < 6; i++) {
         const r = roofs[i];
         if ((r.x + r.z) % 2 !== 0) continue;
+        if (map.id === 'town' && r.x >= 4 && r.x <= 6 && r.z >= 2 && r.z <= 3) continue; // hall clock tower footprint
         const pole = new THREE.Mesh(BOX, mat(0x6b4a2f));
         pole.scale.set(0.06, 1.1, 0.06);
         pole.position.set(0, 0, 0);
@@ -559,6 +594,8 @@ export class World {
       for (let i = 0; i < roofs.length && this.smokes.length < 4; i++) {
         const r = roofs[i];
         if (r.ch !== 'H') continue;
+        const town = map.id === 'town';
+        if (town && !(r.x >= 15 && r.x <= 19 && r.z >= 2 && r.z <= 4)) continue; // only Your Home has a chimney
         const sm = new THREE.MeshBasicMaterial({ color: 0xd8dde4, transparent: true, opacity: 0.35, depthWrite: false });
         const puffs: THREE.Mesh[] = [];
         for (let j = 0; j < 4; j++) {
@@ -568,7 +605,12 @@ export class World {
           this.group.add(puff);
           puffs.push(puff);
         }
-        this.smokes.push({ puffs, base: new THREE.Vector3(r.x + 0.75, 2.55, r.z + 0.35), phase: this.smokes.length * 1.7, mat: sm });
+        this.smokes.push({
+          puffs,
+          base: town ? new THREE.Vector3(18.3, 3.6, 2.8) : new THREE.Vector3(r.x + 0.75, 2.55, r.z + 0.35),
+          phase: this.smokes.length * 1.7,
+          mat: sm,
+        });
       }
       // butterflies
       for (let i = 0; i < Math.min(4, open.length); i++) {
@@ -654,6 +696,298 @@ export class World {
         g.position.set(spot.x + 0.5, 0.05, spot.z + 0.5);
         this.group.add(g);
         this.wilds.push({ group: g, x: spot.x + 0.5, z: spot.z + 0.5, tx: spot.x + 0.5, tz: spot.z + 0.5, wait: 1 + i * 0.8, phase: i * 1.4 });
+      }
+    }
+  }
+
+  /** Adds a standalone mesh to the world (not batched) and returns it. */
+  private addMesh(
+    geo: THREE.BufferGeometry,
+    color: number,
+    opts: Parameters<typeof mat>[1],
+    x: number, y: number, z: number,
+    sx: number, sy: number, sz: number,
+    rx = 0, ry = 0, rz = 0,
+    cast = true,
+  ): THREE.Mesh {
+    const m = new THREE.Mesh(geo, mat(color, opts));
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    this.group.add(m);
+    return m;
+  }
+
+  /** Registers a warm light with its own emissive material so it can brighten at night. */
+  private addLamp(x: number, y: number, z: number, color: number, dist: number, power: number, matColor: number): THREE.MeshStandardMaterial {
+    const lm = new THREE.MeshStandardMaterial({ color: matColor, emissive: color, emissiveIntensity: 0.3, flatShading: true, roughness: 0.3, metalness: 0.05 });
+    const light = new THREE.PointLight(color, 0, dist, 2);
+    light.position.set(x, y, z);
+    this.group.add(light);
+    this.lamps.push({ light, mat: lm, power });
+    return lm;
+  }
+
+  /** Town-only landmark dressing: Puki Center orb emblem & canopy, Home chimney/mailbox, Hall clock tower, street lamps. */
+  private buildTownExtras(): void {
+    if (this.map.id !== 'town') return;
+    const box = (color: number, x: number, y: number, z: number, w: number, h: number, d: number, cast = true) =>
+      this.addMesh(BOX, color, undefined, x, y, z, w, h, d, 0, 0, 0, cast);
+    const glowBox = (x: number, y: number, z: number, w: number, h: number, d: number, lm: THREE.MeshStandardMaterial) => {
+      const m = new THREE.Mesh(BOX, lm);
+      m.position.set(x, y, z);
+      m.scale.set(w, h, d);
+      this.group.add(m);
+      return m;
+    };
+
+    // ---- Puki Center (roof x10..14, z12..14, door at 12,14) ----
+    // Giant Puki-ball emblem on the roof.
+    this.addMesh(SPHERE, 0xff6f7f, { emissive: 0xff3d5a, rough: 0.35 }, 12.5, 3.5, 13.5, 1.12, 1.12, 1.12);
+    box(0xffffff, 12.5, 3.5, 13.5, 1.16, 0.28, 1.16, false);
+    box(0x16202b, 12.5, 3.5, 13.5, 1.2, 0.1, 1.2, false);
+    this.addMesh(SPHERE, 0xffffff, { emissive: 0xffffff, rough: 0.3 }, 12.5, 3.5, 14.08, 0.34, 0.34, 0.2, 0, 0, 0, false);
+    // Orb sign above the door + striped canopy.
+    box(0x16202b, 12.5, 2.72, 15.08, 1.05, 0.56, 0.12, false);
+    this.addMesh(SPHERE, 0xff6f7f, { emissive: 0xff3d5a, rough: 0.3 }, 12.5, 2.72, 15.18, 0.4, 0.4, 0.24, 0, 0, 0, false);
+    box(0xffffff, 12.5, 2.72, 15.2, 0.42, 0.1, 0.22, false);
+    box(0xe0566f, 12.5, 2.5, 15.38, 3.1, 0.12, 0.95, false);
+    for (let i = 0; i < 5; i++) {
+      box(i % 2 === 0 ? 0xfff6ee : 0xe0566f, 11.3 + i * 0.6, 2.42, 15.78, 0.6, 0.08, 0.52, false);
+    }
+    box(0xf7efe0, 11.12, 1.25, 15.66, 0.14, 2.5, 0.14);
+    box(0xf7efe0, 13.88, 1.25, 15.66, 0.14, 2.5, 0.14);
+    const centerLamp = this.addLamp(12.5, 2.05, 15.8, 0xffd9a0, 7, 2.0, 0xffe2a8);
+    glowBox(12.5, 2.24, 15.2, 0.3, 0.3, 0.16, centerLamp);
+
+    // ---- Your Home (roof x15..19, z2..4, door at 17,4) ----
+    box(0x9a5a44, 18.3, 3.0, 2.8, 0.52, 1.3, 0.52);
+    box(0x6f4434, 18.3, 3.7, 2.8, 0.66, 0.14, 0.66);
+    box(0x8a5a3a, 17.5, 0.03, 5.28, 0.95, 0.05, 0.55, false); // doormat
+    // Mailbox beside the door path.
+    box(0x6b4a2f, 18.15, 0.5, 5.3, 0.1, 1.0, 0.1);
+    box(0xd9534f, 18.15, 1.08, 5.3, 0.36, 0.28, 0.48);
+    box(0xffcf4a, 18.4, 1.18, 5.18, 0.05, 0.2, 0.12, false);
+    // Window flower boxes.
+    for (const fx of [16.1, 18.9]) {
+      box(0x8a5a3a, fx, 1.06, 5.12, 0.66, 0.16, 0.2, false);
+      for (let i = 0; i < 3; i++) {
+        this.addMesh(SPHERE, [0xff6f91, 0xffd23f, 0xbfe9ff][i], undefined, fx - 0.2 + i * 0.2, 1.2, 5.14, 0.16, 0.16, 0.16, 0, 0, 0, false);
+      }
+    }
+    const homeLamp = this.addLamp(17.5, 2.05, 5.55, 0xffc978, 7, 2.0, 0xffe2a8);
+    glowBox(17.5, 2.32, 5.1, 0.22, 0.3, 0.16, homeLamp);
+
+    // ---- Palmwind Hall (roof x3..7, z2..4, door at 5,4) ----
+    // Clock tower rising from the roof.
+    box(0xece4d2, 5.5, 3.72, 3.4, 1.72, 2.6, 1.72);
+    box(0x357586, 5.5, 5.06, 3.4, 1.86, 0.16, 1.86, false);
+    this.addMesh(CONE, 0x3f8798, undefined, 5.5, 5.62, 3.4, 2.5, 1.1, 2.5);
+    box(0xffcf4a, 5.5, 6.32, 3.4, 0.08, 0.42, 0.08, false);
+    this.addMesh(SPHERE, 0xffcf4a, { emissive: 0xffb000 }, 5.5, 6.58, 3.4, 0.24, 0.24, 0.24, 0, 0, 0, false);
+    // Clock face (octagonal cylinder turned toward +z) + animated hands.
+    this.addMesh(CYL, 0x2f3a45, undefined, 5.5, 4.0, 4.27, 1.36, 0.1, 1.36, Math.PI / 2);
+    this.addMesh(CYL, 0xfff6dc, { emissive: 0x6a5a3a, rough: 0.5 }, 5.5, 4.0, 4.33, 1.16, 0.08, 1.16, Math.PI / 2, 0, 0, false);
+    const hour = new THREE.Group();
+    const minute = new THREE.Group();
+    const hh = new THREE.Mesh(BOX, mat(0x1b2430));
+    hh.scale.set(0.075, 0.3, 0.04);
+    hh.position.set(0, 0.12, 0);
+    const mh = new THREE.Mesh(BOX, mat(0x1b2430));
+    mh.scale.set(0.05, 0.44, 0.04);
+    mh.position.set(0, 0.19, 0.02);
+    hour.add(hh);
+    minute.add(mh);
+    hour.position.set(5.5, 4.0, 4.39);
+    minute.position.set(5.5, 4.0, 4.4);
+    this.group.add(hour, minute);
+    this.addMesh(SPHERE, 0xffcf4a, undefined, 5.5, 4.0, 4.44, 0.12, 0.12, 0.08, 0, 0, 0, false);
+    this.clockHands = { hour, minute };
+    // Tower windows, banner, steps, door lanterns.
+    for (const fx of [5.05, 5.95]) {
+      this.addMesh(BOX, 0xffe2a0, { emissive: 0xff9d3a }, fx, 3.1, 4.27, 0.16, 0.34, 0.05, 0, 0, 0, false);
+    }
+    box(0x2f8f6b, 6.62, 1.85, 5.06, 0.52, 1.15, 0.06, false);
+    box(0xffcf4a, 6.62, 2.05, 5.09, 0.52, 0.14, 0.05, false);
+    box(0xd8cfc0, 5.5, 0.07, 5.34, 1.6, 0.14, 0.7, false);
+    for (const fx of [4.3, 6.7]) {
+      const lm = this.addLamp(fx, 2.0, 5.5, 0xffd9a0, 6.5, 1.9, 0xffe2a8);
+      glowBox(fx, 2.05, 5.1, 0.2, 0.28, 0.16, lm);
+      box(0x2f3a45, fx, 2.24, 5.08, 0.28, 0.06, 0.2, false);
+    }
+
+    // ---- Street lamps along the paths (they light up after dark) ----
+    const lampTiles: [number, number][] = [[4, 6], [19, 6], [10, 9], [12, 11], [14, 15], [18, 8], [12, 18], [14, 18]];
+    for (const [lx, lz] of lampTiles) {
+      const x = lx + 0.5;
+      const z = lz + 0.5;
+      box(0x2b3642, x, 0.1, z, 0.3, 0.2, 0.3);
+      box(0x2b3642, x, 1.25, z, 0.1, 2.3, 0.1);
+      box(0x2b3642, x, 2.42, z, 0.36, 0.07, 0.36, false);
+      const lm = this.addLamp(x, 2.55, z, 0xffd27a, 8, 2.3, 0xffe6b0);
+      glowBox(x, 2.62, z, 0.28, 0.34, 0.28, lm);
+      box(0x2b3642, x, 2.84, z, 0.38, 0.08, 0.38, false);
+    }
+  }
+
+  /** Interactive furniture for indoor maps (bed, kitchen, wardrobe, alarm, quest board, trophy wall, weather vane, inn, clock). */
+  private buildProps(): void {
+    const props = this.map.props ?? [];
+    if (!props.length) return;
+    const rs = this.roomStyle;
+    const box = (color: number, x: number, y: number, z: number, w: number, h: number, d: number, opts?: Parameters<typeof mat>[1], cast = true) =>
+      this.addMesh(BOX, color, opts, x, y, z, w, h, d, 0, 0, 0, cast);
+
+    for (const p of props) {
+      const cx = p.x + 0.5;
+      const cz = p.z + 0.5;
+      switch (p.kind) {
+        case 'bed': {
+          box(0x7a5230, cx, 0.14, cz, 0.98, 0.28, 1.72);
+          box(0x7a5230, cx, 0.62, cz - 0.84, 1.02, 0.62, 0.1);
+          box(0xfdf8ee, cx, 0.36, cz, 0.9, 0.18, 1.6);
+          box(rs.bed, cx, 0.47, cz + 0.26, 0.92, 0.1, 1.06);
+          box(rs.accent, cx, 0.5, cz + 0.74, 0.92, 0.08, 0.16);
+          box(0xffffff, cx, 0.5, cz - 0.58, 0.58, 0.14, 0.32);
+          break;
+        }
+        case 'kitchen': {
+          box(0xb98a5a, cx, 0.44, cz, 0.98, 0.88, 0.72);
+          box(0xe8dcc8, cx, 0.9, cz, 1.02, 0.08, 0.76);
+          box(0x2f3640, cx - 0.22, 0.95, cz, 0.52, 0.05, 0.52);
+          this.addMesh(CYL, 0x3f4a56, undefined, cx - 0.22, 1.06, cz, 0.34, 0.18, 0.34);
+          this.addMesh(SPHERE, 0xffcf4a, undefined, cx - 0.22, 1.18, cz, 0.1, 0.08, 0.1);
+          box(0xd9b27a, cx + 0.26, 0.95, cz + 0.06, 0.3, 0.04, 0.42);
+          this.addMesh(SPHERE, 0xff8fa8, undefined, cx + 0.26, 1.02, cz - 0.14, 0.22, 0.2, 0.22);
+          this.addMesh(SPHERE, 0xffd23f, undefined, cx + 0.36, 1.02, cz - 0.1, 0.14, 0.14, 0.14);
+          break;
+        }
+        case 'wardrobe': {
+          box(rs.trim, cx, 0.95, cz, 0.98, 1.9, 0.56);
+          box(rs.bed, cx - 0.235, 1.0, cz + 0.29, 0.44, 1.62, 0.05, undefined, false);
+          box(rs.bed, cx + 0.235, 1.0, cz + 0.29, 0.44, 1.62, 0.05, undefined, false);
+          box(0xffcf4a, cx - 0.06, 1.0, cz + 0.33, 0.05, 0.18, 0.04, undefined, false);
+          box(0xffcf4a, cx + 0.06, 1.0, cz + 0.33, 0.05, 0.18, 0.04, undefined, false);
+          box(rs.accent, cx, 1.96, cz, 1.04, 0.12, 0.62);
+          break;
+        }
+        case 'alarm': {
+          box(0x8a5a3a, cx, 0.25, cz, 0.56, 0.5, 0.44);
+          box(0xb07d48, cx, 0.53, cz, 0.64, 0.06, 0.52);
+          this.addMesh(CYL, 0xff6f7f, undefined, cx, 0.76, cz, 0.36, 0.16, 0.36, Math.PI / 2);
+          this.addMesh(CYL, 0xfff8e8, undefined, cx, 0.76, cz + 0.09, 0.27, 0.05, 0.27, Math.PI / 2, 0, 0, false);
+          this.addMesh(SPHERE, 0xffcf4a, undefined, cx - 0.14, 0.94, cz, 0.11, 0.11, 0.11);
+          this.addMesh(SPHERE, 0xffcf4a, undefined, cx + 0.14, 0.94, cz, 0.11, 0.11, 0.11);
+          box(0x1b2430, cx - 0.1, 0.76, cz + 0.12, 0.04, 0.12, 0.02, undefined, false);
+          box(0x1b2430, cx + 0.08, 0.8, cz + 0.12, 0.04, 0.08, 0.02, undefined, false);
+          break;
+        }
+        case 'board': {
+          box(0x6b4a2f, cx - 0.62, 0.85, cz, 0.12, 1.7, 0.12);
+          box(0x6b4a2f, cx + 0.62, 0.85, cz, 0.12, 1.7, 0.12);
+          box(0x9a6a3f, cx, 1.32, cz, 1.52, 0.98, 0.1);
+          box(0x2f8f6b, cx, 1.9, cz + 0.02, 1.52, 0.16, 0.12, undefined, false);
+          const notes: [number, number, number, number][] = [
+            [cx - 0.45, 1.5, 0.3, 0.36], [cx - 0.05, 1.42, 0.3, 0.3], [cx + 0.38, 1.54, 0.32, 0.34], [cx + 0.3, 1.18, 0.28, 0.26],
+          ];
+          const noteCols = [0xfff3c4, 0xffd6e6, 0xcfe8ff, 0xfff3c4];
+          notes.forEach(([nx, ny, nw, nh], i) => {
+            box(noteCols[i], nx, ny, cz + 0.07, nw, nh, 0.03, undefined, false);
+            box(0xe0566f, nx, ny + nh / 2 - 0.03, cz + 0.09, 0.06, 0.06, 0.02, undefined, false);
+          });
+          break;
+        }
+        case 'trophy': {
+          box(0x7a5230, cx, 0.56, cz, 1.5, 1.12, 0.46);
+          box(0xb07d48, cx, 1.15, cz, 1.58, 0.08, 0.52);
+          const cups: [number, number][] = [[-0.45, 0xffcf4a], [0, 0xffcf4a], [0.45, 0xc9d4e0]];
+          for (const [ox, col] of cups) {
+            this.addMesh(CYL, 0x6b4a2f, undefined, cx + ox, 1.24, cz, 0.18, 0.08, 0.18);
+            this.addMesh(CYL, col, { emissive: col === 0xffcf4a ? 0x8a5a00 : 0x4a5a6a }, cx + ox, 1.4, cz, 0.22, 0.24, 0.22);
+            this.addMesh(SPHERE, col, { emissive: col === 0xffcf4a ? 0x8a5a00 : 0x4a5a6a }, cx + ox, 1.56, cz, 0.14, 0.14, 0.14);
+          }
+          this.addMesh(SPHERE, 0xffe07a, { emissive: 0xffb000 }, cx, 1.66, cz, 0.16, 0.16, 0.16);
+          break;
+        }
+        case 'vane': {
+          box(0x8a8f96, cx, 0.45, cz, 0.56, 0.9, 0.56);
+          box(0xb8c0c8, cx, 0.93, cz, 0.66, 0.08, 0.66);
+          box(0x2f3a45, cx, 1.5, cz, 0.07, 1.1, 0.07);
+          box(0x2f3a45, cx, 1.98, cz, 1.0, 0.04, 0.05, undefined, false);
+          box(0x2f3a45, cx, 1.98, cz, 0.05, 0.04, 1.0, undefined, false);
+          const arrow = new THREE.Group();
+          const shaft = new THREE.Mesh(BOX, mat(0xffcf4a));
+          shaft.scale.set(0.7, 0.06, 0.06);
+          shaft.position.set(0.05, 0, 0);
+          const head = new THREE.Mesh(CONE, mat(0xff6f7f));
+          head.scale.set(0.2, 0.28, 0.2);
+          head.rotation.z = -Math.PI / 2;
+          head.position.set(0.46, 0, 0);
+          const tail = new THREE.Mesh(BOX, mat(0x4ad8ff));
+          tail.scale.set(0.2, 0.2, 0.04);
+          tail.position.set(-0.3, 0, 0);
+          arrow.add(shaft, head, tail);
+          arrow.position.set(cx, 2.12, cz);
+          this.group.add(arrow);
+          this.vaneArrow = arrow;
+          box(0x2f3a45, cx, 2.32, cz, 0.09, 0.09, 0.09, undefined, false);
+          break;
+        }
+        case 'inn': {
+          box(0x5a3f2f, cx, 0.22, cz, 1.0, 0.44, 1.76);
+          box(0x3f8f8f, cx, 0.5, cz, 0.94, 0.14, 1.66);
+          box(0xfdf8ee, cx, 0.61, cz - 0.56, 0.62, 0.14, 0.34);
+          box(0xffcf4a, cx, 0.6, cz + 0.56, 0.94, 0.1, 0.36);
+          box(0x6b4a2f, cx - 0.82, 0.3, cz - 0.45, 0.36, 0.6, 0.36);
+          const lm = this.addLamp(cx - 0.82, 0.85, cz - 0.45, 0xffd27a, 5, 1.5, 0xffe6b0);
+          const lamp = new THREE.Mesh(BOX, lm);
+          lamp.position.set(cx - 0.82, 0.74, cz - 0.45);
+          lamp.scale.set(0.2, 0.26, 0.2);
+          this.group.add(lamp);
+          break;
+        }
+        case 'clock': {
+          box(0x6b4a2f, cx, 1.02, cz, 0.64, 2.04, 0.44);
+          box(0x4a3322, cx, 0.09, cz, 0.76, 0.18, 0.52);
+          box(0x4a3322, cx, 2.1, cz, 0.74, 0.14, 0.52);
+          this.addMesh(CYL, 0xffcf4a, undefined, cx, 1.64, cz + 0.21, 0.56, 0.06, 0.56, Math.PI / 2, 0, 0, false);
+          this.addMesh(CYL, 0xfff6dc, { emissive: 0x6a5a3a, rough: 0.5 }, cx, 1.64, cz + 0.25, 0.46, 0.05, 0.46, Math.PI / 2, 0, 0, false);
+          box(0x1b2430, cx + 0.05, 1.72, cz + 0.29, 0.05, 0.22, 0.03, undefined, false).rotation.z = -0.9;
+          box(0x1b2430, cx - 0.09, 1.66, cz + 0.29, 0.04, 0.3, 0.03, undefined, false).rotation.z = 0.5;
+          box(0x2f3a45, cx, 1.02, cz + 0.2, 0.42, 0.62, 0.04, undefined, false);
+          const pend = new THREE.Group();
+          const rod = new THREE.Mesh(BOX, mat(0xffcf4a));
+          rod.scale.set(0.04, 0.4, 0.03);
+          rod.position.set(0, -0.2, 0);
+          const bob = new THREE.Mesh(SPHERE, mat(0xffcf4a, { emissive: 0x8a5a00 }));
+          bob.scale.setScalar(0.18);
+          bob.position.set(0, -0.42, 0);
+          pend.add(rod, bob);
+          pend.position.set(cx, 1.3, cz + 0.24);
+          this.group.add(pend);
+          this.pendulum = pend;
+          break;
+        }
+      }
+    }
+
+    // Entry rugs + potted plants give the interiors a lived-in feel.
+    const rug = (x: number, z: number, w: number, d: number, col: number, inner: number) => {
+      box(col, x, 0.025, z, w, 0.03, d, undefined, false);
+      box(inner, x, 0.032, z, w * 0.62, 0.03, d * 0.62, undefined, false);
+    };
+    if (this.map.id === 'home') rug(5.5, 7.4, 1.6, 1.2, rs.accent, rs.bed);
+    if (this.map.id === 'hall') rug(8.5, 8.6, 1.8, 1.8, 0x2f8f6b, 0xffcf4a);
+    if (this.map.id === 'center') {
+      rug(5.5, 6.4, 1.4, 1.2, 0xe0566f, 0xfff6ee);
+      for (const px of [1, 9]) {
+        const x = px + 0.5;
+        const z = 1.5;
+        box(0xb07d48, x, 0.22, z, 0.5, 0.44, 0.5);
+        this.addMesh(SPHERE, 0x2f8f4e, undefined, x, 0.72, z, 0.72, 0.7, 0.72);
+        this.addMesh(SPHERE, 0x3e9b4a, undefined, x + 0.12, 0.98, z - 0.08, 0.42, 0.42, 0.42);
       }
     }
   }
@@ -801,6 +1135,20 @@ export class World {
     this.night = b < 0.35;
     if (this.fireflyMat) this.fireflyMat.opacity = Math.max(0, 1 - b * 1.5) * 0.65;
     if (this.beam) this.beam.visible = b < 0.45;
+    // Indoor lamps (hall inn, furniture) stay warm at any hour; outdoor lamps only light after dark.
+    const nightK = this.isIndoor() ? 0.72 : Math.max(0, Math.min(1, 1 - b * 1.7));
+    for (const l of this.lamps) {
+      l.light.intensity = l.power * nightK;
+      l.mat.emissiveIntensity = 0.3 + nightK * 1.2;
+    }
+  }
+
+  /** Drives the Hall tower clock hands from the game clock. */
+  setClock(dayTime: number): void {
+    if (!this.clockHands) return;
+    const h = clockHour(dayTime);
+    this.clockHands.hour.rotation.z = -((h % 12) / 12) * Math.PI * 2;
+    this.clockHands.minute.rotation.z = -(h % 1) * Math.PI * 2;
   }
 
   npcPos(id: string): { x: number; z: number } {
@@ -892,6 +1240,11 @@ export class World {
 
   private computeNightSpot(n: NpcRuntime): { x: number; z: number } {
     if (n.nightSpot) return n.nightSpot;
+    const preset = this.map.nightSpots?.[n.id];
+    if (preset && this.walkableTile(preset.x, preset.z) && canStand(this.map, preset.x + 0.5, preset.z + 0.5, 0.3)) {
+      n.nightSpot = { x: preset.x + 0.5, z: preset.z + 0.5 };
+      return n.nightSpot;
+    }
     const bx = Math.floor(n.baseX);
     const bz = Math.floor(n.baseZ);
     const nearWarp = (tx: number, tz: number) => this.map.warps.some((w) => Math.abs(w.x - tx) <= 1 && Math.abs(w.z - tz) <= 1);
@@ -1212,6 +1565,8 @@ export class World {
       b.group.children[2].rotation.z = -0.28 - flap;
     }
     if (this.beam) this.beam.rotation.y = t * 0.7;
+    if (this.pendulum) this.pendulum.rotation.z = Math.sin(t * 2.6) * 0.3;
+    if (this.vaneArrow) this.vaneArrow.rotation.y = Math.sin(t * 0.7) * 0.85 + Math.sin(t * 2.1) * 0.2;
     for (const m of this.lavaMats) m.emissiveIntensity = 0.45 + Math.sin(t * 2.1) * 0.18;
     for (const f of this.torchFlames) {
       const fl = 0.75 + Math.sin(t * 11 + f.phase) * 0.18 + Math.sin(t * 23 + f.phase * 2) * 0.08;

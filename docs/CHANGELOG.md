@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.10.0 — Palmwind Town Overhaul (Paket A + B)
+
+- **Palmwind Hall (`src/data/maps.ts`, `src/engine/world.ts`, `src/main.ts`):** the left `HHHHH` building in Palmwind Town is now its own map, **Palmwind Hall**, reached through the left door. The centre `ooooo` stays the only Puki Center and the right building stays **Your Home**. Inside: Clockkeeper Oren, Clerk Bimo, quest board, trophy wall, animated town clock, weather vane and inn rest corner. A new sign points to the Hall.
+- **Your Home (`src/data/maps.ts`, `src/engine/world.ts`):** expanded to an 11×9 room with a bed, alarm clock, kitchen and wardrobe props, plus entry rugs. Mom and Breeder Nia keep their spots; the garden still sits along the bottom wall.
+- **Day counter & HUD clock (`src/game/time.ts`, `src/ui/overlays.ts`, `src/style.css`):** `dayCount` persists in the save. The HUD shows `Day N · HH:MM` with a sun or moon icon, refreshed each game-minute. New helpers: `clockHour`, `formatClock`, `dayTimeForHour`, `daylightFactor`, `isNightTime`, `partOfDay`.
+- **Sleep cutscene (`src/ui/overlays.ts`, `src/main.ts`):** pressing E at the bed plays a Zzz night→dawn animation, advances `dayCount`, wakes at 06:00, heals the party, auto-saves and toasts `Good morning! Day N begins.` Flags `slept_once` and two new Journal entries (`hall_visit`, `sweet_dreams`, 34 total).
+- **Clockkeeper & alarm (`src/main.ts`, `src/ui/overlays.ts`):** Clockkeeper Oren (and the hall clock prop) opens a clock panel with a 0–23 slider and Morning/Noon/Dusk/Midnight presets; the sky, lamps and NPC schedules follow immediately. The home alarm clock offers 06/07/12/18/22 presets and toasts when the hour arrives.
+- **Daily resets (`src/main.ts`, `src/game/state.ts`):** Game Host Pip's minigame now resets per `dayCount` (`lastMinigameDay`) instead of per real-world date, so sleeping brings a new round. Dance/Berry-guess still alternates by day parity.
+- **NPC night schedules (`src/data/maps.ts`, `src/engine/world.ts`):** `nightSpots` move Elder Miri and Ranger Tobi to Palmwind Hall and the Town Kid to the square after dark.
+- **Cooking & room styles (`src/game/town.ts`, `src/main.ts`, `src/ui/overlays.ts`):** Home Kitchen cooks **Berry Tea** (2 Berries: +40 HP and +5 friendship to the whole party) and **Energy Tart** (3 Berries: +10 PP to every move). Wardrobe sells room styles **Meadow** (free), **Sunset** (400), **Ocean** (700) and **Starry** (1000); owned styles persist in `flags['room_owned_{id}']` and recolor walls, trim, floor, bed and curtains.
+- **Weather vane & weather types (`src/engine/weather.ts`, `src/game/town.ts`, `src/main.ts`):** Weather Vane offers Auto (by region), Clear, Rain and Snow; `state.weather` persists. Rain drops and snowflakes are new particle kinds; `clear` suppresses particles.
+- **Town visuals (`src/engine/world.ts`):** distinct silhouettes for Puki Center (giant Puki-ball emblem, striped canopy, door lantern), Home (chimney smoke, doormat, mailbox, flower boxes, porch light) and Hall (clock tower with animated hands, banner, tower windows, steps, door lanterns). Street lamps light up at night, cobblestone paths vary across four tones, and hall/home interiors have rugs and furniture.
+- **Inn (`src/main.ts`, `src/game/town.ts`):** rest at the hall inn for 40 coins to heal the party and advance the clock to 21:00.
+- **i18n / tests / PWA:** 80 new EN/ID/JV strings + regression keys in `tests/run.ts`; tests updated to 16 maps and 34 Journal entries with clock, state-normalization and prop assertions; Credits version 2.10.0; service worker cache `pukimon3d-v46`.
+
 ## v2.9.1 — Map preview before Enter
 
 - **TAB Map (`src/ui/overlays.ts`, `src/style.css`):** selecting a visited destination now previews that map on the canvas (with `Preview` badge, region header, `Arrival` spawn marker, and the tracked objective marker if present) instead of travelling immediately. Confirm with the pinned `Enter: {name}` button, or return to the current map with `Show Current`. Selectable even before buying the World Map so players can inspect discovered regions, while Enter stays disabled with the purchase hint.

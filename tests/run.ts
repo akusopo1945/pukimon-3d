@@ -17,6 +17,8 @@ import { journalEntries, guideTravelMap, getTrackedObjective, setTrackedObjectiv
 import { canFastTravel, isFastTravelDestination, WORLDMAP_PRICE, RETURN_CHARM_PRICE, RETURN_CHARM_USES } from '../src/game/travel';
 import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/achievements';
 import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
+import { clockHour, formatClock, dayTimeForHour, daylightFactor, isNightTime, partOfDay } from '../src/game/time';
+import { ROOM_STYLES, RECIPES, WEATHER_OPTIONS, CLOCK_PRESETS, ALARM_PRESETS, SLEEP_WAKE_HOUR, INN_COST, INN_REST_HOUR, BERRY_TEA_HEAL, BERRY_TEA_FRIENDSHIP, ENERGY_TART_PP, roomStyle, recipeById } from '../src/game/town';
 import { DEFAULT_PAD_BUTTONS, exportSettings, importSettings, loadFast, loadPadSettings, savePadSettings } from '../src/ui/settings';
 
 const store = new Map<string, string>();
@@ -83,7 +85,7 @@ assert(canStand(getMap(park.map), park.x, park.z), 'home bike park blocked');
 // --- content counts ---
 assert(Object.keys(SPECIES).length === 26, 'species count');
 assert(Object.keys(MOVES).length === 47, 'moves count');
-assert(Object.keys(MAPS).length === 15, 'maps count');
+assert(Object.keys(MAPS).length === 16, 'maps count');
 assert(STARTERS.length === 3, 'starters');
 for (const p of Object.values(SPECIES)) {
   assert(!!MOVES[p.moves[0]], 'species move missing ' + p.species);
@@ -198,6 +200,89 @@ for (const q of QUESTS) { strings.add(q.title); strings.add(q.desc); }
 for (const a of ACHIEVEMENTS) { strings.add(a.title); strings.add(a.desc); }
 const extraKeys = ['Fullscreen', 'Exit Fullscreen', 'Move', 'Gamepad connected — touch controls hidden.', 'Copy your save JSON:', 'Paste save JSON:', 'Copy your settings JSON:', 'Paste settings JSON:', 'Five Corners', 'Visit all five regions.', 'Guardian of Frostpeak', 'Defeat Warden Bora and Hollow Guard Soren.', 'Warden Quartet', 'Defeat all four region Wardens.', 'CRITICAL!', 'SUPER EFFECTIVE!', 'NOT VERY EFFECTIVE...', 'STURDY!', '{n} HIT KO!', 'DRAINED HP!', 'BURN!', 'POISON!', 'PARALYZED!', 'ASLEEP!', 'WEATHER BOOST!', 'CLUTCH!', 'FIRST!', 'Daily win! +200 coins, +2 Berries', 'It costs 250 coins per lesson.', 'Need {n} coins for a lesson.', 'Confirm / Interact', 'Back / Bag', 'Special / Fish', 'Gamepad', 'Controller', 'Rumble', 'Deadzone', 'Auto (first connected)', 'Controller {n}', 'Copy', 'Paste', 'Done', 'Copied!', 'Copy failed — select the text and copy manually.', 'Clipboard unavailable — paste manually.', '3D graphics unavailable', 'WebGL could not start. Close other 3D tabs or extensions that block WebGL, then reload.', 'Reload', 'Graphics context lost — restoring...', 'Graphics restored.', 'Unlocked', 'Locked', 'Cosmetic Propeller Hat', 'Equipped on your trainer.', 'Unlocked! Put it on for maximum silliness.', 'Unlock 3 medals to earn the hat.', 'Take Off', 'Wear Hat', 'Choose your trainer', 'Play as Loki or Ush. You can change outfit colors later in the menu.', 'Female', 'Male', 'Silver hair · amber eyes · red Meadow cap', 'Short dark hair · blue trainer cap · navy pants', 'Canonical Loki look', 'Matching trainer', 'Quick', 'Display', 'Keys', 'Keyboard', 'General', 'Data', 'Press SPACE or click anywhere to continue', '[E] Enter {name}', '[E] Exit to {name}', 'World Map', 'Unlocks Fast Travel to visited regions. Caves stay walk-only.', 'Return Charm', '3 uses: return to Palmwind Town from anywhere.', 'Not visited', 'Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.', 'Caves and underground floors are walk-only.', 'Fast Travel unlocked! Open the map with TAB.', 'Return Charm ready! Use it from the TAB map.', 'Preview', 'Enter', 'Enter: {name}', 'Show Current', 'Arrival', 'Select a destination to preview, then press Enter to travel.', 'Select a visited destination to preview its map.', '(claimed)', 'Active Guide', 'At the Ember Ridge junction, take the north-east branch.', 'Awaken Cindrake first.', 'Awaken Verdantle first.', 'Battle Tower best streak: {n}', 'Catch a Spark-type Sparkit in tall grass on Route 29 or Ember Ridge.', 'Catch {n} Pukimon', 'Caught so far: {n}', 'Cave', 'Challenge Warden Bora at the peak.', 'Challenge Warden Coral there.', 'Challenge Warden Ignis at the end of the branch.', 'Choose Emberkit, Tidepup or Leafling.', 'Claim rewards from Quest Clerk Rani in Palmwind Town.', 'Collect 3 hidden sparkles', 'Cross Route 29 into Mosswood.', 'Deep Warden Cinder', 'Deep Warden Mire', 'Deep Warden Rime', 'Defeat Cave Keeper Burl in Mossy Cave and Mine Boss Druk in Ember Mine.', 'Defeat Deep Warden Cinder', 'Defeat Deep Warden Mire', 'Defeat Deep Warden Rime', 'Defeat Deep Wardens Mire, Cinder and Rime on the three lower cave floors.', 'Defeat Warden Bora in Frostpeak and Hollow Guard Soren in Frost Hollow.', 'Defeat Warden Bora of Frostpeak', 'Defeat Warden Coral after Cindrake, then visit Tidal Shrine.', 'Defeat Warden Coral and catch any Water-type Pukimon.', 'Defeat Warden Coral of Tidal Shore', 'Defeat Warden Coral, then visit Tidal Shrine.', 'Defeat Warden Fern and Cave Keeper Burl in Mossy Cave.', 'Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.', 'Defeat Warden Fern in Mosswood and Cave Keeper Burl in Mossy Cave.', 'Defeat Warden Fern of Mosswood', 'Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.', 'Defeat Warden Ignis and Mine Boss Druk in Ember Mine.', 'Defeat Warden Ignis in Ember Ridge and Mine Boss Druk in Ember Mine.', 'Defeat Warden Ignis of Ember Ridge', 'Ember Mine', 'Ember Mine — Lower Floor', 'Endless mode — boss every 5 rounds. Local board: {board}', 'Enter Your Home from Palmwind Town.', 'Find her clearing east of the forest path.', 'Find her near the frozen peak path.', 'Follow the east gate from Mosswood.', 'Follow the main Mosswood path north to the junction.', 'Found so far: {n}', 'From Ember Ridge, follow the south path to Tidal Shore.', 'From Ember Ridge, take the west branch to Ember Mine, then the east door to the lower floor.', 'From Frostpeak, take the south branch to Frost Hollow, then the east door to the lower floor.', 'From Mosswood, take the south branch to Mossy Cave, then the east door to the lower floor.', 'From Tidal Shore, take the east gate to Frostpeak.', 'From the Frostpeak entrance, follow the north-east path.', 'From the Tidal Shore entrance, head east along the shore to the pier.', 'Frost Hollow', 'Frost Hollow — Lower Floor', 'Harvest berries at home', 'Head east from Tidal Shore.', 'Head north from Palmwind Town.', 'Head north to face {warden}.', 'Home', 'In Mosswood, take the east gate to Ember Ridge.', 'In Your Home, plant a berry in a garden plot.', 'In {region}, follow the sign to {cave} and press E at the entrance.', 'Inside the cave, press E at the glowing east door to descend to the lower floor.', 'Leave Palmwind Town through the north gate.', 'Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.', 'Leave two Pukimon with Breeder Nia, walk around, then return for the egg.', 'Legend: Abyssaur', 'Legend: Cindrake', 'Legend: Verdantle', 'Look for white ✦ sparkles on each map and press E to inspect.', 'Main', 'Mossy Cave', 'Mossy Cave — Lower Floor', 'Near the pier on the beach.', 'North-east branch of the ridge path.', 'Nursery: hatch an egg', 'Objective', 'One sparkle hides near the east side of Palmwind Town.', 'Palmwind Town', 'Pick a starter Pukimon', 'Pick your starter when starting a new game.', 'Plant, water, then harvest a garden plot in Your Home.', 'Puki Center', 'Route 29', 'Show on Map', 'Side Quests', 'South from Ember Ridge, or south from Stillwater Pond.', 'Stand beside water in Tidal Shore or Stillwater Pond and press the Fish button.', 'Stillwater Pond', 'Stop Tracking', 'Take the east branch to the clearing and challenge Warden Fern.', 'Talk to Aide Jono in the Puki Center for free Puki Orbs.', 'Talk to Game Host Pip in Palmwind Town and win one round.', 'Talk to Game Host Pip in Palmwind Town.', 'Talk to Tower Ace Vex in Palmwind Town and win 3 straight battles.', 'Talk to Tower Ace Vex in Palmwind Town.', 'Track', 'Track any objective to see step-by-step directions and a map marker.', 'Tracking', 'Visit Ember Ridge', 'Visit Ember Shrine in Ember Ridge.', 'Visit Frostpeak', 'Visit Moss Shrine in Mosswood.', 'Visit Mosswood', 'Visit Palmwind, Mosswood, Ember Ridge, Tidal Shore and Frostpeak.', 'Visit Tidal Shore', 'Walk through tall grass on Route 29 and catch 2 wild Pukimon.', 'Walk through tall grass to meet wild Pukimon.', 'Water it, then harvest once grown.', 'Weaken it, then throw a Puki Orb from your bag.', 'Win 3 straight battles with no healing between rounds.', 'Win a daily minigame'];
 for (const k of extraKeys) strings.add(k);
+const townKeys = [
+  'Day {n}',
+  'A new morning in Palmwind',
+  'Your Pukimon are fully rested!',
+  'Town Clock',
+  'Wind the great clock to any hour. The sky, street lamps and townsfolk follow the time of day.',
+  'Hour',
+  'Set time',
+  'Morning',
+  'Noon',
+  'Dusk',
+  'Midnight',
+  'Alarm Clock',
+  'Off',
+  'The alarm rings with a toast when the town clock reaches the chosen hour.',
+  'Turn Off',
+  'Home Kitchen',
+  'Berries',
+  '{n} Berries',
+  'Cook',
+  'Cook snacks from your Berries. Effects apply to the whole party right away.',
+  'Berry Tea',
+  'Energy Tart',
+  'Heals 40 HP and adds +5 friendship to the whole party.',
+  'Restores 10 PP to every move of the whole party.',
+  'Room Style',
+  'Change the colors of your walls, floor, bed and curtains. Bought styles stay unlocked.',
+  'Use',
+  'Current',
+  'Meadow',
+  'Sunset',
+  'Ocean',
+  'Starry',
+  'Fresh green quilt with sunny cream walls.',
+  'Warm orange quilt with peach walls and gold trim.',
+  'Cool blue quilt with sea-breeze walls.',
+  'Dreamy violet quilt with night-sky walls.',
+  'Quest Board',
+  'ready to claim',
+  'Side quests posted for Palmwind adventurers. Claim rewards from Quest Clerk Rani in the town square.',
+  'Claimed',
+  'Ready to claim',
+  'In progress',
+  'Trophy Wall',
+  'Day',
+  'Battles fought',
+  'Pukimon caught',
+  'Species caught',
+  'Tower best streak',
+  'Side quests claimed',
+  'Weather Vane',
+  'Turn the vane to change the weather in the wild. Auto follows each region.',
+  'Auto (by region)',
+  'Clear',
+  'Rain',
+  'Snow',
+  '[E] Sleep until morning',
+  '[E] Cook with Berries',
+  '[E] Change room style',
+  '[E] Set alarm',
+  '[E] Read quest board',
+  '[E] View trophy wall',
+  '[E] Set weather',
+  '[E] Rest at the inn ({n} coins)',
+  '[E] Set the clock',
+  'Time set to {time}.',
+  'Alarm turned off.',
+  'Alarm set for {time}.',
+  'Weather set to {name}.',
+  'Auto',
+  'Not enough coins.',
+  'Room style: {name}',
+  'Not enough Berries.',
+  'Everyone is already at full HP.',
+  'Berry Tea! The party healed and grew closer.',
+  'Everyone is already at full PP.',
+  'Energy Tart! The party recovered PP.',
+  'Good morning! Day {n} begins.',
+  'Need {n} coins to rest at the inn.',
+  'Rested at the inn! Your Pukimon are healed and the clock now reads {time}.',
+  'Alarm! It is {time}.',
+];
+for (const k of townKeys) strings.add(k);
 for (const lang of ['id', 'jv'] as const) {
   setLang(lang);
   const missing = [...strings].filter((x) => !['Berry', 'Power Band', 'Guard Shell', 'RECOIL!'].includes(x) && t(x) === x);
@@ -246,7 +331,7 @@ gState.flags['visited_map_ember'] = true;
 gState.flags['visited_map_embermine'] = true;
 gState.flags['has_worldmap'] = true;
 const gEntries = journalEntries(gState);
-assert(gEntries.length === 32, 'journal entries count');
+assert(gEntries.length === 34, 'journal entries count');
 assert(gEntries.every((e) => e.guide.steps.length > 0), 'journal guide steps');
 const cinder = gEntries.find((e) => e.id === 'deep_ember')!;
 assert(cinder.guide.mapId === 'embermine_b2' && cinder.guide.x === 19 && cinder.guide.z === 5, 'cinder objective');
@@ -273,6 +358,37 @@ assert(!isFastTravelDestination('pond') && !isFastTravelDestination('frosthollow
 assert(guideTravelMap(journalEntries(tState).find((e) => e.id === 'deep_ember')!, tState) === 'ember', 'journal cave travel targets region');
 tState.returnCharges = 3;
 assert(saveGame(tState, 1) && (loadGame(1)?.returnCharges ?? -1) === 3, 'return charges persist');
+
+// --- Palmwind Town v2.10.0: clock, hall, home props, town systems ---
+assert(clockHour(0) === 6 && clockHour(0.25) === 12 && clockHour(0.5) === 18 && clockHour(0.75) === 0, 'clockHour anchors');
+assert(formatClock(0) === '06:00' && formatClock(0.25) === '12:00' && formatClock(0.5) === '18:00' && formatClock(0.75) === '00:00', 'formatClock anchors');
+for (const h of [0, 6, 7, 12, 18, 21, 23]) assert(Math.abs(clockHour(dayTimeForHour(h)) - h) < 1e-9, 'dayTimeForHour roundtrip ' + h);
+assert(Math.abs(daylightFactor(0.25) - 1) < 1e-9 && Math.abs(daylightFactor(0.75)) < 1e-9, 'daylightFactor anchors');
+assert(!isNightTime(0.25) && isNightTime(0.75) && isNightTime(dayTimeForHour(0)) && isNightTime(dayTimeForHour(23)), 'isNightTime');
+assert(partOfDay(dayTimeForHour(6)) === 'morning' && partOfDay(dayTimeForHour(12)) === 'day' && partOfDay(dayTimeForHour(18)) === 'evening' && partOfDay(dayTimeForHour(0)) === 'night', 'partOfDay');
+assert(ROOM_STYLES.length === 4 && ROOM_STYLES[0].price === 0 && ROOM_STYLES[1].price === 400 && ROOM_STYLES[2].price === 700 && ROOM_STYLES[3].price === 1000, 'room styles');
+assert(roomStyle(99).id === 0 && roomStyle(2).name === 'Ocean', 'roomStyle fallback');
+assert(RECIPES.length === 2 && recipeById('tea').berries === 2 && recipeById('tart').berries === 3 && recipeById('nope' as never).id === 'tea', 'recipes');
+assert(BERRY_TEA_HEAL === 40 && BERRY_TEA_FRIENDSHIP === 5 && ENERGY_TART_PP === 10, 'recipe consts');
+assert(SLEEP_WAKE_HOUR === 6 && INN_COST === 40 && INN_REST_HOUR === 21, 'town consts');
+assert(CLOCK_PRESETS.length === 4 && ALARM_PRESETS.includes(6) && WEATHER_OPTIONS.length === 4 && WEATHER_OPTIONS[0].id === 'auto', 'town presets');
+const hallMap = getMap('hall');
+assert(hallMap.props?.length === 5 && hallMap.npcs.some((n) => n.kind === 'clock'), 'hall content');
+assert(getMap('town').warps.some((w) => w.to === 'hall' && w.x === 5 && w.z === 4), 'town hall warp');
+assert(getMap('town').warps.some((w) => w.to === 'home' && w.x === 17 && w.z === 4), 'town home warp');
+assert(getMap('town').warps.filter((w) => w.to === 'center').length === 1, 'single puki center');
+assert(getMap('town').nightSpots?.elder?.x === 4 && getMap('town').nightSpots?.ranger?.x === 19 && getMap('town').nightSpots?.kid?.x === 11, 'town night spots');
+assert(['bed', 'alarm', 'kitchen', 'wardrobe'].every((k) => getMap('home').props?.some((p) => p.kind === k)), 'home props');
+assert(['board', 'trophy', 'clock', 'vane', 'inn'].every((k) => hallMap.props?.some((p) => p.kind === k)), 'hall props');
+for (const m of [getMap('home'), hallMap]) {
+  for (const pr of m.props ?? []) assert(canStand(m, pr.x + 0.5, pr.z + 0.5), m.id + ' prop on blocked tile ' + pr.id);
+}
+const sDef = newGame('emberkit');
+assert(sDef.dayCount === 1 && sDef.lastMinigameDay === 0 && sDef.weather === 'auto' && sDef.alarm === null && sDef.roomStyle === 0, 'town state defaults');
+const sNorm = importSave(JSON.stringify({ ...sDef, dayCount: -5, weather: 'lava', alarm: 99, roomStyle: 42, lastMinigameDay: -3 }));
+assert(sNorm?.dayCount === 1 && sNorm.weather === 'auto' && sNorm.alarm === null && sNorm.roomStyle === 0 && sNorm.lastMinigameDay === 0, 'town state normalize');
+const sNorm2 = importSave(JSON.stringify({ ...sDef, dayCount: 7, weather: 'rain', alarm: 6, roomStyle: 2, lastMinigameDay: 7 }));
+assert(sNorm2?.dayCount === 7 && sNorm2.weather === 'rain' && sNorm2.alarm === 6 && sNorm2.roomStyle === 2 && sNorm2.lastMinigameDay === 7, 'town state roundtrip');
 
 // --- PWA assets ---
 const pngInfo = (file: string) => {

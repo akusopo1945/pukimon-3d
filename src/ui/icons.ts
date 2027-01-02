@@ -13,6 +13,12 @@ const ICONS: Record<string, string> = {
   hat: '<path d="M4 16c0-2 3-3 8-3s8 1 8 3-3 3-8 3-8-1-8-3z" fill="#ffcf4a" stroke="#16202b" stroke-width="2"/><path d="M8 14V8c0-2 2-4 4-4s4 2 4 4v6" fill="#ff4d8d" stroke="#16202b" stroke-width="2"/><path d="M12 4v-2M9 5l-2-2M15 5l2-2" stroke="#16202b" stroke-width="1.6"/>',
   fullscreen: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#f4f1e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   fullscreenExit: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="#f4f1e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  clock: '<circle cx="12" cy="12" r="9" fill="#fff6dc" stroke="#16202b" stroke-width="2"/><path d="M12 7v5l3.5 2" fill="none" stroke="#16202b" stroke-width="2.2" stroke-linecap="round"/>',
+  bed: '<path d="M3 18v-8a2 2 0 012-2h3v5h10a3 3 0 013 3v2z" fill="#4ad8ff" stroke="#16202b" stroke-width="2"/><circle cx="7.5" cy="10" r="2" fill="#fff" stroke="#16202b" stroke-width="1.6"/><path d="M3 18v2M21 18v2" stroke="#16202b" stroke-width="2" stroke-linecap="round"/>',
+  sun: '<circle cx="12" cy="12" r="4.6" fill="#ffcf4a" stroke="#16202b" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="#ffcf4a" stroke-width="2" stroke-linecap="round"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z" fill="#cfe0ff" stroke="#16202b" stroke-width="2"/>',
+  cloud: '<path d="M7 18h10a4 4 0 00.6-7.95A6 6 0 006 9.5 4.5 4.5 0 007 18z" fill="#bde3ff" stroke="#16202b" stroke-width="2"/><path d="M8 21l-1 1M12 21l-1 1M16 21l-1 1" stroke="#7fb8e8" stroke-width="1.8" stroke-linecap="round"/>',
+  pet: '<circle cx="6" cy="17" r="3.4" fill="none" stroke="#16202b" stroke-width="2.6"/><circle cx="18" cy="17" r="3.4" fill="none" stroke="#16202b" stroke-width="2.6"/><path d="M6 17l4-8h5l3 8M9 9h7" fill="none" stroke="#ff6a3d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 
 export function icon(name: string, size = 16): string {

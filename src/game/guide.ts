@@ -161,7 +161,7 @@ export function journalEntries(s: GameState): JournalEntry[] {
 
   add('nursery', tr('Nursery: hatch an egg'),
     tr('Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.'),
-    has('hatched_egg'), 'home', 6, 1,
+    has('hatched_egg'), 'home', 7, 1,
     [tr('Enter Your Home from Palmwind Town.'), tr('Leave two Pukimon with Breeder Nia, walk around, then return for the egg.')], 'home');
 
   add('minigame', tr('Win a daily minigame'), tr('Talk to Game Host Pip in Palmwind Town.'),
@@ -170,8 +170,18 @@ export function journalEntries(s: GameState): JournalEntry[] {
 
   add('harvest', tr('Harvest berries at home'),
     tr('Plant, water, then harvest a garden plot in Your Home.'),
-    (s.stats?.harvests ?? 0) >= 1, 'home', 2, 4,
+    (s.stats?.harvests ?? 0) >= 1, 'home', 2, 6,
     [tr('In Your Home, plant a berry in a garden plot.'), tr('Water it, then harvest once grown.')], 'home');
+
+  add('hall_visit', tr('Visit Palmwind Hall'),
+    tr('The stone building on the left side of Palmwind Town.'),
+    has('visited_map_hall'), 'hall', 7, 2,
+    [tr('Enter Palmwind Hall from the left side of Palmwind Town.'), tr('Talk to Clockkeeper Oren or read the quest board inside.')], 'town');
+
+  add('sweet_dreams', tr('Sleep until morning'),
+    tr('Press E at the bed in Your Home.'),
+    has('slept_once'), 'home', 1, 1,
+    [tr('Enter Your Home on the right side of Palmwind Town.'), tr('Press E at your bed to sleep until morning.')], 'town');
 
   add('sparkles', tr('Collect 3 hidden sparkles'), t('Found so far: {n}', { n: s.stats?.hidden ?? 0 }),
     (s.stats?.hidden ?? 0) >= 3, 'town', 18, 12,

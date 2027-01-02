@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import './style.css';
-import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type SignDef, type WarpDef } from './data/maps';
+import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type PropDef, type SignDef, type WarpDef } from './data/maps';
 import { REGIONS } from './data/regions';
-import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, movesAtLevel, type StatKey, type StatusKind } from './data/species';
+import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, maxPp, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
 import { buildCreature, buildTrainer, buildBike, mat } from './engine/models';
 import { BattleScene } from './engine/battle-scene';
@@ -27,6 +27,11 @@ import { QUESTS, claimQuests, rewardText } from './game/quests';
 import { DAILY_MINIGAME_COINS, PICKUP_BONUS, RELEARN_COST, REMATCH_COIN_CAP, TRAINER_XP_MULT, WILD_COIN_PER_LEVEL, shopPrice, type ShopItemId } from './game/economy';
 import { isTowerBoss, loadTowerBoard, recordTowerStreak, towerReward, towerTeam } from './game/tower';
 import { canFastTravel, RETURN_CHARM_USES } from './game/travel';
+import { clockHour, dayTimeForHour, formatClock } from './game/time';
+import {
+  BERRY_TEA_FRIENDSHIP, BERRY_TEA_HEAL, ENERGY_TART_PP, INN_COST, INN_REST_HOUR, ROOM_STYLES, SLEEP_WAKE_HOUR,
+  recipeById, type RecipeId, type WeatherOption,
+} from './game/town';
 import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
@@ -67,6 +72,7 @@ type Target =
   | { type: 'sign'; sign: SignDef }
   | { type: 'hidden'; item: HiddenItemDef }
   | { type: 'garden'; plot: { x: number; z: number } }
+  | { type: 'prop'; prop: PropDef }
   | { type: 'bike' };
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -134,6 +140,8 @@ class Game {
   private stepAccum = 0;
   private encounterCooldown = 0;
   private warpLock = 0;
+  private lastClockMin = -1;
+  private lastClockHour = -1;
   private activeSlot = 1;
   private hat: THREE.Group;
   private hatBlade: THREE.Group;
@@ -591,6 +599,7 @@ class Game {
       mapId,
       (x, z) => !!this.state?.flags[`item_${mapId}_${x}_${z}`],
       (x, z) => this.gardenStage(x, z),
+      this.state?.roomStyle ?? 0,
     );
     w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
     w.buildSync();
@@ -601,14 +610,14 @@ class Game {
 
   private worldMusicTheme(): 'title' | 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak' | 'center' | 'battle' {
     const mapId = this.state?.map ?? 'town';
-    if (mapId === 'center' || mapId === 'home') return 'center';
+    if (mapId === 'center' || mapId === 'home' || mapId === 'hall') return 'center';
     return (getMap(mapId).region as 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak') ?? 'palmwind';
   }
 
   private applyEnvironment(): void {
     const w = this.world;
     if (!w) return;
-    const indoor = w.map.id === 'center' || w.map.id === 'home' || !!w.map.cave;
+    const indoor = w.map.id === 'center' || w.map.id === 'home' || w.map.id === 'hall' || !!w.map.cave;
     if (indoor) {
       this.sky.group.visible = false;
       const cave = !!w.map.cave;
@@ -621,6 +630,7 @@ class Game {
       this.hemi.color.setHex(cave ? 0x9fb4c8 : 0xdff1ff);
       this.hemi.groundColor.setHex(cave ? 0x2a2622 : 0x4a6b3f);
       w.setDay(cave ? 0 : 1);
+      w.setClock(this.dayTime);
       return;
     }
     const p = w.palette;
@@ -636,6 +646,7 @@ class Game {
     this.hemi.color.setHex(p.hemiSky);
     this.hemi.groundColor.setHex(p.hemiGround);
     w.setDay(b);
+    w.setClock(this.dayTime);
   }
 
   private persist(s: GameState): void {
@@ -822,7 +833,8 @@ class Game {
     }
     this.syncParkedBike();
     const region = getMap(mapId).region;
-    this.weather.setTheme(mapId === 'center' || mapId === 'home' || getMap(mapId).cave ? 'none' : region);
+    const indoor = mapId === 'center' || mapId === 'home' || mapId === 'hall' || getMap(mapId).cave;
+    this.weather.setTheme(indoor ? 'none' : region, this.state.weather ?? 'auto');
     this.audio.startMusic(this.worldMusicTheme());
     this.player.visible = true;
     this.player.position.set(px, keep ? 0.16 : 0, pz);
@@ -831,6 +843,8 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.warpLock = 0.8;
+    this.lastClockMin = -1;
+    this.lastClockHour = -1;
     this.dragging = false;
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(this.state);
@@ -1296,6 +1310,235 @@ class Game {
     this.persist(s);
   }
 
+  // ---- Palmwind Town: furniture, sleep, clock, cooking, room style, weather ----
+
+  private propPrompt(prop: PropDef): string {
+    switch (prop.kind) {
+      case 'bed': return i18nT('[E] Sleep until morning');
+      case 'kitchen': return i18nT('[E] Cook with Berries');
+      case 'wardrobe': return i18nT('[E] Change room style');
+      case 'alarm': return i18nT('[E] Set alarm');
+      case 'board': return i18nT('[E] Read quest board');
+      case 'trophy': return i18nT('[E] View trophy wall');
+      case 'vane': return i18nT('[E] Set weather');
+      case 'inn': return i18nT('[E] Rest at the inn ({n} coins)', { n: INN_COST });
+      case 'clock': return i18nT('[E] Set the clock');
+    }
+  }
+
+  private openPanel(): void {
+    this.mode = 'menu';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+  }
+
+  private async interactProp(prop: PropDef): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    switch (prop.kind) {
+      case 'bed': await this.sleepUntilMorning(); return;
+      case 'inn': await this.restAtInn(); return;
+      case 'kitchen':
+        this.openPanel();
+        this.overlays.showKitchenPanel(s, (id) => this.cook(id), () => this.closeMenu());
+        return;
+      case 'wardrobe':
+        this.openPanel();
+        this.overlays.showRoomPanel(s, (id) => this.setRoomStyle(id), () => this.closeMenu());
+        return;
+      case 'alarm':
+        this.openPanel();
+        this.overlays.showAlarmPanel(s.alarm ?? null, (hour) => this.setAlarm(hour), () => this.closeMenu());
+        return;
+      case 'board':
+        this.openPanel();
+        this.overlays.showQuestBoard(s, () => this.closeMenu());
+        return;
+      case 'trophy':
+        this.openPanel();
+        this.overlays.showTrophyWall(s, () => this.closeMenu());
+        return;
+      case 'vane':
+        this.openPanel();
+        this.overlays.showWeatherPanel(s, (w) => this.setWeather(w), () => this.closeMenu());
+        return;
+      case 'clock':
+        this.openClock();
+        return;
+    }
+  }
+
+  private openClock(): void {
+    const s = this.state;
+    if (!s) return;
+    this.openPanel();
+    this.overlays.showClockPanel(clockHour(this.dayTime), (hour) => this.setClockHour(hour), () => this.closeMenu());
+  }
+
+  private setClockHour(hour: number): void {
+    const s = this.state;
+    if (!s) return;
+    this.dayTime = dayTimeForHour(hour);
+    s.timeOfDay = this.dayTime;
+    this.lastClockMin = -1;
+    this.lastClockHour = -1;
+    this.applyEnvironment();
+    this.audio.sfx.confirm();
+    this.showEmote('♪');
+    this.overlays.showToast(i18nT('Time set to {time}.', { time: formatClock(this.dayTime) }));
+    this.persist(s);
+    this.closeMenu();
+  }
+
+  private setAlarm(hour: number | null): void {
+    const s = this.state;
+    if (!s) return;
+    s.alarm = hour;
+    this.audio.sfx.click();
+    this.overlays.showToast(hour === null ? i18nT('Alarm turned off.') : i18nT('Alarm set for {time}.', { time: `${String(hour).padStart(2, '0')}:00` }));
+    this.persist(s);
+    this.closeMenu();
+  }
+
+  private setWeather(w: WeatherOption): void {
+    const s = this.state;
+    if (!s) return;
+    s.weather = w;
+    const map = getMap(s.map);
+    const indoor = map.id === 'center' || map.id === 'home' || map.id === 'hall' || !!map.cave;
+    this.weather.setTheme(indoor ? 'none' : map.region, w);
+    this.audio.sfx.cast();
+    const labels: Record<WeatherOption, string> = { auto: 'Auto', clear: 'Clear', rain: 'Rain', snow: 'Snow' };
+    this.overlays.showToast(i18nT('Weather set to {name}.', { name: i18nT(labels[w]) }));
+    this.persist(s);
+  }
+
+  private setRoomStyle(id: number): void {
+    const s = this.state;
+    if (!s) return;
+    const style = ROOM_STYLES.find((r) => r.id === id);
+    if (!style) return;
+    const owned = id === 0 || !!s.flags[`room_owned_${id}`];
+    if (!owned) {
+      if (s.coins < style.price) {
+        this.audio.sfx.error();
+        this.overlays.showToast(i18nT('Not enough coins.'));
+        return;
+      }
+      s.coins -= style.price;
+      s.flags[`room_owned_${id}`] = true;
+      this.audio.sfx.buy();
+    }
+    s.roomStyle = id;
+    if (this.world?.map.id === 'home') this.loadWorld('home');
+    this.applyEnvironment();
+    this.audio.sfx.confirm();
+    this.overlays.showToast(i18nT('Room style: {name}', { name: i18nT(style.name) }));
+    this.overlays.updateHud(s);
+    this.persist(s);
+  }
+
+  private cook(id: RecipeId): void {
+    const s = this.state;
+    if (!s) return;
+    const r = recipeById(id);
+    if (s.bag.berry < r.berries) {
+      this.audio.sfx.error();
+      this.overlays.showToast(i18nT('Not enough Berries.'));
+      return;
+    }
+    if (id === 'tea') {
+      const hurt = s.party.some((p) => p.hp < p.maxHp);
+      if (!hurt) {
+        this.audio.sfx.error();
+        this.overlays.showToast(i18nT('Everyone is already at full HP.'));
+        return;
+      }
+      s.bag.berry -= r.berries;
+      for (const p of s.party) {
+        p.hp = Math.min(p.maxHp, p.hp + BERRY_TEA_HEAL);
+        p.friendship = Math.min(255, (p.friendship ?? 70) + BERRY_TEA_FRIENDSHIP);
+      }
+      this.audio.sfx.heal();
+      this.showEmote('♥');
+      this.overlays.showToast(i18nT('Berry Tea! The party healed and grew closer.'));
+    } else {
+      const needPp = s.party.some((p) => {
+        ensurePuki(p);
+        return p.moves.some((m, i) => (p.pp?.[i] ?? 0) < maxPp(m));
+      });
+      if (!needPp) {
+        this.audio.sfx.error();
+        this.overlays.showToast(i18nT('Everyone is already at full PP.'));
+        return;
+      }
+      s.bag.berry -= r.berries;
+      for (const p of s.party) {
+        ensurePuki(p);
+        p.pp = p.moves.map((m, i) => Math.min(maxPp(m), (p.pp?.[i] ?? 0) + ENERGY_TART_PP));
+      }
+      this.audio.sfx.heal();
+      this.showEmote('♪');
+      this.overlays.showToast(i18nT('Energy Tart! The party recovered PP.'));
+    }
+    this.overlays.updateHud(s);
+    this.persist(s);
+  }
+
+  private async sleepUntilMorning(): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    this.mode = 'transition';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    this.audio.sfx.pop();
+    this.showEmote('zZ', 1500);
+    await sleep(650);
+    s.dayCount = (s.dayCount ?? 1) + 1;
+    s.flags['slept_once'] = true;
+    this.dayTime = dayTimeForHour(SLEEP_WAKE_HOUR);
+    s.timeOfDay = this.dayTime;
+    this.lastClockMin = -1;
+    this.lastClockHour = -1;
+    healParty(s);
+    await this.overlays.playSleep(s.dayCount);
+    this.applyEnvironment();
+    this.audio.sfx.heal();
+    this.showEmote('♪');
+    this.overlays.showToast(i18nT('Good morning! Day {n} begins.', { n: s.dayCount }));
+    this.overlays.updateHud(s);
+    this.persist(s);
+    this.checkMedals(s);
+    this.mode = 'world';
+  }
+
+  private async restAtInn(): Promise<void> {
+    const s = this.state;
+    if (!s) return;
+    if (s.coins < INN_COST) {
+      this.audio.sfx.error();
+      this.overlays.showToast(i18nT('Need {n} coins to rest at the inn.', { n: INN_COST }));
+      return;
+    }
+    s.coins -= INN_COST;
+    healParty(s);
+    this.dayTime = dayTimeForHour(INN_REST_HOUR);
+    s.timeOfDay = this.dayTime;
+    this.lastClockMin = -1;
+    this.lastClockHour = -1;
+    this.mode = 'transition';
+    this.keys.clear();
+    this.overlays.setPrompt(null);
+    this.showEmote('♥', 1400);
+    await sleep(450);
+    this.applyEnvironment();
+    this.audio.sfx.heal();
+    this.overlays.showToast(i18nT('Rested at the inn! Your Pukimon are healed and the clock now reads {time}.', { time: formatClock(this.dayTime) }));
+    this.overlays.updateHud(s);
+    this.persist(s);
+    this.mode = 'world';
+  }
+
   private toggleSound(): void {
     const on = this.audio.toggleMute();
     this.overlays.showToast(i18nT(on ? 'Sound ON' : 'Sound OFF'));
@@ -1319,7 +1562,7 @@ class Game {
 
   private canRideInto(mapId: string): boolean {
     const m = getMap(mapId);
-    return mapId !== 'center' && mapId !== 'home' && !m.cave;
+    return mapId !== 'center' && mapId !== 'home' && mapId !== 'hall' && !m.cave;
   }
 
   private syncParkedBike(): void {
@@ -1416,6 +1659,10 @@ class Game {
       const d = Math.hypot(g.x + 0.5 - s.px, g.z + 0.5 - s.pz);
       if (d < bestD) { bestD = d; best = { type: 'garden', plot: g }; }
     }
+    for (const prop of map.props ?? []) {
+      const d = Math.hypot(prop.x + 0.5 - s.px, prop.z + 0.5 - s.pz);
+      if (d < bestD) { bestD = d; best = { type: 'prop', prop }; }
+    }
     if (s.flags['has_bike'] && !this.rideBike) {
       const park = this.bikePark();
       if (park.map === map.id) {
@@ -1488,23 +1735,22 @@ class Game {
   private async playDailyMinigame(): Promise<void> {
     const s = this.state;
     if (!s) return;
-    const now = new Date();
-    const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const day = s.dayCount ?? 1;
     this.mode = 'dialog';
     this.keys.clear();
     this.overlays.setPrompt(null);
-    if (s.flags[`daily_${dateKey}`]) {
+    if (s.lastMinigameDay === day) {
       this.audio.sfx.error();
       await this.overlays.showDialog('Game Host Pip', ['You already played today! Come back tomorrow.']);
       this.mode = 'world';
       return;
     }
-    const dance = ((now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate()) % 2) === 0;
+    const dance = day % 2 === 0;
     await this.overlays.showDialog('Game Host Pip', dance
       ? ['Daily Dance Challenge!', 'Press SPACE or click when the marker crosses the green zone!']
       : ['Daily Berry Guess!', 'Three berries, one is hiding. Trust your gut!']);
     const win = dance ? await this.overlays.danceBeat() : await this.overlays.berryGuess();
-    s.flags[`daily_${dateKey}`] = true;
+    s.lastMinigameDay = day;
     if (win) {
       s.coins += DAILY_MINIGAME_COINS;
       s.bag.berry += 2;
@@ -1679,6 +1925,10 @@ class Game {
       this.mountBike();
       return;
     }
+    if (t.type === 'prop') {
+      await this.interactProp(t.prop);
+      return;
+    }
     this.mode = 'dialog';
     this.keys.clear();
     this.overlays.setPrompt(null);
@@ -1710,6 +1960,10 @@ class Game {
       }
     }
     await this.overlays.showDialog(npc.name, lines);
+    if (npc.kind === 'clock') {
+      this.openClock();
+      return;
+    }
     if (npc.kind === 'tower') {
       this.mode = 'world';
       await this.runTower();
@@ -1952,9 +2206,9 @@ class Game {
       const dx = mx * speed * dt;
       const dz = mz * speed * dt;
       const nx = s.px + dx;
-      if (canStand(map, nx, s.pz) && !this.blockedByNpc(map, nx, s.pz)) { s.px = nx; moved += Math.abs(dx); }
+      if (canStand(map, nx, s.pz) && !this.blockedByNpc(map, nx, s.pz) && !this.blockedByProp(map, nx, s.pz)) { s.px = nx; moved += Math.abs(dx); }
       const nz = s.pz + dz;
-      if (canStand(map, s.px, nz) && !this.blockedByNpc(map, s.px, nz)) { s.pz = nz; moved += Math.abs(dz); }
+      if (canStand(map, s.px, nz) && !this.blockedByNpc(map, s.px, nz) && !this.blockedByProp(map, s.px, nz)) { s.pz = nz; moved += Math.abs(dz); }
       this.player.rotation.y = Math.atan2(mx, mz);
       this.walkT += dt * speed * 1.6;
       if (riding) {
@@ -2009,6 +2263,7 @@ class Game {
 
     this.dayTime = (this.dayTime + dt / 240) % 1;
     s.timeOfDay = this.dayTime;
+    this.tickClock(s);
     this.applyEnvironment();
     this.updateFollower();
     this.updateFollowerFrame(dt);
@@ -2083,9 +2338,11 @@ class Game {
           ? i18nT('[E] Read sign')
           : t.type === 'hidden'
             ? i18nT('[E] Inspect sparkle')
-            : t.type === 'bike'
-              ? i18nT('[E] Ride Puki Bike')
-              : this.gardenPrompt(t.plot.x, t.plot.z);
+            : t.type === 'prop'
+              ? this.propPrompt(t.prop)
+              : t.type === 'bike'
+                ? i18nT('[E] Ride Puki Bike')
+                : this.gardenPrompt(t.plot.x, t.plot.z);
       this.overlays.setPrompt(text);
     } else if (riding) {
       this.overlays.setPrompt(i18nT('[E] Park bike'));
@@ -2114,6 +2371,29 @@ class Game {
       if (Math.hypot(pos.x - x, pos.z - z) < 0.55) return true;
     }
     return false;
+  }
+
+  private blockedByProp(map: ReturnType<typeof getMap>, x: number, z: number): boolean {
+    for (const prop of map.props ?? []) {
+      if (Math.hypot(prop.x + 0.5 - x, prop.z + 0.5 - z) < 0.62) return true;
+    }
+    return false;
+  }
+
+  /** Refreshes the HUD clock each game-minute and rings the alarm clock on the hour. */
+  private tickClock(s: GameState): void {
+    const mins = Math.floor(clockHour(this.dayTime) * 60) % 1440;
+    if (mins === this.lastClockMin) return;
+    const hour = Math.floor(mins / 60);
+    const prevHour = this.lastClockHour;
+    this.lastClockMin = mins;
+    this.lastClockHour = hour;
+    this.overlays.updateClock(s.dayCount ?? 1, this.dayTime);
+    if (prevHour >= 0 && hour !== prevHour && s.alarm !== null && s.alarm !== undefined && s.alarm === hour) {
+      this.overlays.showToast(i18nT('Alarm! It is {time}.', { time: formatClock(this.dayTime) }));
+      this.audio.sfx.confirm();
+      this.showEmote('!');
+    }
   }
 
   private npcMarker(npc: NpcDef): string | undefined {
@@ -2190,6 +2470,7 @@ class Game {
       warp.to,
       (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`],
       (x, z) => this.gardenStage(x, z),
+      this.state?.roomStyle ?? 0,
     );
     w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
     await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
@@ -2219,7 +2500,7 @@ class Game {
     this.syncParkedBike();
     this.applyEnvironment();
     this.snapCamera();
-    this.weather.setTheme(dest.region);
+    this.weather.setTheme(dest.region, s.weather ?? 'auto');
     this.audio.startMusic(dest.region as 'palmwind' | 'mosswood' | 'ember' | 'tidal');
     this.cinematics.hideLoading();
     await this.cinematics.titleCard(region.name, region.tagline, 1500);

@@ -10,7 +10,13 @@ import {
   journalEntries, objectiveMarker, mapLabel, isCaveMap,
 } from '../game/guide';
 import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
+import { QUESTS } from '../game/quests';
 import { canFastTravel, isFastTravelDestination, WORLDMAP_PRICE } from '../game/travel';
+import { formatClock, isNightTime } from '../game/time';
+import {
+  ALARM_PRESETS, CLOCK_PRESETS, RECIPES, ROOM_STYLES, WEATHER_OPTIONS,
+  type RecipeId, type WeatherOption,
+} from '../game/town';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
 import { KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
@@ -338,7 +344,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.9.1' })}</p>
+              <p>${t('Version {v}', { v: '2.10.0' })}</p>
             </div>
           </div>`;
       }
@@ -593,6 +599,7 @@ export class Overlays {
     hud.innerHTML = `
       <div class="hud-topleft">
         <div class="map-chip">${icon('map', 15)} <span data-map></span></div>
+        <div class="day-chip" data-day></div>
         <div class="box-chip">${icon('box', 13)} ${t('Party')} <b data-party-count></b> · ${t('Box')} <b data-box-count></b></div>
         <div class="party-mini" data-party></div>
       </div>
@@ -687,10 +694,24 @@ export class Overlays {
     this.emoteEl = null;
   }
 
+  private renderDayChip(day: number, timeOfDay: number): void {
+    const el = this.hud?.querySelector<HTMLElement>('[data-day]');
+    if (!el) return;
+    const night = isNightTime(timeOfDay);
+    el.innerHTML = `${icon(night ? 'moon' : 'sun', 14)} <span>${t('Day {n}', { n: day })}</span> · <b>${formatClock(timeOfDay)}</b>`;
+    el.classList.toggle('night', night);
+  }
+
+  /** Lightweight per-minute HUD clock refresh (called from the world loop). */
+  updateClock(day: number, timeOfDay: number): void {
+    this.renderDayChip(day, timeOfDay);
+  }
+
   updateHud(state: GameState): void {
     if (!this.hud) return;
     const mapEl = this.hud.querySelector<HTMLElement>('[data-map]');
     if (mapEl) mapEl.textContent = t(getMap(state.map).name);
+    this.renderDayChip(state.dayCount ?? 1, state.timeOfDay ?? 0.3);
     const partyCount = this.hud.querySelector<HTMLElement>('[data-party-count]');
     if (partyCount) partyCount.textContent = `${state.party.length}/6`;
     const boxCount = this.hud.querySelector<HTMLElement>('[data-box-count]');
@@ -1840,6 +1861,173 @@ export class Overlays {
         };
       });
     });
+  }
+
+  /** Night-to-morning sleep cutscene overlay. Resolves when the animation finishes. */
+  playSleep(day: number): Promise<void> {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'sleep-overlay';
+      el.innerHTML = `
+        <div class="sleep-night"><div class="sleep-moon"></div><div class="sleep-stars"></div></div>
+        <div class="sleep-dawn"></div>
+        <div class="sleep-zzz"><b>z</b><b>z</b><b>Z</b></div>
+        <div class="sleep-msg">
+          <div class="sleep-kicker">${t('A new morning in Palmwind')}</div>
+          <div class="sleep-day">${t('Day {n}', { n: day })}</div>
+          <div class="sleep-sub">${t('Your Pukimon are fully rested!')}</div>
+        </div>
+        <div class="sleep-sun"></div>`;
+      this.root.append(el);
+      const reduce = document.documentElement.classList.contains('a11y-reduce-motion');
+      window.setTimeout(() => { el.remove(); resolve(); }, reduce ? 500 : 2900);
+    });
+  }
+
+  showClockPanel(currentHour: number, onSet: (hour: number) => void, onClose: () => void): void {
+    let hour = ((Math.round(currentHour) % 24) + 24) % 24;
+    const pad = (h: number) => `${String(h).padStart(2, '0')}:00`;
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>${icon('clock', 22)} ${t('Town Clock')}</h2><span class="sub" style="color:#9fb2c8">${t('Clockkeeper Oren')}</span></div>
+      <p class="sub" style="margin:8px 0 12px;color:#c8d6e6">${t('Wind the great clock to any hour. The sky, street lamps and townsfolk follow the time of day.')}</p>
+      <div class="clock-panel">
+        <div class="clock-now" data-clock-preview>${pad(hour)}</div>
+        <input type="range" min="0" max="23" step="1" value="${hour}" data-clock-range aria-label="${t('Hour')}">
+        <div class="clock-presets">${CLOCK_PRESETS.map((p) => `<button class="btn alt${hour === p.hour ? ' active' : ''}" data-preset="${p.hour}"><b>${t(p.label)}</b><span class="sub">${pad(p.hour)}</span></button>`).join('')}</div>
+      </div>
+      <div class="menu-actions"><button class="btn alt" data-close>${t('Leave')}</button><button class="btn" data-apply>${t('Set time')}</button></div>
+    `);
+    const range = panel.querySelector<HTMLInputElement>('[data-clock-range]')!;
+    const prev = panel.querySelector<HTMLElement>('[data-clock-preview]')!;
+    const sync = () => {
+      range.value = String(hour);
+      prev.textContent = pad(hour);
+      panel.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.classList.toggle('active', Number(b.dataset.preset) === hour));
+    };
+    range.oninput = () => { hour = Number(range.value) % 24; sync(); };
+    panel.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+      b.onclick = () => { hour = Number(b.dataset.preset); sync(); };
+    });
+    panel.querySelector<HTMLButtonElement>('[data-apply]')!.onclick = () => onSet(hour);
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showAlarmPanel(current: number | null | undefined, onSet: (hour: number | null) => void, onClose: () => void): void {
+    const cur = current ?? null;
+    const label = cur === null ? t('Off') : `${String(cur).padStart(2, '0')}:00`;
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>${icon('clock', 22)} ${t('Alarm Clock')}</h2><span class="sub" style="color:#9fb2c8">${label}</span></div>
+      <p class="sub" style="margin:8px 0 12px;color:#c8d6e6">${t('The alarm rings with a toast when the town clock reaches the chosen hour.')}</p>
+      <div class="clock-presets">${ALARM_PRESETS.map((h) => `<button class="btn alt${cur === h ? ' active' : ''}" data-alarm="${h}">${String(h).padStart(2, '0')}:00</button>`).join('')}</div>
+      <div class="menu-actions"><button class="btn alt" data-alarm-off>${t('Turn Off')}</button><button class="btn" data-close>${t('Close')}</button></div>
+    `);
+    panel.querySelectorAll<HTMLButtonElement>('[data-alarm]').forEach((b) => { b.onclick = () => onSet(Number(b.dataset.alarm)); });
+    panel.querySelector<HTMLButtonElement>('[data-alarm-off]')!.onclick = () => onSet(null);
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showKitchenPanel(state: GameState, onCook: (id: RecipeId) => void, onClose: () => void): void {
+    const render = () => {
+      const rows = RECIPES.map((r) => {
+        const can = state.bag.berry >= r.berries;
+        return `<div class="menu-row">
+          <div class="info">${icon(r.id === 'tea' ? 'potion' : 'berry', 18)} <b>${t(r.name)}</b> <span class="sub">${t('{n} Berries', { n: r.berries })}</span><div class="sub">${t(r.desc)}</div></div>
+          <button class="btn alt" data-cook="${r.id}" ${can ? '' : 'disabled'}>${t('Cook')}</button>
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${icon('berry', 22)} ${t('Home Kitchen')}</h2><span class="sub" style="color:#9fb2c8">${icon('berry', 13)} ${t('Berries')}: <b>${state.bag.berry}</b></span></div>
+        <p class="sub" style="margin:8px 0 4px;color:#c8d6e6">${t('Cook snacks from your Berries. Effects apply to the whole party right away.')}</p>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-cook]').forEach((b) => { b.onclick = () => { onCook(b.dataset.cook as RecipeId); render(); }; });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
+  }
+
+  showRoomPanel(state: GameState, onPick: (styleId: number) => void, onClose: () => void): void {
+    const render = () => {
+      const cur = state.roomStyle ?? 0;
+      const rows = ROOM_STYLES.map((s) => {
+        const owned = s.id === 0 || !!state.flags[`room_owned_${s.id}`];
+        const hex = `#${s.bed.toString(16).padStart(6, '0')}`;
+        const action = s.id === cur
+          ? `<span class="sub" style="color:#5fe08a">${t('Current')}</span>`
+          : `<button class="btn alt" data-room="${s.id}" ${owned || state.coins >= s.price ? '' : 'disabled'}>${owned ? t('Use') : `${s.price} ${t('coins')}`}</button>`;
+        return `<div class="menu-row">
+          <div class="info"><span class="swatch" style="background:${hex}"></span><b>${t(s.name)}</b> <span class="sub">${t(s.desc)}</span></div>
+          ${action}
+        </div>`;
+      }).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${icon('hat', 22)} ${t('Room Style')}</h2><span class="sub" style="color:#9fb2c8">${icon('coin', 13)} <b>${state.coins}</b></span></div>
+        <p class="sub" style="margin:8px 0 4px;color:#c8d6e6">${t('Change the colors of your walls, floor, bed and curtains. Bought styles stay unlocked.')}</p>
+        <div class="menu-list">${rows}</div>
+        <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((b) => { b.onclick = () => { onPick(Number(b.dataset.room)); render(); }; });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
+  }
+
+  showQuestBoard(state: GameState, onClose: () => void): void {
+    const ready = QUESTS.filter((q) => q.done(state) && !state.flags[`quest_${q.id}`]).length;
+    const rows = QUESTS.map((q) => {
+      const done = q.done(state);
+      const claimed = !!state.flags[`quest_${q.id}`];
+      const status = claimed ? `✓ ${t('Claimed')}` : done ? `! ${t('Ready to claim')}` : t('In progress');
+      return `<div class="menu-row${claimed ? ' done' : ''}">
+        <div class="info"><b>${claimed ? '✓' : done ? '!' : '○'} ${tr(q.title)}</b><div class="sub">${tr(q.desc)}</div></div>
+        <span class="sub" style="color:${claimed ? '#5fe08a' : done ? '#ffcf4a' : '#9fb2c8'}">${status}</span>
+      </div>`;
+    }).join('');
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>${icon('journal', 22)} ${t('Quest Board')}</h2><span class="sub" style="color:#9fb2c8">${ready} ${t('ready to claim')}</span></div>
+      <p class="sub" style="margin:8px 0 4px;color:#c8d6e6">${t('Side quests posted for Palmwind adventurers. Claim rewards from Quest Clerk Rani in the town square.')}</p>
+      <div class="menu-list">${rows}</div>
+      <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+    `);
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showTrophyWall(state: GameState, onClose: () => void): void {
+    const st = state.stats;
+    const caught = Object.values(state.dex ?? {}).filter((v) => v === 'caught').length;
+    const cells: [string, string][] = [
+      [t('Day'), String(state.dayCount ?? 1)],
+      [t('Medals'), `${achievementCount(state)}/${ACHIEVEMENTS.length}`],
+      [t('Battles fought'), String(st?.battles ?? 0)],
+      [t('Pukimon caught'), String(st?.catches ?? 0)],
+      [t('Species caught'), String(caught)],
+      [t('Tower best streak'), String(state.towerBest ?? 0)],
+      [t('Coins'), String(state.coins)],
+      [t('Side quests claimed'), `${QUESTS.filter((q) => state.flags[`quest_${q.id}`]).length}/${QUESTS.length}`],
+    ];
+    const panel = this.openModalPanel(`
+      <div class="menu-head"><h2>${icon('medal', 22)} ${t('Trophy Wall')}</h2><span class="sub" style="color:#9fb2c8">${t('Palmwind Hall')}</span></div>
+      <div class="trophy-grid">${cells.map(([k, v]) => `<div class="trophy-cell"><span class="sub">${k}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+    `);
+    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  }
+
+  showWeatherPanel(state: GameState, onPick: (w: WeatherOption) => void, onClose: () => void): void {
+    const render = () => {
+      const cur = state.weather ?? 'auto';
+      const opts = WEATHER_OPTIONS.map((o) => `<button class="btn alt${cur === o.id ? ' active' : ''}" data-weather="${o.id}">${t(o.label)}</button>`).join('');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${icon('cloud', 22)} ${t('Weather Vane')}</h2><span class="sub" style="color:#9fb2c8">${t('Palmwind Hall')}</span></div>
+        <p class="sub" style="margin:8px 0 12px;color:#c8d6e6">${t('Turn the vane to change the weather in the wild. Auto follows each region.')}</p>
+        <div class="clock-presets weather-presets">${opts}</div>
+        <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+      `);
+      panel.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => { b.onclick = () => { onPick(b.dataset.weather as WeatherOption); render(); }; });
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
 
   showWorldMap(state: GameState, onClose: () => void, onTravel?: (mapId: string) => void, onReturnCharm?: () => void): void {

@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.9.1
+# Audit Implementasi — PUKIMON 3D v2.10.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.9.1)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.10.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -9,7 +9,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Area | Status | Bukti |
 | --- | --- | --- |
 | Spesies / jurus / ability / tipe | 26 spesies, 47 jurus, 11 ability, 6 tipe | `src/data/species.ts` |
-| Region / peta | 5 region, 15 peta (5 Palmwind + 4 region 64×64 + 6 lantai gua) | `src/data/maps.ts`, `worldgen.ts`, `dungeons.ts` |
+| Region / peta | 5 region, 16 peta (6 Palmwind: Town, Route 29, Pond, Home, Puki Center, Hall + 4 region 64×64 + 6 lantai gua) | `src/data/maps.ts`, `worldgen.ts`, `dungeons.ts` |
 | Battle | PP, STAB, priority, multi-hit, status, stat stage, cuaca, ability, held item, crit, cutscene, AI | `src/main.ts`, `src/game/battle.ts` |
 | Progression | 4 Warden, keeper/guard gua, 3 Deep Warden, 3 shrine legendaris, Battle Tower endless (board lokal), 11 quest, 10 achievement, Bond bonus friendship ≥200 | `quests.ts`, `achievements.ts`, `tower.ts`, `worldgen.ts`, `dungeons.ts` |
 | Ekonomi | 7 item toko (`orb 100`, `greatorb 300`, `potion 150`, `berry 80`, `band 600`, `shell 600`, `bike 1500`), relearn 250 | `src/game/economy.ts` |
@@ -27,6 +27,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.8.3 | Radius prompt pintu gua diperlebar ke 1.3 tile dari titik warp agar cukup berdiri di depan mulut gua | `src/main.ts` |
 | Penambahan v2.9.0 | Fast Travel jadi fitur berbayar: **World Map** 38.888 coins membuka teleport ke region yang sudah dikunjungi (+ hub Palmwind), **Return Charm** 5.000 coins (3× pulang ke Town); map basic & semua gua tetap wajib jalan kaki | `src/game/travel.ts`, `src/game/economy.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css` |
 | Penambahan v2.9.1 | Peta TAB jadi dua langkah: pilih tujuan → pratinjau canvas + titik tiba + badge Preview → konfirmasi `Enter: {name}` | `src/ui/overlays.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
+| Penambahan v2.10.0 | Rombak Palmwind Town (Paket A+B): **Palmwind Hall** baru (Clockkeeper Oren, papan quest, dinding piala, baling-baling cuaca, penginapan), Puki Center tetap satu-satunya, Home diperluas + kasur/alarm/dapur/lemari; jam kota + HUD `Day N · HH:MM` (ikon matahari/bulan), cutscene tidur, reset harian minigame per `dayCount`, jadwal malam NPC, resep masakan (Berry Tea, Energy Tart), gaya kamar (Meadow/Sunset/Ocean/Starry), cuaca Rain/Snow/Auto, lampu jalan & menara jam beranimasi | `src/game/time.ts`, `src/game/town.ts`, `src/data/maps.ts`, `src/engine/world.ts`, `src/engine/weather.ts`, `src/ui/overlays.ts`, `src/ui/icons.ts`, `src/main.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

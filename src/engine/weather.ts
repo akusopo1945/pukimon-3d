@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { WeatherOption } from '../game/town';
 
-type WeatherKind = 'petals' | 'leaves' | 'embers' | 'sparkles' | 'none';
+type WeatherKind = 'petals' | 'leaves' | 'embers' | 'sparkles' | 'rain' | 'snow' | 'none';
 
 const KIND_BY_REGION: Record<string, WeatherKind> = {
   palmwind: 'petals',
@@ -46,16 +47,24 @@ export class Weather {
     this.setTheme('palmwind');
   }
 
-  setTheme(region: string): void {
-    const kind = KIND_BY_REGION[region] ?? 'none';
+  /** `region` picks the default particles; `override` is the Weather Vane setting (auto/clear/rain/snow). */
+  setTheme(region: string, override: WeatherOption = 'auto'): void {
+    let kind: WeatherKind;
+    if (override === 'clear') kind = 'none';
+    else if (override === 'rain') kind = 'rain';
+    else if (override === 'snow') kind = 'snow';
+    else kind = KIND_BY_REGION[region] ?? 'none';
     this.kind = kind;
     this.points.visible = kind !== 'none';
     if (kind === 'none') return;
+    (this.points.material as THREE.PointsMaterial).size = kind === 'rain' ? 0.17 : kind === 'snow' ? 0.24 : 0.22;
     const geo = this.points.geometry;
     const colorAttr = geo.getAttribute('color') as THREE.BufferAttribute;
     const palette: number[] = kind === 'petals' ? [0xffd6e6, 0xffffff, 0xffc2d8]
       : kind === 'leaves' ? [0x9fd06a, 0x6fae4f, 0xd9c25a]
       : kind === 'embers' ? [0xffb347, 0xff6a2a, 0xffd166]
+      : kind === 'rain' ? [0x9fd3ff, 0xcfe8ff, 0x7fb8e8]
+      : kind === 'snow' ? [0xffffff, 0xeaf6ff, 0xcfe8ff]
       : [0xbdefff, 0xffffff, 0x8fd3ff];
     const c = new THREE.Color();
     for (let i = 0; i < COUNT; i++) {
@@ -68,6 +77,10 @@ export class Weather {
         v.set((Math.random() - 0.5) * 0.25, 0.35 + speed * 0.5, (Math.random() - 0.5) * 0.25);
       } else if (kind === 'sparkles') {
         v.set((Math.random() - 0.5) * 0.15, 0.05 + Math.random() * 0.1, (Math.random() - 0.5) * 0.15);
+      } else if (kind === 'rain') {
+        v.set(-0.55 - Math.random() * 0.25, -(4.6 + speed * 3.4), (Math.random() - 0.5) * 0.3);
+      } else if (kind === 'snow') {
+        v.set((Math.random() - 0.5) * 0.45, -(0.34 + speed * 0.42), (Math.random() - 0.5) * 0.35);
       } else {
         v.set((Math.random() - 0.5) * 0.3, -(0.35 + speed * 0.6), (Math.random() - 0.5) * 0.3);
       }
