@@ -26,6 +26,7 @@ import { isHatUnlocked, syncAchievements } from './game/achievements';
 import { QUESTS, claimQuests, rewardText } from './game/quests';
 import { DAILY_MINIGAME_COINS, PICKUP_BONUS, RELEARN_COST, REMATCH_COIN_CAP, TRAINER_XP_MULT, WILD_COIN_PER_LEVEL, shopPrice, type ShopItemId } from './game/economy';
 import { isTowerBoss, loadTowerBoard, recordTowerStreak, towerReward, towerTeam } from './game/tower';
+import { canFastTravel, RETURN_CHARM_USES } from './game/travel';
 import { applyA11y, exportSettings, importSettings, keyLabel, loadA11y, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, saveA11y, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
@@ -1062,7 +1063,7 @@ class Game {
           }
         },
         onMap: () => {
-          if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id));
+          if (this.state) this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id), () => this.useReturnCharm());
         },
         onAchievements: () => {
           const s = this.state;
@@ -1262,12 +1263,21 @@ class Game {
     this.mode = 'menu';
     this.keys.clear();
     this.overlays.setPrompt(null);
-    this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id));
+    this.overlays.showWorldMap(this.state, () => this.closeMenu(), (id) => this.fastTravel(id), () => this.useReturnCharm());
   }
 
-  private fastTravel(mapId: string): void {
+  private useReturnCharm(): void {
     const s = this.state;
-    if (!s || mapId === s.map || !s.flags['visited_map_' + mapId]) return;
+    if (!s || (s.returnCharges ?? 0) <= 0 || s.map === 'town') return;
+    s.returnCharges = (s.returnCharges ?? 0) - 1;
+    this.fastTravel('town', true);
+    this.persist(s);
+  }
+
+  private fastTravel(mapId: string, bypass = false): void {
+    const s = this.state;
+    if (!s || mapId === s.map) return;
+    if (!bypass && !canFastTravel(mapId, s)) return;
     const keepRide = this.rideBike && this.canRideInto(mapId);
     if (this.rideBike && !keepRide) this.dismountBike(true, false);
     const dest = getMap(mapId);
@@ -1831,15 +1841,19 @@ class Game {
           else if (item === 'berry') s.bag.berry += 1;
           else if (item === 'band') s.bag.band += 1;
           else if (item === 'shell') s.bag.shell += 1;
-          else {
+          else if (item === 'bike') {
             s.flags['has_bike'] = true;
             if (!s.bikePark) s.bikePark = { ...HOME_BIKE_PARK };
           }
-          const labels: Record<ShopItemId, string> = { orb: 'Puki Orb', greatorb: 'Great Orb', potion: 'Potion', berry: 'Berry', band: 'Power Band', shell: 'Guard Shell', bike: 'Puki Bike' };
+          else if (item === 'worldmap') s.flags['has_worldmap'] = true;
+          else if (item === 'returncharm') s.returnCharges = (s.returnCharges ?? 0) + RETURN_CHARM_USES;
+          const labels: Record<ShopItemId, string> = { orb: 'Puki Orb', greatorb: 'Great Orb', potion: 'Potion', berry: 'Berry', band: 'Power Band', shell: 'Guard Shell', bike: 'Puki Bike', worldmap: 'World Map', returncharm: 'Return Charm' };
           const label = labels[item];
           this.audio.sfx.buy();
           this.overlays.showToast(i18nT('Bought 1 {item}!', { item: i18nT(label) }));
           if (item === 'bike') this.overlays.showToast(i18nT('Puki Bike parked beside your Home!'));
+          if (item === 'worldmap') this.overlays.showToast(i18nT('Fast Travel unlocked! Open the map with TAB.'));
+          if (item === 'returncharm') this.overlays.showToast(i18nT('Return Charm ready! Use it from the TAB map.'));
           this.overlays.updateHud(s);
           this.syncParkedBike();
           this.persist(s);

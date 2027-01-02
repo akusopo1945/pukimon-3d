@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.9.0 — Purchased Fast Travel & Return Charm
+
+- **Travel rules (`src/game/travel.ts`, `src/game/state.ts`, `src/game/economy.ts`):** Fast Travel is no longer a free unlock. Eligible destinations are Palmwind Town hub + the four complex region gates; basic Palmwind sub-maps and all cave/underground floors are walk-only. Two new coin-priced shop items at Shopkeeper Mira: **World Map** (38,888 coins, one-time permanent unlock of Fast Travel to visited regions) and **Return Charm** (5,000 coins, grants 3 charges to return to Palmwind Town from anywhere via the TAB map). `returnCharges` is persisted and normalized for old saves.
+- **Map & Journal (`src/ui/overlays.ts`, `src/main.ts`, `src/game/guide.ts`, `src/style.css`):** TAB map shows the 5 destinations with `Locked · 38888 coins`, `Not visited`, `Here`, or `Fast Travel` status, a purchase hint, cave walk-only note, and Return Charm button. Journal `Fast Travel` respects the same permit and routes cave objectives to the visited region entrance.
+- **i18n / tests / PWA:** 9 new EN/ID/JV strings + travel regression assertions in `tests/run.ts`; Credits version 2.9.0; service worker cache `pukimon3d-v44`.
+
 ## v2.8.3 — Wider cave interact radius
 
 - **Cave prompt (`src/main.ts`):** `caveWarpAtPlayer()` now uses a 1.3-tile radius around the cave warp center instead of requiring the exact tile, so `[E] Enter/Exit {name}` appears while standing just in front of the cave mouth or glowing door.

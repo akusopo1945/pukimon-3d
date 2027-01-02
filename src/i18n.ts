@@ -746,9 +746,20 @@ const ID: Record<string, string> = {
   'Water it, then harvest once grown.': 'Sirami, lalu panen setelah tumbuh.',
   'Weaken it, then throw a Puki Orb from your bag.': 'Lemahkan dulu, lalu lempar Puki Orb dari tas.',
   'Win 3 straight battles with no healing between rounds.': 'Menangkan 3 battle berturut-turut tanpa pemulihan di antaranya.',
+  'World Map': 'Peta Dunia',
+  'Unlocks Fast Travel to visited regions. Caves stay walk-only.': 'Membuka Perjalanan Cepat ke region yang sudah dikunjungi. Gua tetap harus dijelajahi dengan kaki.',
+  'Return Charm': 'Jimat Pulang',
+  '3 uses: return to Palmwind Town from anywhere.': '3 kali pakai: kembali ke Palmwind Town dari mana saja.',
+  'Not visited': 'Belum dikunjungi',
+  'Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.': 'Beli Peta Dunia di Shopkeeper Mira ({price} coins) untuk membuka Perjalanan Cepat.',
+  'Caves and underground floors are walk-only.': 'Gua dan lantai bawah tanah hanya bisa dijangkau dengan jalan kaki.',
+  'Fast Travel unlocked! Open the map with TAB.': 'Perjalanan Cepat terbuka! Buka peta dengan TAB.',
+  'Return Charm ready! Use it from the TAB map.': 'Jimat Pulang siap! Pakai dari peta TAB.',
 };
 
 const JV: Record<string, string> = {
+
+
   'OLD-SCHOOL MONSTER COLLECTING IN A BLOCKY 3D WORLD': 'NANGKEP MONSTER JADUL NING DUNYA 3D KOTAK-KOTAK, OJO NGELU, COK',
   'Press SPACE or click anywhere to continue': 'Pencet SPASI utawa klik nang endi wae ben lanjut, cok',
   'Continue': 'Lanjut, cak',
@@ -1465,6 +1476,15 @@ const JV: Record<string, string> = {
   'Weaken it, then throw a Puki Orb from your bag.': 'Ringkihake dhisik, banjur uncalake Puki Orb saka tas.',
   'Win 3 straight battles with no healing between rounds.': 'Menang 3 pertarungan berturut-turut tanpa marikake ing antarane.',
   'Main': 'Utama',
+  'World Map': 'Peta Donya',
+  'Unlocks Fast Travel to visited regions. Caves stay walk-only.': 'Mbukak Perjalanan Cepat menyang region sing wis ditelusuri. Gua tetep kudu mlaku.',
+  'Return Charm': 'Jimat Bali',
+  '3 uses: return to Palmwind Town from anywhere.': '3 pingin pakai: bali menyang Palmwind Town saka ngendi wae.',
+  'Not visited': 'Durung dolan',
+  'Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.': 'Tuku Peta Donya nang Shopkeeper Mira ({price} coins) kanggo mbukak Perjalanan Cepat.',
+  'Caves and underground floors are walk-only.': 'Gua lan lantai ngisor mung bisa tekan kanthi mlaku.',
+  'Fast Travel unlocked! Open the map with TAB.': 'Perjalanan Cepat wis mbukak! Bukak peta nganggo TAB.',
+  'Return Charm ready! Use it from the TAB map.': 'Jimat Bali wis siap! Pakai saka peta TAB.',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

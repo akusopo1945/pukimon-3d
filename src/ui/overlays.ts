@@ -10,6 +10,7 @@ import {
   journalEntries, objectiveMarker, mapLabel, isCaveMap,
 } from '../game/guide';
 import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
+import { canFastTravel, isFastTravelDestination, WORLDMAP_PRICE } from '../game/travel';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
 import { KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
@@ -337,7 +338,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.8.3' })}</p>
+              <p>${t('Version {v}', { v: '2.9.0' })}</p>
             </div>
           </div>`;
       }
@@ -1352,15 +1353,18 @@ export class Overlays {
       band: { name: t('Power Band'), desc: t('Boosts Attack while held.') },
       shell: { name: t('Guard Shell'), desc: t('Boosts Defense while held.') },
       bike: { name: t('Puki Bike'), desc: t('Faster travel while holding Shift. Fewer wild encounters.') },
+      worldmap: { name: t('World Map'), desc: t('Unlocks Fast Travel to visited regions. Caves stay walk-only.') },
+      returncharm: { name: t('Return Charm'), desc: t('3 uses: return to Palmwind Town from anywhere.') },
     };
     const items = SHOP_ITEMS.map((it) => ({ ...it, ...meta[it.id] }));
     const render = () => {
       const rows = items.map((it) => {
-        const count = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : it.id === 'potion' ? state.bag.potion : it.id === 'berry' ? state.bag.berry : it.id === 'band' ? state.bag.band : it.id === 'shell' ? state.bag.shell : 0;
-        const owned = it.id === 'bike' ? (state.flags['has_bike'] ? t('Owned') : '—') : `×${count}`;
-        const disabled = state.coins < it.price || (it.id === 'bike' && !!state.flags['has_bike']);
+        const count = it.id === 'orb' ? state.bag.orb : it.id === 'greatorb' ? state.bag.greatorb : it.id === 'potion' ? state.bag.potion : it.id === 'berry' ? state.bag.berry : it.id === 'band' ? state.bag.band : it.id === 'shell' ? state.bag.shell : it.id === 'returncharm' ? (state.returnCharges ?? 0) : 0;
+        const owned = it.id === 'bike' || it.id === 'worldmap' ? (state.flags[it.id === 'bike' ? 'has_bike' : 'has_worldmap'] ? t('Owned') : '—') : `×${count}`;
+        const disabled = state.coins < it.price || (it.id === 'bike' && !!state.flags['has_bike']) || (it.id === 'worldmap' && !!state.flags['has_worldmap']);
+        const iconName = it.id === 'bike' ? 'pet' : it.id === 'worldmap' ? 'map' : it.id === 'returncharm' ? 'coin' : it.id;
         return `<div class="menu-row">
-          <div class="info">${icon(it.id === 'bike' ? 'pet' : it.id, 18)} <b>${it.name}</b> <span class="sub">${owned} · ${it.desc}</span></div>
+          <div class="info">${icon(iconName, 18)} <b>${it.name}</b> <span class="sub">${owned} · ${it.desc}</span></div>
           <button class="btn alt" data-buy="${it.id}" ${disabled ? 'disabled' : ''}>${it.price} ${t('coins')}</button>
         </div>`;
       }).join('');
@@ -1838,16 +1842,26 @@ export class Overlays {
     });
   }
 
-  showWorldMap(state: GameState, onClose: () => void, onTravel?: (mapId: string) => void): void {
+  showWorldMap(state: GameState, onClose: () => void, onTravel?: (mapId: string) => void, onReturnCharm?: () => void): void {
     const map = getMap(state.map);
-    const visited = Object.keys(FAST_TRAVEL_SPOTS).filter((id) => MAPS[id] && (id === state.map || state.flags[`visited_map_${id}`]));
-    const travelRows = visited.map((id) => {
+    const hasMap = !!state.flags['has_worldmap'];
+    const destinations = Object.keys(FAST_TRAVEL_SPOTS).filter(isFastTravelDestination);
+    const travelRows = destinations.map((id) => {
       const m = MAPS[id];
       const here = id === state.map;
-      return `<button class="btn ${here ? 'map-here' : 'alt'} map-travel-btn" data-travel="${id}" ${here || !onTravel ? 'disabled' : ''}>
-        <b>${t(m.name)}</b><span class="sub">${t(m.region.toUpperCase())}${here ? ` · ${t('Here')}` : ''}</span>
+      const visited = !!state.flags[`visited_map_${id}`];
+      const enabled = !here && canFastTravel(id, state) && !!onTravel;
+      const sub = here ? t('Here')
+        : !hasMap ? `${t('Locked')} · ${WORLDMAP_PRICE} ${t('coins')}`
+        : !visited ? t('Not visited')
+        : t('Fast Travel');
+      return `<button class="btn ${here ? 'map-here' : 'alt'} map-travel-btn" data-travel="${id}" ${enabled ? '' : 'disabled'}>
+        <b>${t(m.name)}</b><span class="sub">${t(m.region.toUpperCase())} · ${sub}</span>
       </button>`;
     }).join('');
+    const charmRow = (state.returnCharges ?? 0) > 0 && state.map !== 'town'
+      ? `<button class="btn alt map-charm-btn" data-returncharm>${icon('coin', 14)} ${t('Return Charm')} ×${state.returnCharges} → ${t('Palmwind Town')}</button>`
+      : '';
     const panel = this.openModalPanel(`
       <div class="menu-head"><h2>${t('World Map — {name}', { name: t(map.name) })}</h2><span class="sub" style="color:#9fb2c8;font-size:11px">${t('Region')}: ${t(map.region.toUpperCase())}</span></div>
       <div class="map-grid">
@@ -1855,7 +1869,10 @@ export class Overlays {
         <div class="map-side">
           <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ff9a4a"></i>${t('Cave')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span><span><i style="background:#ff4d4d"></i>${t('Objective')}</span></div>
           <h3>${t('Fast Travel')}</h3>
-          <div class="map-travel-list">${travelRows || `<div class="sub">${t('Explore new regions to unlock fast travel.')}</div>`}</div>
+          ${hasMap ? '' : `<div class="sub map-lock-note">${t('Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.', { price: WORLDMAP_PRICE })}</div>`}
+          <div class="map-travel-list">${travelRows}</div>
+          <div class="sub map-lock-note">${t('Caves and underground floors are walk-only.')}</div>
+          ${charmRow}
         </div>
       </div>
       <div class="menu-foot"><button class="btn" data-close>${t('Close')}</button></div>
@@ -1972,10 +1989,11 @@ export class Overlays {
     panel.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => {
       b.onclick = () => {
         const id = b.dataset.travel!;
-        if (!onTravel || id === state.map) return;
+        if (!onTravel || !canFastTravel(id, state)) return;
         onTravel(id);
       };
     });
+    panel.querySelector<HTMLButtonElement>('[data-returncharm]')?.addEventListener('click', () => onReturnCharm?.());
     panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
   }
 }

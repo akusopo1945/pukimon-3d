@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.8.3
+# Audit Implementasi — PUKIMON 3D v2.9.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.8.3)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.9.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -25,6 +25,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.8.1 | Mulut gua/tambang 3D di overworld (lengkungan batu, penyangga kayu, lentera berkedip, beacon, rel kereta di Ember Mine) menghadap jalur masuk; papan Frost Hollow digeser agar tidak bertabrakan | `src/engine/world.ts`, `src/data/worldgen.ts`, `tests/run.ts` |
 | Penambahan v2.8.2 | Semua warp gua / ruang bawah tanah tidak otomatis: harus menekan `E` (atau tombol interaksi gamepad/touch) di pintu masuk, dengan prompt `[E] Enter/Exit {name}`; langkah Journal diperbarui | `src/main.ts`, `src/game/guide.ts`, `src/i18n.ts`, `tests/run.ts` |
 | Penambahan v2.8.3 | Radius prompt pintu gua diperlebar ke 1.3 tile dari titik warp agar cukup berdiri di depan mulut gua | `src/main.ts` |
+| Penambahan v2.9.0 | Fast Travel jadi fitur berbayar: **World Map** 38.888 coins membuka teleport ke region yang sudah dikunjungi (+ hub Palmwind), **Return Charm** 5.000 coins (3× pulang ke Town); map basic & semua gua tetap wajib jalan kaki | `src/game/travel.ts`, `src/game/economy.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

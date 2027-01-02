@@ -62,6 +62,7 @@ export interface GameState {
   garden?: Record<string, GardenPlot>;
   gender?: 'male' | 'female';
   outfit?: number;
+  returnCharges?: number;
   rematches?: Record<string, number>;
   towerBest?: number;
   daycare?: { a: string; b: string; steps: number } | null;
@@ -286,6 +287,7 @@ export function newGame(starterId: string, gender: 'male' | 'female' = 'female')
     garden: {},
     gender,
     outfit: 0,
+    returnCharges: 0,
     rematches: {},
   };
 }
@@ -306,6 +308,7 @@ function normalizeState(raw: unknown): GameState | null {
   if (!data.dex || typeof data.dex !== 'object') data.dex = {};
   if (typeof data.camYaw !== 'number') data.camYaw = 0;
   if (typeof data.coins !== 'number') data.coins = 200;
+  if (typeof data.returnCharges !== 'number' || data.returnCharges < 0) data.returnCharges = 0;
   if (typeof data.timeOfDay !== 'number') data.timeOfDay = 0.3;
   if (typeof data.bag.orb !== 'number') data.bag.orb = 5;
   if (typeof data.bag.potion !== 'number') data.bag.potion = 3;

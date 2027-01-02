@@ -1,6 +1,7 @@
 import { MAPS, getMap } from '../data/maps';
 import { t, tr } from '../i18n';
 import { QUESTS } from './quests';
+import { isFastTravelDestination } from './travel';
 import { loadTowerBoard } from './tower';
 import type { GameState } from './state';
 
@@ -38,10 +39,11 @@ export function guideSteps(entry: JournalEntry): string[] {
 }
 
 export function guideTravelMap(entry: JournalEntry, state: GameState): string | null {
-  const candidates = [entry.guide.mapId, entry.guide.travelTo].filter(Boolean) as string[];
+  if (!state.flags['has_worldmap']) return null;
+  const candidates = [entry.guide.mapId, entry.guide.travelTo, 'town'].filter(Boolean) as string[];
   for (const id of candidates) {
     if (id === state.map) continue;
-    if (state.flags['visited_map_' + id] || !MAPS[id]) return id;
+    if (isFastTravelDestination(id) && state.flags['visited_map_' + id]) return id;
   }
   return null;
 }
