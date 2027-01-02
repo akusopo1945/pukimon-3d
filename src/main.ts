@@ -327,7 +327,7 @@ class Game {
     this.animate();
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       // Cache-buster forces Cloudflare edge to serve the current worker (v52) immediately.
-      void navigator.serviceWorker.register('./sw.js?v=53').catch(() => {});
+      void navigator.serviceWorker.register('./sw.js?v=54').catch(() => {});
     }
   }
 
