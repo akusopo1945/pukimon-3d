@@ -888,6 +888,14 @@ const ID: Record<string, string> = {
   'Vibration': 'Getaran',
   'Short buzz when pressing touch buttons': 'Getar singkat saat menekan tombol sentuh',
   'Run': 'Lari',
+  'Joystick mode': 'Mode tuas',
+  'Floating': 'Mengambang',
+  'Fixed': 'Tetap',
+  'Sensitivity': 'Kepekaan',
+  'Left-handed': 'Tangan kiri',
+  'Swap joystick and buttons sides': 'Tukar sisi tuas dan tombol',
+  'Drag the joystick to move it': 'Geser tuas untuk memindahkannya',
+  'Reset': 'Atur ulang',
 };
 
 const JV: Record<string, string> = {
@@ -1751,6 +1759,14 @@ const JV: Record<string, string> = {
   'Vibration': 'Getaran',
   'Short buzz when pressing touch buttons': 'Getar cendhak nalika mencet tombol sentuh',
   'Run': 'Mlayu',
+  'Joystick mode': 'Mode tuas',
+  'Floating': 'Ngambang',
+  'Fixed': 'Tetep',
+  'Sensitivity': 'Kepekaan',
+  'Left-handed': 'Tangan kiwa',
+  'Swap joystick and buttons sides': 'Tukar sisih tuas lan tombol',
+  'Drag the joystick to move it': 'Geser tuas kanggo mindhahake',
+  'Reset': 'Atur maneh',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

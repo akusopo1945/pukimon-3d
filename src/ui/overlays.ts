@@ -122,6 +122,8 @@ function padSettingsHtml(pad: PadSettings): string {
 
 function touchSettingsHtml(touch: TouchSettings): string {
   const pct = Math.round(touch.opacity * 100);
+  const sens = Math.round(touch.joySensitivity * 100);
+  const dz = Math.round(touch.joyDeadzone * 100);
   return `
     <h3>${t('Touch Controls')}</h3>
     <div class="settings-grid">
@@ -139,9 +141,113 @@ function touchSettingsHtml(touch: TouchSettings): string {
         <option value="normal" ${touch.hudText === 'normal' ? 'selected' : ''}>${t('Normal')}</option>
         <option value="large" ${touch.hudText === 'large' ? 'selected' : ''}>${t('Large')}</option>
       </select>
+      <label class="setting-row">${t('Joystick mode')}</label>
+      <select class="quality-select" data-touch-joymode>
+        <option value="floating" ${touch.joyMode === 'floating' ? 'selected' : ''}>${t('Floating')}</option>
+        <option value="fixed" ${touch.joyMode === 'fixed' ? 'selected' : ''}>${t('Fixed')}</option>
+      </select>
+      <label class="setting-row">${t('Sensitivity')} <span class="sub" data-touch-sens-label>${sens}%</span></label>
+      <input type="range" min="60" max="140" step="5" value="${sens}" data-touch-sens>
+      <label class="setting-row">${t('Deadzone')} <span class="sub" data-touch-dz-label>${dz}%</span></label>
+      <input type="range" min="5" max="30" step="1" value="${dz}" data-touch-dz>
       <label class="setting-row"><input type="checkbox" data-touch-vibrate ${touch.vibrate ? 'checked' : ''}> ${t('Vibration')}</label>
       <span class="sub">${t('Short buzz when pressing touch buttons')}</span>
+      <label class="setting-row"><input type="checkbox" data-touch-lefty ${touch.lefty ? 'checked' : ''}> ${t('Left-handed')}</label>
+      <span class="sub">${t('Swap joystick and buttons sides')}</span>
+    </div>
+    <div class="touch-layout">
+      <div class="touch-layout-screen${touch.lefty ? ' lefty' : ''}" data-touch-layout>
+        <div class="tl-joy" data-tl-joy style="left:${(touch.lefty ? 1 - touch.joyX : touch.joyX) * 100}%;bottom:${touch.joyY * 100}%"></div>
+        <div class="tl-btns"><i></i><i></i><i></i></div>
+      </div>
+      <div class="tl-foot"><span class="sub">${t('Drag the joystick to move it')}</span><button type="button" class="btn alt tl-reset" data-touch-reset>${t('Reset')}</button></div>
     </div>`;
+}
+
+/** Wires every control in the Touch settings tab (shared by Title Settings and the Pause Menu). */
+function bindTouchSettings(root: HTMLElement, get: () => TouchSettings, apply: (next: TouchSettings) => void): void {
+  const tOp = root.querySelector<HTMLInputElement>('[data-touch-opacity]');
+  if (tOp) {
+    const fn = () => {
+      const out = root.querySelector<HTMLElement>('[data-touch-op-label]');
+      if (out) out.textContent = `${tOp.value}%`;
+      apply({ ...get(), opacity: Number(tOp.value) / 100 });
+    };
+    tOp.oninput = fn;
+    tOp.onchange = fn;
+  }
+  const tSize = root.querySelector<HTMLSelectElement>('[data-touch-size]');
+  if (tSize) tSize.onchange = () => apply({ ...get(), size: tSize.value as TouchSettings['size'] });
+  const tHud = root.querySelector<HTMLSelectElement>('[data-touch-hud]');
+  if (tHud) tHud.onchange = () => apply({ ...get(), hudText: tHud.value as TouchSettings['hudText'] });
+  const tMode = root.querySelector<HTMLSelectElement>('[data-touch-joymode]');
+  if (tMode) tMode.onchange = () => apply({ ...get(), joyMode: tMode.value as TouchSettings['joyMode'] });
+  const tSens = root.querySelector<HTMLInputElement>('[data-touch-sens]');
+  if (tSens) {
+    const fn = () => {
+      const out = root.querySelector<HTMLElement>('[data-touch-sens-label]');
+      if (out) out.textContent = `${tSens.value}%`;
+      apply({ ...get(), joySensitivity: Number(tSens.value) / 100 });
+    };
+    tSens.oninput = fn;
+    tSens.onchange = fn;
+  }
+  const tDz = root.querySelector<HTMLInputElement>('[data-touch-dz]');
+  if (tDz) {
+    const fn = () => {
+      const out = root.querySelector<HTMLElement>('[data-touch-dz-label]');
+      if (out) out.textContent = `${tDz.value}%`;
+      apply({ ...get(), joyDeadzone: Number(tDz.value) / 100 });
+    };
+    tDz.oninput = fn;
+    tDz.onchange = fn;
+  }
+  const tVib = root.querySelector<HTMLInputElement>('[data-touch-vibrate]');
+  if (tVib) tVib.onchange = () => apply({ ...get(), vibrate: tVib.checked });
+  const screen = root.querySelector<HTMLElement>('[data-touch-layout]');
+  const handle = root.querySelector<HTMLElement>('[data-tl-joy]');
+  const syncPreview = (cfg: TouchSettings) => {
+    if (!screen || !handle) return;
+    screen.classList.toggle('lefty', cfg.lefty);
+    handle.style.left = `${(cfg.lefty ? 1 - cfg.joyX : cfg.joyX) * 100}%`;
+    handle.style.bottom = `${cfg.joyY * 100}%`;
+  };
+  const tLefty = root.querySelector<HTMLInputElement>('[data-touch-lefty]');
+  if (tLefty) tLefty.onchange = () => {
+    const next = { ...get(), lefty: tLefty.checked };
+    apply(next);
+    syncPreview(next);
+  };
+  if (screen && handle) {
+    let dragId: number | null = null;
+    const moveTo = (e: PointerEvent) => {
+      const r = screen.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const fx = Math.max(0.08, Math.min(0.92, (e.clientX - r.left) / r.width));
+      const fy = Math.max(0.08, Math.min(0.92, (r.bottom - e.clientY) / r.height));
+      const cfg = get();
+      handle.style.left = `${fx * 100}%`;
+      handle.style.bottom = `${fy * 100}%`;
+      apply({ ...cfg, joyX: Math.round((cfg.lefty ? 1 - fx : fx) * 100) / 100, joyY: Math.round(fy * 100) / 100 });
+    };
+    screen.addEventListener('pointerdown', (e) => {
+      dragId = e.pointerId;
+      try { screen.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      e.preventDefault();
+      moveTo(e);
+    });
+    screen.addEventListener('pointermove', (e) => { if (e.pointerId === dragId) moveTo(e); });
+    const endDrag = (e: PointerEvent) => { if (e.pointerId === dragId) dragId = null; };
+    screen.addEventListener('pointerup', endDrag);
+    screen.addEventListener('pointercancel', endDrag);
+    syncPreview(get());
+  }
+  const resetBtn = root.querySelector<HTMLButtonElement>('[data-touch-reset]');
+  if (resetBtn) resetBtn.onclick = () => {
+    const next = { ...get(), joyX: DEFAULT_TOUCH.joyX, joyY: DEFAULT_TOUCH.joyY };
+    apply(next);
+    syncPreview(next);
+  };
 }
 
 export class Overlays {
@@ -159,6 +265,7 @@ export class Overlays {
   private audio: GameAudio | null = null;
   private onPartyClick: ((index: number) => void) | null = null;
   private touchRunActive = false;
+  private touchCfg: TouchSettings = { ...DEFAULT_TOUCH };
 
   setAudio(audio: GameAudio): void {
     this.audio = audio;
@@ -167,6 +274,19 @@ export class Overlays {
   /** Registers the handler fired when a HUD party chip is clicked (or activated by keyboard). */
   setPartyClickHandler(fn: (index: number) => void): void {
     this.onPartyClick = fn;
+  }
+
+  /** Stores the touch layout/mode settings and refreshes the HUD classes. */
+  setTouchSettings(cfg: TouchSettings): void {
+    this.touchCfg = { ...cfg };
+    this.applyTouchClasses();
+  }
+
+  private applyTouchClasses(): void {
+    const hud = this.hud;
+    if (!hud) return;
+    hud.classList.toggle('joy-floating', this.touchCfg.joyMode === 'floating');
+    hud.classList.toggle('touch-lefty', this.touchCfg.lefty);
   }
 
   /** Reflects the mobile Run toggle state on the HUD button. */
@@ -385,7 +505,7 @@ export class Overlays {
               <button class="btn alt" data-back>${t('Back')}</button>
             </div></div>
             ${this.tabsHtml(settingsTab, [['general', 'General'], ['graphics', 'Graphics'], ['keyboard', 'Keyboard'], ['gamepad', 'Gamepad'], ['touch', 'Touch']])}
-            <div class="tab-body">${tabBody}</div>
+            <div class="tab-body${tabBody.includes('touch-layout') ? ' tab-scroll' : ''}">${tabBody}</div>
           </div>`;
       } else {
         body = `
@@ -395,7 +515,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.12.0' })}</p>
+              <p>${t('Version {v}', { v: '2.13.0' })}</p>
             </div>
           </div>`;
       }
@@ -518,23 +638,7 @@ export class Overlays {
       el.querySelectorAll<HTMLSelectElement>('[data-pad-btn]').forEach((sel) => {
         sel.onchange = () => applyPad({ ...curPad, buttons: { ...curPad.buttons, [sel.dataset.padBtn as PadAction]: Number(sel.value) } });
       });
-      const applyTouch = (next: TouchSettings) => { curTouch = next; cb.onTouch(next); };
-      const tOp = el.querySelector<HTMLInputElement>('[data-touch-opacity]');
-      if (tOp) {
-        const applyOp = () => {
-          const out = el.querySelector<HTMLElement>('[data-touch-op-label]');
-          if (out) out.textContent = `${tOp.value}%`;
-          applyTouch({ ...curTouch, opacity: Number(tOp.value) / 100 });
-        };
-        tOp.oninput = applyOp;
-        tOp.onchange = applyOp;
-      }
-      const tSize = el.querySelector<HTMLSelectElement>('[data-touch-size]');
-      if (tSize) tSize.onchange = () => applyTouch({ ...curTouch, size: tSize.value as TouchSettings['size'] });
-      const tHud = el.querySelector<HTMLSelectElement>('[data-touch-hud]');
-      if (tHud) tHud.onchange = () => applyTouch({ ...curTouch, hudText: tHud.value as TouchSettings['hudText'] });
-      const tVib = el.querySelector<HTMLInputElement>('[data-touch-vibrate]');
-      if (tVib) tVib.onchange = () => applyTouch({ ...curTouch, vibrate: tVib.checked });
+      bindTouchSettings(el, () => curTouch, (next) => { curTouch = next; cb.onTouch(next); });
       el.querySelector<HTMLButtonElement>('[data-export-settings]')?.addEventListener('click', () => cb.onExportSettings());
       el.querySelector<HTMLButtonElement>('[data-import-settings]')?.addEventListener('click', () => cb.onImportSettings());
     };
@@ -677,63 +781,125 @@ export class Overlays {
         <div class="save-chip" data-saved>✓ Saved</div>
         <button class="icon-btn icon-only" data-fullscreen aria-label="${t('Fullscreen')}" title="${t('Fullscreen')}">${icon(isFullscreen() ? 'fullscreenExit' : 'fullscreen', 15)}</button>
         <button class="icon-btn" data-menu>${icon('journal', 14)} <span class="btn-label">${t('Menu')}</span> <span class="key-hint">(${keyLabel(k.menu)})</span></button>
-        <button class="touch-run-btn" data-touch-run aria-pressed="false" aria-label="${t('Run')}" title="${t('Run')}"><span class="run-ico">»</span><span class="run-lbl">${t('Run')}</span></button>
       </div>
       <div class="interact-prompt hidden" data-prompt></div>
       <div class="hint-bar" data-hint>${hintText(k)}</div>
       <div class="touch-controls">
+        <div class="joy-zone" data-joy-zone aria-hidden="true"></div>
         <div class="joy" data-joy aria-label="${t('Move')}"><i data-knob></i></div>
         <div class="touch-btns">
-          <button class="touch-btn primary" data-touch-e aria-label="${t('Interact')}"><span class="tb-key">E</span><span class="tb-lbl">${t('Interact')}</span></button>
+          <button class="touch-btn small run" data-touch-run aria-pressed="false" aria-label="${t('Run')}" title="${t('Run')}"><span class="tb-key">»</span><span class="tb-lbl">${t('Run')}</span></button>
           <button class="touch-btn small fish" data-touch-f aria-label="${t('Fish')}"><span class="tb-key">F</span><span class="tb-lbl">${t('Fish')}</span></button>
           <button class="touch-btn small bag" data-touch-b aria-label="${t('Bag')}"><span class="tb-key">B</span><span class="tb-lbl">${t('Bag')}</span></button>
           <button class="touch-btn small pet" data-touch-p aria-label="${t('Pet')}"><span class="tb-key">P</span><span class="tb-lbl">${t('Pet')}</span></button>
+          <button class="touch-btn primary" data-touch-e aria-label="${t('Interact')}"><span class="tb-key">E</span><span class="tb-lbl">${t('Interact')}</span></button>
         </div>
       </div>
     `;
     hud.querySelector<HTMLButtonElement>('[data-menu]')!.onclick = onMenu;
     hud.querySelector<HTMLButtonElement>('[data-fullscreen]')!.onclick = () => toggleFullscreen();
-    hud.querySelector<HTMLButtonElement>('[data-touch-e]')!.onclick = () => { this.buzz(); onInteract?.(); };
-    hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => { this.buzz(); onFish?.(); };
-    hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => { this.buzz(); onBag?.(); };
-    hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => { this.buzz(); onPet?.(); };
-    hud.querySelector<HTMLButtonElement>('[data-touch-run]')!.onclick = () => { this.buzz(); onRun?.(!this.touchRunActive); };
+    hud.addEventListener('contextmenu', (e) => e.preventDefault());
+    const bindTap = (el: HTMLButtonElement | null, fn?: () => void) => {
+      if (!el || !fn) return;
+      let lastPointer = 0;
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        lastPointer = performance.now();
+        this.buzz();
+        fn();
+      });
+      el.addEventListener('click', (e) => {
+        // Keyboard activation (Enter/Space) reports detail 0; pointer clicks already fired on pointerdown.
+        if (e.detail === 0 || performance.now() - lastPointer > 700) { this.buzz(); fn(); }
+      });
+    };
+    bindTap(hud.querySelector<HTMLButtonElement>('[data-touch-e]'), onInteract);
+    bindTap(hud.querySelector<HTMLButtonElement>('[data-touch-f]'), onFish);
+    bindTap(hud.querySelector<HTMLButtonElement>('[data-touch-b]'), onBag);
+    bindTap(hud.querySelector<HTMLButtonElement>('[data-touch-p]'), onPet);
+    bindTap(hud.querySelector<HTMLButtonElement>('[data-touch-run]'), () => onRun?.(!this.touchRunActive));
     hud.querySelector<HTMLElement>('[data-party]')!.addEventListener('click', (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-party-index]');
       if (!chip || !this.onPartyClick) return;
       const idx = Number(chip.dataset.partyIndex);
       if (Number.isFinite(idx)) this.onPartyClick(idx);
     });
+    // ---- Analog stick: fixed or floating (spawns under the thumb), with deadzone + sensitivity ----
     const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
     const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
+    const joyZone = hud.querySelector<HTMLElement>('[data-joy-zone]')!;
     let joyId: number | null = null;
+    let baseX = 0;
+    let baseY = 0;
+    const floating = () => this.touchCfg.joyMode === 'floating';
     const setJoy = (e: PointerEvent) => {
       const r = joy.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      let dx = (e.clientX - cx) / (r.width / 2);
-      let dy = (e.clientY - cy) / (r.height / 2);
-      const len = Math.hypot(dx, dy);
-      if (len > 1) { dx /= len; dy /= len; }
-      knob.style.transform = `translate(${dx * 22}px, ${dy * 22}px)`;
-      onMove?.(dx, -dy);
+      const radius = Math.max(1, r.width / 2);
+      const cx = floating() ? baseX : r.left + r.width / 2;
+      const cy = floating() ? baseY : r.top + r.height / 2;
+      const rawX = (e.clientX - cx) / radius;
+      const rawY = (e.clientY - cy) / radius;
+      const rawLen = Math.hypot(rawX, rawY);
+      const clamped = Math.min(1, rawLen);
+      const ux = rawLen > 0 ? rawX / rawLen : 0;
+      const uy = rawLen > 0 ? rawY / rawLen : 0;
+      const knobMax = Math.max(12, r.width * 0.3);
+      knob.style.transform = `translate(${ux * clamped * knobMax}px, ${uy * clamped * knobMax}px)`;
+      const cfg = this.touchCfg;
+      if (clamped <= cfg.joyDeadzone) { onMove?.(0, 0); return; }
+      const mag = Math.min(1, ((clamped - cfg.joyDeadzone) / (1 - cfg.joyDeadzone)) * cfg.joySensitivity);
+      onMove?.(ux * mag, -uy * mag);
     };
-    joy.addEventListener('pointerdown', (e) => {
+    const startJoy = (e: PointerEvent, fromZone: boolean) => {
+      if (joyId !== null) return;
       joyId = e.pointerId;
-      joy.setPointerCapture(e.pointerId);
+      if (fromZone) {
+        baseX = e.clientX;
+        baseY = e.clientY;
+        joy.classList.add('floating-active');
+        joy.style.left = `${e.clientX}px`;
+        joy.style.top = `${e.clientY}px`;
+        joy.style.bottom = 'auto';
+        joy.style.right = 'auto';
+        joy.style.transform = 'translate(-50%, -50%)';
+        knob.style.transform = '';
+      }
+      try { (fromZone ? joyZone : joy).setPointerCapture(e.pointerId); } catch { /* ignore */ }
       setJoy(e);
-    });
-    joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+    };
     const endJoy = (e: PointerEvent) => {
       if (e.pointerId !== joyId) return;
       joyId = null;
       knob.style.transform = '';
+      joy.classList.remove('floating-active');
+      joy.style.left = '';
+      joy.style.top = '';
+      joy.style.bottom = '';
+      joy.style.right = '';
+      joy.style.transform = '';
       onMove?.(0, 0);
     };
-    joy.addEventListener('pointerup', endJoy);
-    joy.addEventListener('pointercancel', endJoy);
+    joy.addEventListener('pointerdown', (e) => {
+      if (floating()) return;
+      e.preventDefault();
+      startJoy(e, false);
+    });
+    joyZone.addEventListener('pointerdown', (e) => {
+      if (!floating()) return;
+      e.preventDefault();
+      startJoy(e, true);
+    });
+    joy.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+    joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyId) setJoy(e); });
+    for (const el of [joy, joyZone]) {
+      el.addEventListener('pointerup', endJoy);
+      el.addEventListener('pointercancel', endJoy);
+      el.addEventListener('lostpointercapture', endJoy);
+    }
     this.root.append(hud);
     this.hud = hud;
+    this.applyTouchClasses();
     this.promptEl = hud.querySelector<HTMLElement>('[data-prompt]');
     if (this.hintHidden) this.setHintHidden(true);
   }
@@ -1129,7 +1295,7 @@ export class Overlays {
       panel.innerHTML = `
         <div class="menu-head"><h2>${t('Pause Menu')}</h2><span class="stats-line">${t('Dex')}: <b>${seenCount}/${totalSpecies}</b> ${t('seen')} · <b>${caughtCount}</b> ${t('caught')} · ${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b></span></div>
         ${this.tabsHtml(menuTab, [['party', 'Party'], ['quick', 'Quick'], ['display', 'Display'], ['keys', 'Keys'], ['gamepad', 'Gamepad'], ['touch', 'Touch'], ['data', 'Data']])}
-        <div class="tab-body">${tabBody}</div>
+        <div class="tab-body${tabBody.includes('touch-layout') ? ' tab-scroll' : ''}">${tabBody}</div>
         <div class="menu-foot"><button class="btn" data-close>${t('Resume')}</button></div>`;
       panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
         b.onclick = () => {
@@ -1227,23 +1393,7 @@ export class Overlays {
           cb.onPad(pad);
         };
       });
-      const tOp = panel.querySelector<HTMLInputElement>('[data-touch-opacity]');
-      if (tOp) {
-        const applyOp = () => {
-          const out = panel.querySelector<HTMLElement>('[data-touch-op-label]');
-          if (out) out.textContent = `${tOp.value}%`;
-          touch = { ...touch, opacity: Number(tOp.value) / 100 };
-          cb.onTouch(touch);
-        };
-        tOp.oninput = applyOp;
-        tOp.onchange = applyOp;
-      }
-      const tSize = panel.querySelector<HTMLSelectElement>('[data-touch-size]');
-      if (tSize) tSize.onchange = () => { touch = { ...touch, size: tSize.value as TouchSettings['size'] }; cb.onTouch(touch); };
-      const tHud = panel.querySelector<HTMLSelectElement>('[data-touch-hud]');
-      if (tHud) tHud.onchange = () => { touch = { ...touch, hudText: tHud.value as TouchSettings['hudText'] }; cb.onTouch(touch); };
-      const tVib = panel.querySelector<HTMLInputElement>('[data-touch-vibrate]');
-      if (tVib) tVib.onchange = () => { touch = { ...touch, vibrate: tVib.checked }; cb.onTouch(touch); };
+      bindTouchSettings(panel, () => touch, (next) => { touch = next; cb.onTouch(next); });
       panel.querySelector<HTMLButtonElement>('[data-map]')?.addEventListener('click', () => cb.onMap());
       panel.querySelector<HTMLButtonElement>('[data-journal]')?.addEventListener('click', () => cb.onJournal());
       panel.querySelector<HTMLButtonElement>('[data-ach]')?.addEventListener('click', () => cb.onAchievements());

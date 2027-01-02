@@ -154,6 +154,12 @@ class Game {
   private bloomPass: UnrealBloomPass;
   private gradePass: ShaderPass;
   private quality: GraphicsQuality = loadQuality();
+  private renderScale = 1;
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+  private fpsLowTime = 0;
+  private fpsHighTime = 0;
+  private npcTagTimer = 1;
   private fast = loadFast();
   private petHidden = loadPetHidden();
   private hintHidden = loadHintHidden();
@@ -277,6 +283,7 @@ class Game {
     this.overlays.setAudio(this.audio);
     this.weather = new Weather();
     this.worldScene.add(this.weather.group);
+    this.weather.setDensity(this.weatherDensity());
 
     const dustGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
     for (let i = 0; i < 16; i++) {
@@ -308,18 +315,82 @@ class Game {
   private applyQuality(q: GraphicsQuality): void {
     this.quality = q;
     saveQuality(q);
+    this.renderScale = 1;
+    this.fpsAccum = 0;
+    this.fpsFrames = 0;
+    this.fpsLowTime = 0;
+    this.fpsHighTime = 0;
     if (this.contextLost) return;
-    const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'low' ? 1 : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2));
     this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     this.renderer.shadowMap.needsUpdate = true;
     this.bloomPass.enabled = q === 'high';
+    this.weather?.setDensity(this.weatherDensity());
+    this.applyPixelRatio();
     this.composer.setSize(window.innerWidth, window.innerHeight);
+    this.refreshShadowMaterials();
+  }
+
+  /** Shadow type/enable flags are baked into shader programs, so force a recompile after a quality switch. */
+  private refreshShadowMaterials(): void {
+    const bump = (root: THREE.Object3D | null | undefined) => {
+      if (!root) return;
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (!m) return;
+        if (Array.isArray(m)) { for (const mm of m) mm.needsUpdate = true; }
+        else m.needsUpdate = true;
+      });
+    };
+    bump(this.worldScene);
+    bump(this.titleScene.scene);
+    bump(this.battleScene.scene);
+  }
+
+  private weatherDensity(): number {
+    return this.quality === 'low' ? 0.5 : this.quality === 'medium' ? 0.75 : 1;
+  }
+
+  private applyPixelRatio(): void {
+    const dpr = window.devicePixelRatio || 1;
+    const base = this.quality === 'low' ? 1 : this.quality === 'medium' ? Math.min(dpr, 1.25) : Math.min(dpr, 2);
+    this.renderer.setPixelRatio(Math.max(0.5, base * this.renderScale));
+  }
+
+  private updateAdaptiveResolution(dt: number): void {
+    if (this.quality === 'high' || this.contextLost || dt <= 0) return;
+    this.fpsAccum += dt;
+    this.fpsFrames++;
+    if (this.fpsAccum < 1.2) return;
+    const fps = this.fpsFrames / this.fpsAccum;
+    this.fpsAccum = 0;
+    this.fpsFrames = 0;
+    if (document.hidden) return;
+    if (fps < 45) {
+      this.fpsLowTime += 1.2;
+      this.fpsHighTime = 0;
+      if (this.fpsLowTime >= 2.4 && this.renderScale > 0.6) {
+        this.renderScale = Math.max(0.6, this.renderScale - 0.15);
+        this.fpsLowTime = 0;
+        this.applyPixelRatio();
+      }
+    } else if (fps > 56) {
+      this.fpsHighTime += 1.2;
+      this.fpsLowTime = 0;
+      if (this.fpsHighTime >= 6 && this.renderScale < 1) {
+        this.renderScale = Math.min(1, this.renderScale + 0.1);
+        this.fpsHighTime = 0;
+        this.applyPixelRatio();
+      }
+    } else {
+      this.fpsLowTime = 0;
+      this.fpsHighTime = 0;
+    }
   }
 
   private renderFrame(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
     if (this.contextLost) return;
-    if (this.quality === 'low') {
+    if (this.quality !== 'high') {
       this.renderer.render(scene, camera);
       return;
     }
@@ -707,7 +778,7 @@ class Game {
         onQuality: (q) => { this.applyQuality(q); },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
-        onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); },
+        onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); this.overlays.setTouchSettings(cfg); },
         onExportSettings: () => { this.copySettings(); },
         onImportSettings: () => { this.pasteSettings(); },
         onInstall: () => {
@@ -757,6 +828,7 @@ class Game {
       applyA11y(cfg.a11y);
       this.touchSettings = cfg.touch;
       applyTouchSettings(cfg.touch);
+      this.overlays.setTouchSettings(cfg.touch);
       this.keyMap = cfg.keys;
       this.overlays.setKeyHints(cfg.keys);
       this.padSettings = cfg.pad;
@@ -859,7 +931,7 @@ class Game {
     this.dragging = false;
     this.touchRun = false;
     this.overlays.setPartyClickHandler((i) => this.openPukiDetail(i));
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
+    this.createHud();
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
     this.syncParkedBike();
@@ -1231,6 +1303,7 @@ class Game {
           this.touchSettings = cfg;
           saveTouchSettings(cfg);
           applyTouchSettings(cfg);
+          this.overlays.setTouchSettings(cfg);
         },
       },
       this.audio.getSettings(),
@@ -1565,6 +1638,11 @@ class Game {
     this.openPanel();
     this.audio.sfx.click();
     this.overlays.showPukiDetail(s, index, (i) => this.setLead(i), () => this.closeMenu());
+  }
+
+  private createHud(): void {
+    this.overlays.setTouchSettings(this.touchSettings);
+    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
   }
 
   private setTouchRun(active: boolean): void {
@@ -2558,7 +2636,7 @@ class Game {
     this.stepAccum = 0;
     this.encounterCooldown = 1.5;
     this.warpLock = 0.8;
-    this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
+    this.createHud();
     this.overlays.updateHud(s);
     this.overlays.showToast(dest.name);
     this.syncParkedBike();
@@ -2696,7 +2774,7 @@ class Game {
       this.mode = 'world';
       this.encounterCooldown = 1.8;
       this.sightCooldown = 4;
-      this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag(), (active) => this.setTouchRun(active));
+      this.createHud();
       this.overlays.updateHud(s);
       this.overlays.setPrompt(null);
       this.audio.startMusic(this.worldMusicTheme());
@@ -3525,6 +3603,7 @@ class Game {
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
+    this.updateAdaptiveResolution(dt);
     this.sky.update(dt);
     const pad = this.pad.poll(dt);
     this.padSnap = pad;
@@ -3548,7 +3627,13 @@ class Game {
       if (this.mode === 'world') this.updateWorld(dt);
       if (this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu') this.syncParkedBike();
       this.world?.update(dt, this.mode === 'world', this.state?.px, this.state?.pz, this.mode === 'world' && this.state ? { shiny: !!this.state.party[0]?.shiny, follower: !this.petHidden && !!this.state.party[0], outfit: this.state.outfit ?? 0 } : undefined);
-      if (this.mode === 'world') this.updateNpcTags(); else this.overlays.setNpcTags([]);
+      if (this.mode === 'world') {
+        this.npcTagTimer += dt;
+        if (this.npcTagTimer >= 0.1) { this.npcTagTimer = 0; this.updateNpcTags(); }
+      } else {
+        this.npcTagTimer = 1;
+        this.overlays.setNpcTags([]);
+      }
       this.renderFrame(this.worldScene, this.camera);
     }
   };

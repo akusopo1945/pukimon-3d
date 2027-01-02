@@ -19,7 +19,7 @@ import { ACHIEVEMENTS, syncAchievements, achievementCount } from '../src/game/ac
 import { setLang, t, tr, getLang, loadLang, LANG_LABELS } from '../src/i18n';
 import { clockHour, formatClock, dayTimeForHour, daylightFactor, isNightTime, partOfDay } from '../src/game/time';
 import { ROOM_STYLES, RECIPES, WEATHER_OPTIONS, CLOCK_PRESETS, ALARM_PRESETS, SLEEP_WAKE_HOUR, INN_COST, INN_REST_HOUR, BERRY_TEA_HEAL, BERRY_TEA_FRIENDSHIP, ENERGY_TART_PP, roomStyle, recipeById } from '../src/game/town';
-import { DEFAULT_PAD_BUTTONS, DEFAULT_TOUCH, exportSettings, importSettings, loadFast, loadPadSettings, loadTouchSettings, normalizeTouchSettings, savePadSettings, saveTouchSettings } from '../src/ui/settings';
+import { DEFAULT_PAD_BUTTONS, DEFAULT_TOUCH, detectDefaultQuality, exportSettings, importSettings, loadFast, loadPadSettings, loadTouchSettings, normalizeTouchSettings, savePadSettings, saveTouchSettings } from '../src/ui/settings';
 
 const store = new Map<string, string>();
 (globalThis as unknown as { localStorage: Storage }).localStorage = {
@@ -193,12 +193,24 @@ assert(tDef.opacity === DEFAULT_TOUCH.opacity && tDef.size === 'normal' && tDef.
 assert(normalizeTouchSettings({ opacity: 0.01 }).opacity === 0.25 && normalizeTouchSettings({ opacity: 9 }).opacity === 1, 'touch opacity clamp');
 assert(normalizeTouchSettings({ size: 'huge' as never, hudText: 'x' as never }).size === 'normal', 'touch size fallback');
 assert(normalizeTouchSettings({ opacity: 0.5, size: 'large', hudText: 'compact', vibrate: false }).hudText === 'compact', 'touch normalize keep');
-saveTouchSettings({ opacity: 0.55, size: 'large', hudText: 'compact', vibrate: false });
+// v2.13.0 joystick: floating default, sensitivity/deadzone clamps, anchor clamps, lefty flag.
+assert(tDef.joyMode === 'floating' && tDef.joySensitivity === 1 && tDef.joyDeadzone === 0.12 && tDef.joyX === 0.2 && tDef.joyY === 0.14 && tDef.lefty === false, 'joystick defaults');
+assert(normalizeTouchSettings({ joyMode: 'weird' as never }).joyMode === 'floating' && normalizeTouchSettings({ joyMode: 'fixed' }).joyMode === 'fixed', 'joystick mode fallback');
+assert(normalizeTouchSettings({ joySensitivity: 0.1 }).joySensitivity === 0.6 && normalizeTouchSettings({ joySensitivity: 9 }).joySensitivity === 1.4, 'sensitivity clamp');
+assert(normalizeTouchSettings({ joyDeadzone: 0.01 }).joyDeadzone === 0.05 && normalizeTouchSettings({ joyDeadzone: 0.9 }).joyDeadzone === 0.3, 'deadzone clamp');
+assert(normalizeTouchSettings({ joyX: -3, joyY: 5 }).joyX === 0.08 && normalizeTouchSettings({ joyX: -3, joyY: 5 }).joyY === 0.92, 'joystick anchor clamp');
+assert(normalizeTouchSettings({ lefty: 'yes' as never }).lefty === false && normalizeTouchSettings({ lefty: true }).lefty === true, 'lefty flag');
+assert(['low', 'medium', 'high'].includes(detectDefaultQuality()), 'default quality detection');
+saveTouchSettings({ opacity: 0.55, size: 'large', hudText: 'compact', vibrate: false, joyMode: 'fixed', joySensitivity: 1.2, joyDeadzone: 0.2, joyX: 0.7, joyY: 0.4, lefty: true });
 const tLoaded = loadTouchSettings();
 assert(tLoaded.opacity === 0.55 && tLoaded.size === 'large' && tLoaded.hudText === 'compact' && tLoaded.vibrate === false, 'touch load roundtrip');
-assert(exportSettings().includes('"touch"'), 'export includes touch');
-const tImp = importSettings(JSON.stringify({ v: 2, touch: { opacity: 0.4, size: 'small', hudText: 'large', vibrate: false } }));
+assert(tLoaded.joyMode === 'fixed' && tLoaded.joySensitivity === 1.2 && tLoaded.joyDeadzone === 0.2 && tLoaded.joyX === 0.7 && tLoaded.joyY === 0.4 && tLoaded.lefty === true, 'joystick load roundtrip');
+assert(exportSettings().includes('"touch"') && exportSettings().includes('"joyMode"'), 'export includes touch');
+const tImp = importSettings(JSON.stringify({ v: 2, touch: { opacity: 0.4, size: 'small', hudText: 'large', vibrate: false, joyMode: 'fixed', joySensitivity: 0.8, joyDeadzone: 0.25, joyX: 0.3, joyY: 0.5, lefty: true } }));
 assert(!!tImp && tImp.touch.opacity === 0.4 && tImp.touch.size === 'small' && tImp.touch.hudText === 'large' && tImp.touch.vibrate === false, 'import touch');
+assert(!!tImp && tImp.touch.joyMode === 'fixed' && tImp.touch.joySensitivity === 0.8 && tImp.touch.joyDeadzone === 0.25 && tImp.touch.joyX === 0.3 && tImp.touch.joyY === 0.5 && tImp.touch.lefty === true, 'import joystick');
+const tOld = importSettings(JSON.stringify({ v: 2, touch: { opacity: 0.4, size: 'small', hudText: 'large', vibrate: false } }));
+assert(!!tOld && tOld.touch.joyMode === 'floating' && tOld.touch.joyX === 0.2 && tOld.touch.lefty === false, 'old touch payload falls back to joystick defaults');
 assert(importSettings(JSON.stringify({ v: 2, touch: { opacity: 'x', size: 'nope' } }))!.touch.size === 'normal', 'import bad touch fallback');
 saveTouchSettings(DEFAULT_TOUCH);
 
@@ -330,6 +342,14 @@ const touchKeys = [
   'Vibration',
   'Short buzz when pressing touch buttons',
   'Run',
+  'Joystick mode',
+  'Floating',
+  'Fixed',
+  'Sensitivity',
+  'Left-handed',
+  'Swap joystick and buttons sides',
+  'Drag the joystick to move it',
+  'Reset',
 ];
 for (const k of touchKeys) strings.add(k);
 for (const lang of ['id', 'jv'] as const) {

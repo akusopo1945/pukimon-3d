@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.13.0 — Mobile Smooth: auto quality, adaptive resolution, instant multi-touch, custom joystick
+
+- **Auto quality on phones (`src/ui/settings.ts`, `src/main.ts`):** first run now picks a quality tier from the device (`detectDefaultQuality()`): phones with ≤4 cores or ≤4 GB RAM start on **Low**, other touch devices on **Medium**, desktops on **High**. An explicit choice in Settings → Graphics is still saved and respected.
+- **Lighter quality tiers (`src/main.ts`, `src/engine/weather.ts`):** **Low** = pixel ratio 1, no shadows, no bloom, direct render, 50% weather particles; **Medium** = pixel ratio ≤1.25, `BasicShadowMap`, no bloom, direct render (skips the 4-pass composer), 75% particles; **High** keeps soft shadows, bloom + grading and 100% particles. New `Weather.setDensity(frac)`.
+- **Adaptive resolution (`src/main.ts`):** on Low/Medium, when the average frame rate stays under ~45 FPS for ~2.4 s the render scale drops in 0.15 steps (floor 0.6) and recovers in 0.1 steps after ~6 s above ~56 FPS. Resets when quality is changed.
+- **Instant multi-touch (`src/ui/overlays.ts`, `src/style.css`):** touch buttons now fire on `pointerdown` (with `touch-action: none`, no tap highlight, text selection, long-press menu or double-tap zoom), so actions register the moment the finger lands and several fingers can press buttons while the joystick is held.
+- **Custom joystick (`src/ui/overlays.ts`, `src/style.css`, `src/ui/settings.ts`):** new **Floating** mode (default) spawns the stick under the thumb anywhere in the bottom-left zone; **Fixed** keeps it anchored. Added deadzone (5–30%, default 12%), sensitivity (60–140%), a drag-to-move layout preview with **Reset**, and a **Left-handed** option that mirrors the joystick and button cluster.
+- **Run moved beside the actions (`src/ui/overlays.ts`, `src/style.css`):** the Run toggle is now a small button in the right-hand action arc (left of Fish, around Interact) with an orange active state, instead of sitting under the Menu button.
+- **Per-frame savings (`src/main.ts`):** NPC name tags are projected at ~10 Hz instead of every frame.
+- **i18n / tests / PWA:** 8 new EN/ID/JV strings (`Joystick mode`, `Floating`, `Fixed`, `Sensitivity`, `Left-handed`, `Swap joystick and buttons sides`, `Drag the joystick to move it`, `Reset`) + joystick normalization/clamp/round-trip/legacy-payload assertions in `tests/run.ts`; Credits version 2.13.0; service worker cache `pukimon3d-v49`.
+
 ## v2.12.0 — Mobile core: Run button, touch opacity & size, HUD text size
 
 - **Run button (`src/ui/overlays.ts`, `src/main.ts`, `src/style.css`):** mobile now has a pill-shaped **Run** toggle in the top-right HUD, directly under the Menu button (visible only on touch devices). Tap to toggle sprint on/off (gold when active); it works alongside the joystick and bike speed, and resets automatically when a menu, dialog, battle, fishing or transition starts.

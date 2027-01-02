@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.12.0
+# Audit Implementasi — PUKIMON 3D v2.13.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.12.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.13.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -30,6 +30,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.10.0 | Rombak Palmwind Town (Paket A+B): **Palmwind Hall** baru (Clockkeeper Oren, papan quest, dinding piala, baling-baling cuaca, penginapan), Puki Center tetap satu-satunya, Home diperluas + kasur/alarm/dapur/lemari; jam kota + HUD `Day N · HH:MM` (ikon matahari/bulan), cutscene tidur, reset harian minigame per `dayCount`, jadwal malam NPC, resep masakan (Berry Tea, Energy Tart), gaya kamar (Meadow/Sunset/Ocean/Starry), cuaca Rain/Snow/Auto, lampu jalan & menara jam beranimasi | `src/game/time.ts`, `src/game/town.ts`, `src/data/maps.ts`, `src/engine/world.ts`, `src/engine/weather.ts`, `src/ui/overlays.ts`, `src/ui/icons.ts`, `src/main.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 | Penambahan v2.11.0 | Chip party di HUD kiri-bawah jadi tombol interaktif (klik/tap atau tombol `1`–`6`): membuka kartu **Pukimon Details** (portrait, tipe, HP/XP/Friendship + Bond, ATK/DEF/SPD, Ability, Held Item, 4 jurus dengan PP), navigasi `◀`/`▶`, dan **Set as Lead** | `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 | Penambahan v2.12.0 | Paket inti mobile: tombol **Run** toggle di kanan-atas bawah Menu (hanya perangkat sentuh), tab **Settings → Touch** (transparansi tombol 25–100%, ukuran tombol S/M/L, ukuran teks HUD Compact/Normal/Large, getaran), ikut export/import settings | `src/ui/settings.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
+| Penambahan v2.13.0 | **Mobile Smooth**: deteksi kualitas otomatis saat pertama jalan (HP lemah → Low, perangkat sentuh lain → Medium, desktop → High), tier Low/Medium render langsung tanpa composer + bayangan Basic + partikel cuaca 50%/75%, resolusi adaptif berbasis FPS, tombol sentuh fire di `pointerdown` (multi-touch instan, tanpa tap-highlight/zoom), tuas analog **Floating** (default, muncul di bawah jempol) / **Fixed** dengan deadzone, sensitivitas, pratinjau geser + Reset, mode **Left-handed**, tombol **Run** dipindah ke gugus tombol aksi kanan, tag NPC di-throttle ~10 Hz | `src/main.ts`, `src/ui/overlays.ts`, `src/ui/settings.ts`, `src/engine/weather.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

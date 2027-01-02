@@ -26,6 +26,7 @@ export class Weather {
   private particles: Particle[] = [];
   private kind: WeatherKind = 'petals';
   private elapsed = 0;
+  private active = COUNT;
 
   constructor() {
     const geo = new THREE.BufferGeometry();
@@ -45,6 +46,12 @@ export class Weather {
     this.points.frustumCulled = false;
     this.group.add(this.points);
     this.setTheme('palmwind');
+  }
+
+  /** Scales the number of active particles with the graphics quality preset. */
+  setDensity(frac: number): void {
+    this.active = Math.max(40, Math.min(COUNT, Math.round(COUNT * frac)));
+    this.points.geometry.setDrawRange(0, this.active);
   }
 
   /** `region` picks the default particles; `override` is the Weather Vane setting (auto/clear/rain/snow). */
@@ -96,7 +103,7 @@ export class Weather {
     if (this.kind === 'none') return;
     this.elapsed += dt;
     this.group.position.set(px, 0, pz);
-    for (let i = 0; i < COUNT; i++) {
+    for (let i = 0; i < this.active; i++) {
       const p = this.particles[i];
       const ix = i * 3;
       const sway = Math.sin(this.elapsed * 1.5 + p.phase) * 0.25;

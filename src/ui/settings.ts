@@ -8,12 +8,28 @@ export interface A11ySettings {
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
+/** Picks a sensible first-run quality: phones start light so touch stays smooth. */
+export function detectDefaultQuality(): GraphicsQuality {
+  try {
+    if (typeof navigator === 'undefined') return 'high';
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const touch = (navigator.maxTouchPoints ?? 0) > 0;
+    const ua = navigator.userAgent ?? '';
+    const mobile = coarse || (touch && /Android|iPhone|iPad|iPod|Mobile/i.test(ua));
+    if (!mobile) return 'high';
+    const cores = navigator.hardwareConcurrency ?? 4;
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+    return cores <= 4 || mem <= 4 ? 'low' : 'medium';
+  } catch { /* ignore */ }
+  return 'high';
+}
+
 export function loadQuality(): GraphicsQuality {
   try {
     const q = localStorage.getItem('pukimon3d_gfx');
     if (q === 'low' || q === 'medium' || q === 'high') return q;
   } catch { /* ignore */ }
-  return 'high';
+  return detectDefaultQuality();
 }
 
 export function saveQuality(q: GraphicsQuality): void {
@@ -221,19 +237,39 @@ export interface TouchSettings {
   size: 'small' | 'normal' | 'large';
   hudText: 'compact' | 'normal' | 'large';
   vibrate: boolean;
+  /** 'fixed' keeps the joystick anchored; 'floating' spawns it under the thumb anywhere in the left-bottom zone. */
+  joyMode: 'fixed' | 'floating';
+  joySensitivity: number;
+  joyDeadzone: number;
+  /** Joystick anchor as fractions of the viewport, measured from its own side (left, or right when left-handed). */
+  joyX: number;
+  joyY: number;
+  /** Swap joystick and action button sides. */
+  lefty: boolean;
 }
 
-export const DEFAULT_TOUCH: TouchSettings = { opacity: 0.7, size: 'normal', hudText: 'normal', vibrate: true };
+export const DEFAULT_TOUCH: TouchSettings = {
+  opacity: 0.7, size: 'normal', hudText: 'normal', vibrate: true,
+  joyMode: 'floating', joySensitivity: 1, joyDeadzone: 0.12, joyX: 0.2, joyY: 0.14, lefty: false,
+};
 
 export const TOUCH_SCALE: Record<TouchSettings['size'], number> = { small: 0.86, normal: 1, large: 1.16 };
 export const HUD_TEXT_SCALE: Record<TouchSettings['hudText'], number> = { compact: 0.9, normal: 1, large: 1.15 };
 
 export function normalizeTouchSettings(d?: Partial<TouchSettings> | null): TouchSettings {
-  const rawOp = Number(d?.opacity);
-  const opacity = Number.isFinite(rawOp) ? Math.max(0.25, Math.min(1, rawOp)) : DEFAULT_TOUCH.opacity;
+  const num = (v: unknown, def: number, min: number, max: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+  };
+  const opacity = num(d?.opacity, DEFAULT_TOUCH.opacity, 0.25, 1);
   const size: TouchSettings['size'] = d?.size === 'small' || d?.size === 'large' ? d.size : 'normal';
   const hudText: TouchSettings['hudText'] = d?.hudText === 'compact' || d?.hudText === 'large' ? d.hudText : 'normal';
-  return { opacity, size, hudText, vibrate: d?.vibrate !== false };
+  const joyMode: TouchSettings['joyMode'] = d?.joyMode === 'fixed' || d?.joyMode === 'floating' ? d.joyMode : DEFAULT_TOUCH.joyMode;
+  const joySensitivity = num(d?.joySensitivity, DEFAULT_TOUCH.joySensitivity, 0.6, 1.4);
+  const joyDeadzone = num(d?.joyDeadzone, DEFAULT_TOUCH.joyDeadzone, 0.05, 0.3);
+  const joyX = num(d?.joyX, DEFAULT_TOUCH.joyX, 0.08, 0.92);
+  const joyY = num(d?.joyY, DEFAULT_TOUCH.joyY, 0.08, 0.92);
+  return { opacity, size, hudText, vibrate: d?.vibrate !== false, joyMode, joySensitivity, joyDeadzone, joyX, joyY, lefty: d?.lefty === true };
 }
 
 export function loadTouchSettings(): TouchSettings {
@@ -254,7 +290,12 @@ export function applyTouchSettings(t: TouchSettings): void {
   st.setProperty('--touch-opacity', String(n.opacity));
   st.setProperty('--touch-scale', String(TOUCH_SCALE[n.size]));
   st.setProperty('--hud-font-scale', String(HUD_TEXT_SCALE[n.hudText]));
-  document.documentElement.classList.toggle('touch-vibrate', n.vibrate);
+  st.setProperty('--joy-x', String(n.joyX));
+  st.setProperty('--joy-y', String(n.joyY));
+  const cl = document.documentElement.classList;
+  cl.toggle('touch-vibrate', n.vibrate);
+  cl.toggle('touch-lefty', n.lefty);
+  cl.toggle('touch-joy-floating', n.joyMode === 'floating');
 }
 
 export interface ExportedSettings {
