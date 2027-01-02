@@ -27,11 +27,23 @@ export function mat(color: number, opts: { emissive?: number; opacity?: number; 
 export const UNIT_BOX = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 1, 1);
 export const UNIT_CONE = (): THREE.BufferGeometry => new THREE.ConeGeometry(0.5, 1, 6);
 export const UNIT_SPHERE = (): THREE.BufferGeometry => new THREE.SphereGeometry(0.5, 8, 6);
+// Procedural-modeling primitives: distinct geometry types automatically get their own
+// Instancer buckets via geoKey(), so richer anatomy stays batched instead of adding per-part draws.
+export const UNIT_CAPSULE = (): THREE.BufferGeometry => new THREE.CapsuleGeometry(0.5, 1, 3, 8);
+export const UNIT_OCTA = (): THREE.BufferGeometry => new THREE.OctahedronGeometry(0.5, 0);
+export const UNIT_TORUS = (): THREE.BufferGeometry => new THREE.TorusGeometry(0.5, 0.16, 5, 12);
+export const UNIT_DISC = (): THREE.BufferGeometry => new THREE.CylinderGeometry(0.5, 0.5, 0.06, 10);
+export const UNIT_DROP = (): THREE.BufferGeometry => new THREE.LatheGeometry(
+  [new THREE.Vector2(0, 0), new THREE.Vector2(0.32, 0.16), new THREE.Vector2(0.42, 0.44), new THREE.Vector2(0.28, 0.78), new THREE.Vector2(0.08, 1), new THREE.Vector2(0, 1.04)],
+  8,
+);
 
 /** Geometry identity used to share instancing buckets (serialisable, survives module order). */
 export function geoKey(geo: THREE.BufferGeometry): string {
-  const p = (geo as unknown as { parameters?: Record<string, number> }).parameters;
-  return `${geo.type}:${Math.round(p?.segments ?? 0)}:${Math.round(p?.heightSegments ?? 0)}:${Math.round(p?.widthSegments ?? 0)}`;
+  const p = (geo as unknown as { parameters?: Record<string, unknown> }).parameters ?? {};
+  const n = (k: string): number => (typeof p[k] === 'number' ? Math.round(p[k] as number) : 0);
+  const pts = Array.isArray(p.points) ? p.points.length : 0;
+  return `${geo.type}:${n('segments')}:${n('heightSegments')}:${n('widthSegments')}:${n('radialSegments')}:${n('tubularSegments')}:${n('capSegments')}:${n('detail')}:${pts}`;
 }
 
 /**
@@ -44,12 +56,17 @@ export function matKey(m: THREE.MeshStandardMaterial): string {
   return `${m.type}|${color}|${m.emissive.getHex()}|${m.roughness}|${m.metalness}|${m.transparent ? m.opacity : 1}|${m.flatShading ? 1 : 0}|${m.emissiveIntensity.toFixed(3)}|${m.side}`;
 }
 
-const BOX = UNIT_BOX();
-const CONE = UNIT_CONE();
-const SPHERE = UNIT_SPHERE();
+export const BOX = UNIT_BOX();
+export const CONE = UNIT_CONE();
+export const SPHERE = UNIT_SPHERE();
+export const CAPSULE = UNIT_CAPSULE();
+export const OCTA = UNIT_OCTA();
+export const TORUS = UNIT_TORUS();
+export const DISC = UNIT_DISC();
+export const DROP = UNIT_DROP();
 
 /** Marks a mesh as a batchable low-poly part (unit geometry + shared material). */
-function tagPart(m: THREE.Mesh): void {
+export function tagPart(m: THREE.Mesh): void {
   m.userData.part = true;
 }
 

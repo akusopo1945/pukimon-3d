@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { buildCreature, buildTrainer, mat } from './models';
+import { buildTrainer, mat } from './models';
+import { buildProceduralCreature } from './procedural';
+import { applyToonLook } from './toon';
 
 export class TitleScene {
   readonly scene = new THREE.Scene();
@@ -78,7 +80,8 @@ export class TitleScene {
     island.add(pond);
     s.add(island);
 
-    this.hero = buildCreature('emberkit');
+    this.hero = buildProceduralCreature('emberkit', false, 'title-hero');
+    applyToonLook(this.hero);
     this.hero.scale.setScalar(1.45);
     this.hero.position.set(0.6, this.baseHeroY, 0.4);
     this.hero.rotation.y = 0.5;
@@ -120,6 +123,7 @@ export class TitleScene {
     const g = buildTrainer(gender === 'female' ? 0xe04a4a : 0x2f6fdc, {
       style: 'mira', gender, hat: false, cap: true,
     });
+    applyToonLook(g);
     g.scale.setScalar(1.35);
     g.position.set(2.3, 0.45, 1.5);
     g.rotation.y = -0.55;
@@ -151,6 +155,13 @@ export class TitleScene {
       const blink = this.t % 3.4 > 3.24 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = blink;
     }
+    const crest = this.hero.userData.crest as THREE.Group | undefined;
+    if (crest) {
+      crest.rotation.z = Math.sin(this.t * 2.9) * 0.05;
+      crest.rotation.x = Math.sin(this.t * 2.0) * 0.035;
+    }
+    const sparkles = this.hero.userData.sparkles as THREE.Group | undefined;
+    if (sparkles) sparkles.rotation.y = this.t * 0.9;
     const armR = (this.trainer.userData.arms as THREE.Group[])[1];
     const armL = (this.trainer.userData.arms as THREE.Group[])[0];
     armR.rotation.z = this.baseArm - 0.25 - Math.sin(this.t * 3.2) * 0.35;

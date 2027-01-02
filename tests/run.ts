@@ -4,9 +4,11 @@ import path from 'node:path';
 import { MAPS, FAST_TRAVEL_SPOTS, getMap, tileAt, BLOCKED } from '../src/data/maps';
 import { SPECIES, MOVES, STARTERS, effectiveness } from '../src/data/species';
 import { canStand, World } from '../src/engine/world';
-import { Instancer } from '../src/engine/world-batch';
+import { Instancer, adoptModel } from '../src/engine/world-batch';
 import { MOVE_FX, TYPE_FX_COLOR } from '../src/engine/move-fx';
 import { buildBike } from '../src/engine/models';
+import { buildProceduralCreature, evolutionStage, traitsFor, hashSeed } from '../src/engine/procedural';
+import { applyToonLook, toonMat } from '../src/engine/toon';
 import {
   newGame, createPuki, saveGame, loadGame, hasBackup, loadBackup, restoreBackup,
   exportPuki, importPuki, importSave, exportSave, slotInfo, pukiFileName, PUKI_FILE_FORMAT,
@@ -529,6 +531,67 @@ const c = inst.alloc(geo, srcMat, true, true);
 assert(c.b === b.b && c.i === a.i, 'released slot reused from free list');
 inst.dispose();
 
+// --- procedural anatomy grammar ---
+const partCount = (g: THREE.Group): number => {
+  let n = 0;
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.userData.part) n++; });
+  return n;
+};
+const partSignature = (g: THREE.Group): string => {
+  const xs: string[] = [];
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.userData.part) xs.push(`${m.geometry.type}:${m.position.x.toFixed(3)},${m.position.y.toFixed(3)},${m.position.z.toFixed(3)}`);
+  });
+  return xs.join('|');
+};
+assert(hashSeed('emberkit') === hashSeed('emberkit') && hashSeed('emberkit') !== hashSeed('tidepup'), 'stable species hash');
+assert(evolutionStage('emberkit') === 0 && evolutionStage('blazefang') === 1 && evolutionStage('flamemane') === 1 && evolutionStage('cindrake') === 0, 'evolution stages');
+assert(traitsFor(SPECIES.blazefang).crestCount > traitsFor(SPECIES.emberkit).crestCount, 'evolved forms gain crest detail');
+for (const id of Object.keys(SPECIES)) {
+  const g = buildProceduralCreature(id);
+  assert(partCount(g) >= 18, id + ' has procedural parts');
+  assert((g.userData.eyes as THREE.Group[]).length === 2, id + ' eyes contract');
+  assert((g.userData.ears as THREE.Group[]).length === 2, id + ' ears contract');
+  assert(!!g.userData.tail, id + ' tail contract');
+  let untagged = 0;
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.part) untagged++; });
+  assert(untagged === 0, id + ' all meshes are instancer-compatible tagged parts');
+}
+const pa = buildProceduralCreature('emberkit', false, 'alpha');
+const pb = buildProceduralCreature('emberkit', false, 'alpha');
+const pc = buildProceduralCreature('emberkit', false, 'beta');
+assert(partSignature(pa) === partSignature(pb), 'same seed reproduces identical anatomy');
+assert(partSignature(pa) !== partSignature(pc), 'different individuals vary procedurally');
+assert(partCount(buildProceduralCreature('emberkit', true, 'alpha')) > partCount(pa), 'shiny adds sparkle parts');
+const pInst = new Instancer(new THREE.Group());
+const pGroup = new THREE.Group();
+pGroup.position.set(3, 0, -2);
+const adopted = adoptModel(pInst, pGroup, pa);
+adopted.ps.flush(pInst);
+const bSet = new Set(adopted.ps.parts.map((p) => p.ref.b));
+assert(bSet.size <= 10, 'procedural creature stays within a small instancing bucket budget: ' + bSet.size);
+const first = adopted.ps.parts[0].ref;
+const pm = pInst.buckets[first.b].mesh.instanceMatrix.array as Float32Array;
+assert(Math.hypot(pm[first.i * 16 + 12] - 3, pm[first.i * 16 + 14] + 2) < 1.5, 'procedural root parts follow model root');
+pInst.dispose();
+
+// --- cel shading & living anatomy ---
+assert(!!pa.userData.crest && !!pa.userData.sparkles, 'crest and sparkle pivots exist');
+const tMat = toonMat(0xff7a3d);
+assert(tMat.isMeshToonMaterial && tMat.gradientMap?.magFilter === THREE.NearestFilter, '3-band toon gradient uses nearest filter');
+const toonTarget = buildProceduralCreature('blazefang', true, 'toon-test');
+const beforeParts = partCount(toonTarget);
+applyToonLook(toonTarget);
+let shells = 0;
+let toonMeshes = 0;
+toonTarget.traverse((o) => {
+  const m = o as THREE.Mesh;
+  if (m.isMesh && m.userData.outline) shells++;
+  else if (m.isMesh && (m.material as THREE.Material).type === 'MeshToonMaterial') toonMeshes++;
+});
+assert(shells > 8 && toonMeshes > 8, 'toon shading and inverted hull outlines applied');
+assert(partCount(toonTarget) === beforeParts, 'outline shells are not batchable parts');
 
 console.log('PUKIMON TESTS OK', {
   species: Object.keys(SPECIES).length,

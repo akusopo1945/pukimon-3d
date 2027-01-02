@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BLOCKED, getMap, tileAt, type MapDef } from '../data/maps';
 import { REGIONS, type RegionPalette } from '../data/regions';
-import { buildCreature, buildTrainer, mat } from './models';
+import { buildTrainer, mat } from './models';
+import { buildProceduralCreature } from './procedural';
 import { Instancer, PartSet, adoptModel, type MatOpts, type PartRef } from './world-batch';
 import { SPECIES } from '../data/species';
 import { roomStyle as getRoomStyle, type RoomStyle } from '../game/town';
@@ -703,7 +704,9 @@ export class World {
         const spot = grass[(i * 37 + 11) % grass.length];
         const spId = species[i % species.length];
         if (!SPECIES_EXISTS(spId)) continue;
-        const g = buildCreature(spId);
+        // Stable individual seed from tile + slot: two wild Pukimon of the same species
+        // get distinct procedural markings while remaining deterministic per map.
+        const g = buildProceduralCreature(spId, false, (spot.x * 73856093) ^ (spot.z * 19349663) ^ (i * 83492791));
         g.scale.setScalar(0.52);
         g.position.set(spot.x + 0.5, 0.05, spot.z + 0.5);
         const { pivot, ps, mirror } = adoptModel(this.inst, this.group, g);

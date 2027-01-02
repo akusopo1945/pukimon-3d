@@ -4,7 +4,8 @@ import { FAST_TRAVEL_SPOTS, MAPS, getMap, type HiddenItemDef, type NpcDef, type 
 import { REGIONS } from './data/regions';
 import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, maxPp, movesAtLevel, type StatKey, type StatusKind } from './data/species';
 import { World, canStand } from './engine/world';
-import { buildCreature, buildTrainer, buildBike, mat } from './engine/models';
+import { buildTrainer, buildBike, mat } from './engine/models';
+import { buildProceduralCreature } from './engine/procedural';
 import { BattleScene } from './engine/battle-scene';
 import { moveFxFor } from './engine/move-fx';
 import { Weather } from './engine/weather';
@@ -480,7 +481,7 @@ class Game {
     if (force || want !== this.followerSpecies || !this.follower) {
       this.followerAnim = null;
       if (this.follower) this.worldScene.remove(this.follower);
-      const f = buildCreature(lead.species, !!lead.shiny);
+      const f = buildProceduralCreature(lead.species, !!lead.shiny, lead.uid);
       f.scale.setScalar(0.8);
       f.position.set(s.px, 0, s.pz);
       this.worldScene.add(f);
@@ -594,6 +595,13 @@ class Game {
       const blink = t % 3.1 > 2.98 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = blink;
     }
+    const crest = f.userData.crest as THREE.Group | undefined;
+    if (crest) {
+      crest.rotation.z = Math.sin(t * (moving ? 5.5 : 2.8)) * 0.05;
+      crest.rotation.x = Math.sin(t * 2.1) * 0.035;
+    }
+    const sparkles = f.userData.sparkles as THREE.Group | undefined;
+    if (sparkles) sparkles.rotation.y = t * 0.9;
   }
 
   private updateHat(): void {
@@ -2921,7 +2929,7 @@ class Game {
     this.battleUI.setWeather(bw.weather === 'clear' ? null : bw.weather.toUpperCase());
     this.battleUI.setInfo('enemy', enemy);
     this.battleUI.setInfo('player', p);
-    this.battleScene.setCombatants(p.species, enemy.species, !!p.shiny, !!enemy.shiny);
+    this.battleScene.setCombatants(p.species, enemy.species, !!p.shiny, !!enemy.shiny, p.uid, enemy.uid);
     const wardenBattle = !!npc?.id.startsWith('warden_');
     const towerBattle = !!npc?.id.startsWith('tower_');
     this.battleUI.banner(
@@ -3160,7 +3168,7 @@ class Game {
         bui.flash();
         await sleep(300);
         markDex(p.species, 'caught');
-        bs.setPlayerSpecies(p.species, !!p.shiny);
+        bs.setPlayerSpecies(p.species, !!p.shiny, p.uid);
         bui.setInfo('player', p);
         await bs.sendOut('player');
         await bui.message(`It evolved into ${pName()}!`);
@@ -3171,7 +3179,7 @@ class Game {
         ensurePuki(enemy);
         resetStages(enemy);
         markDex(enemy.species, 'seen');
-        bs.setEnemySpecies(enemy.species, !!enemy.shiny);
+        bs.setEnemySpecies(enemy.species, !!enemy.shiny, enemy.uid);
         bui.setInfo('enemy', enemy);
         syncStatusFx();
         await bs.sendOut('enemy');
@@ -3211,7 +3219,7 @@ class Game {
       p = s.party[curIdx];
       ensurePuki(p);
       resetStages(p);
-      bs.setPlayerSpecies(p.species, !!p.shiny);
+      bs.setPlayerSpecies(p.species, !!p.shiny, p.uid);
       bui.setInfo('player', p);
       syncStatusFx();
       await bs.sendOut('player');
@@ -3655,7 +3663,7 @@ class Game {
         p = s.party[curIdx];
         ensurePuki(p);
         resetStages(p);
-        bs.setPlayerSpecies(p.species, !!p.shiny);
+        bs.setPlayerSpecies(p.species, !!p.shiny, p.uid);
         bui.setInfo('player', p);
         syncStatusFx();
         this.audio.sfx.boing();
@@ -3705,7 +3713,7 @@ class Game {
                 enemy = alt;
                 ensurePuki(enemy);
                 resetStages(enemy);
-                bs.setEnemySpecies(enemy.species, !!enemy.shiny);
+                bs.setEnemySpecies(enemy.species, !!enemy.shiny, enemy.uid);
                 bui.setInfo('enemy', enemy);
                 syncStatusFx();
                 this.audio.sfx.boing();

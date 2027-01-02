@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { buildCreature, buildTrainer, mat } from './models';
+import { buildTrainer, mat } from './models';
+import { buildProceduralCreature } from './procedural';
+import { applyToonLook } from './toon';
 import type { BattleWeather } from '../game/battle';
 import { MOVE_FX, TYPE_FX_COLOR, type MoveFxDef } from './move-fx';
 import type { PukiType } from '../data/species';
@@ -93,11 +95,13 @@ export class BattleScene {
     this.scene.add(rim);
 
     this.playerTrainer = buildTrainer(0x2f6fdc, { hat: false, cap: true });
+    applyToonLook(this.playerTrainer);
     this.playerTrainer.position.set(5.6, 0, 4.2);
     this.playerTrainer.rotation.y = -0.55;
     this.playerTrainer.visible = false;
     this.scene.add(this.playerTrainer);
     this.enemyTrainer = buildTrainer(0xe0566f, { hat: true, hatColor: 0xffcf4a, cap: false });
+    applyToonLook(this.enemyTrainer);
     this.enemyTrainer.position.set(-5.6, 0, -4.1);
     this.enemyTrainer.rotation.y = Math.PI - 0.55;
     this.enemyTrainer.visible = false;
@@ -287,17 +291,19 @@ export class BattleScene {
     this.playerTrainer.visible = true;
   }
 
-  setCombatants(playerSpecies: string, enemySpecies: string, playerShiny = false, enemyShiny = false): void {
+  setCombatants(playerSpecies: string, enemySpecies: string, playerShiny = false, enemyShiny = false, playerSeed?: number | string, enemySeed?: number | string): void {
     this.setStatusFx('player', null);
     this.setStatusFx('enemy', null);
     for (const g of [this.playerGroup, this.enemyGroup]) {
       if (g) this.scene.remove(g);
     }
-    const p = buildCreature(playerSpecies, playerShiny);
+    const p = buildProceduralCreature(playerSpecies, playerShiny, playerSeed);
+    applyToonLook(p);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
-    const e = buildCreature(enemySpecies, enemyShiny);
+    const e = buildProceduralCreature(enemySpecies, enemyShiny, enemySeed);
+    applyToonLook(e);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.playerGroup = p;
@@ -305,10 +311,11 @@ export class BattleScene {
     this.scene.add(p, e);
   }
 
-  setPlayerSpecies(species: string, shiny = false): void {
+  setPlayerSpecies(species: string, shiny = false, seed?: number | string): void {
     this.setStatusFx('player', null);
     if (this.playerGroup) this.scene.remove(this.playerGroup);
-    const p = buildCreature(species, shiny);
+    const p = buildProceduralCreature(species, shiny, seed);
+    applyToonLook(p);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
@@ -316,9 +323,10 @@ export class BattleScene {
     this.scene.add(p);
   }
 
-  setEnemySpecies(species: string, shiny = false): void {
+  setEnemySpecies(species: string, shiny = false, seed?: number | string): void {
     if (this.enemyGroup) this.scene.remove(this.enemyGroup);
-    const e = buildCreature(species, shiny);
+    const e = buildProceduralCreature(species, shiny, seed);
+    applyToonLook(e);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.enemyGroup = e;
@@ -1001,6 +1009,13 @@ export class BattleScene {
         const twitch = Math.max(0, Math.sin(t * 0.9 + phase * 2) - 0.92) * 6;
         ears.forEach((e, i) => { e.rotation.z = (i ? 1 : -1) * twitch * 0.25; });
       }
+      const crest = g.userData.crest as THREE.Group | undefined;
+      if (crest) {
+        crest.rotation.z = Math.sin(t * 3.1 + phase) * 0.05;
+        crest.rotation.x = Math.sin(t * 2.3 + phase) * 0.04;
+      }
+      const sparkles = g.userData.sparkles as THREE.Group | undefined;
+      if (sparkles) sparkles.rotation.y = t * 0.9 + phase;
       const breathe = 1 + Math.sin(t * 2.4 + phase) * 0.025;
       if (!this.anim || this.anim.side !== side) g.scale.set(1.55, 1.55 * breathe, 1.55);
 
