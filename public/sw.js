@@ -1,4 +1,4 @@
-const CACHE = 'pukimon3d-v44';
+const CACHE = 'pukimon3d-v45';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './og-image.jpg', './fonts/fredoka-latin.woff2'];
 const BGM = ['./bgm/nature-song.mp3', './bgm/legend-of-rock.mp3', './bgm/beyond-the-final-gate.mp3', './bgm/battle-bgm.mp3', './bgm/caught-a-pukimon.mp3', './bgm/yellow-item-found.mp3', './bgm/dialogue-sfx.mp3'];
 

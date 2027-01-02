@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.9.1 — Map preview before Enter
+
+- **TAB Map (`src/ui/overlays.ts`, `src/style.css`):** selecting a visited destination now previews that map on the canvas (with `Preview` badge, region header, `Arrival` spawn marker, and the tracked objective marker if present) instead of travelling immediately. Confirm with the pinned `Enter: {name}` button, or return to the current map with `Show Current`. Selectable even before buying the World Map so players can inspect discovered regions, while Enter stays disabled with the purchase hint.
+- **i18n / PWA:** 7 new EN/ID/JV strings + regression keys in `tests/run.ts`; Credits version 2.9.1; service worker cache `pukimon3d-v45`.
+
 ## v2.9.0 — Purchased Fast Travel & Return Charm
 
 - **Travel rules (`src/game/travel.ts`, `src/game/state.ts`, `src/game/economy.ts`):** Fast Travel is no longer a free unlock. Eligible destinations are Palmwind Town hub + the four complex region gates; basic Palmwind sub-maps and all cave/underground floors are walk-only. Two new coin-priced shop items at Shopkeeper Mira: **World Map** (38,888 coins, one-time permanent unlock of Fast Travel to visited regions) and **Return Charm** (5,000 coins, grants 3 charges to return to Palmwind Town from anywhere via the TAB map). `returnCharges` is persisted and normalized for old saves.

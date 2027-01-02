@@ -755,6 +755,13 @@ const ID: Record<string, string> = {
   'Caves and underground floors are walk-only.': 'Gua dan lantai bawah tanah hanya bisa dijangkau dengan jalan kaki.',
   'Fast Travel unlocked! Open the map with TAB.': 'Perjalanan Cepat terbuka! Buka peta dengan TAB.',
   'Return Charm ready! Use it from the TAB map.': 'Jimat Pulang siap! Pakai dari peta TAB.',
+  'Preview': 'Pratinjau',
+  'Enter': 'Masuk',
+  'Enter: {name}': 'Masuk: {name}',
+  'Show Current': 'Tampilkan Sekarang',
+  'Arrival': 'Titik Tiba',
+  'Select a destination to preview, then press Enter to travel.': 'Pilih tujuan untuk melihat pratinjau, lalu tekan Masuk untuk pergi.',
+  'Select a visited destination to preview its map.': 'Pilih tujuan yang sudah dikunjungi untuk melihat pratinjaunya.',
 };
 
 const JV: Record<string, string> = {
@@ -1485,6 +1492,13 @@ const JV: Record<string, string> = {
   'Caves and underground floors are walk-only.': 'Gua lan lantai ngisor mung bisa tekan kanthi mlaku.',
   'Fast Travel unlocked! Open the map with TAB.': 'Perjalanan Cepat wis mbukak! Bukak peta nganggo TAB.',
   'Return Charm ready! Use it from the TAB map.': 'Jimat Bali wis siap! Pakai saka peta TAB.',
+  'Preview': 'Pratinjau',
+  'Enter': 'Mlebu',
+  'Enter: {name}': 'Mlebu: {name}',
+  'Show Current': 'Tampilaken Saiki',
+  'Arrival': 'Titik Tekan',
+  'Select a destination to preview, then press Enter to travel.': 'Pilih tujuan kanggo ndeleng pratinjau, banjur pencet Mlebu kanggo lunga.',
+  'Select a visited destination to preview its map.': 'Pilih tujuan sing wis ditelusuri kanggo ndeleng pratinjaune.',
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { en: {}, id: ID, jv: JV };

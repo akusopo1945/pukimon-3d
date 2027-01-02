@@ -338,7 +338,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.9.0' })}</p>
+              <p>${t('Version {v}', { v: '2.9.1' })}</p>
             </div>
           </div>`;
       }
@@ -1843,157 +1843,196 @@ export class Overlays {
   }
 
   showWorldMap(state: GameState, onClose: () => void, onTravel?: (mapId: string) => void, onReturnCharm?: () => void): void {
-    const map = getMap(state.map);
     const hasMap = !!state.flags['has_worldmap'];
     const destinations = Object.keys(FAST_TRAVEL_SPOTS).filter(isFastTravelDestination);
-    const travelRows = destinations.map((id) => {
-      const m = MAPS[id];
-      const here = id === state.map;
-      const visited = !!state.flags[`visited_map_${id}`];
-      const enabled = !here && canFastTravel(id, state) && !!onTravel;
-      const sub = here ? t('Here')
-        : !hasMap ? `${t('Locked')} · ${WORLDMAP_PRICE} ${t('coins')}`
-        : !visited ? t('Not visited')
-        : t('Fast Travel');
-      return `<button class="btn ${here ? 'map-here' : 'alt'} map-travel-btn" data-travel="${id}" ${enabled ? '' : 'disabled'}>
-        <b>${t(m.name)}</b><span class="sub">${t(m.region.toUpperCase())} · ${sub}</span>
-      </button>`;
-    }).join('');
-    const charmRow = (state.returnCharges ?? 0) > 0 && state.map !== 'town'
-      ? `<button class="btn alt map-charm-btn" data-returncharm>${icon('coin', 14)} ${t('Return Charm')} ×${state.returnCharges} → ${t('Palmwind Town')}</button>`
-      : '';
-    const panel = this.openModalPanel(`
-      <div class="menu-head"><h2>${t('World Map — {name}', { name: t(map.name) })}</h2><span class="sub" style="color:#9fb2c8;font-size:11px">${t('Region')}: ${t(map.region.toUpperCase())}</span></div>
-      <div class="map-grid">
-        <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
-        <div class="map-side">
-          <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ff9a4a"></i>${t('Cave')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span><span><i style="background:#ff4d4d"></i>${t('Objective')}</span></div>
-          <h3>${t('Fast Travel')}</h3>
-          ${hasMap ? '' : `<div class="sub map-lock-note">${t('Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.', { price: WORLDMAP_PRICE })}</div>`}
-          <div class="map-travel-list">${travelRows}</div>
-          <div class="sub map-lock-note">${t('Caves and underground floors are walk-only.')}</div>
-          ${charmRow}
+    let previewId: string | null = null;
+
+    const render = () => {
+      const viewId = previewId && !!state.flags[`visited_map_${previewId}`] ? previewId : state.map;
+      const viewMap = getMap(viewId);
+      const previewing = viewId !== state.map;
+      const canEnter = previewing && canFastTravel(viewId, state) && !!onTravel;
+      const travelRows = destinations.map((id) => {
+        const m = MAPS[id];
+        const here = id === state.map;
+        const visited = !!state.flags[`visited_map_${id}`];
+        const selected = previewId === id;
+        const status = here ? t('Here')
+          : !visited ? t('Not visited')
+          : !hasMap ? `${t('Locked')} · ${WORLDMAP_PRICE} ${t('coins')}`
+          : t('Fast Travel');
+        return `<button class="btn ${selected ? 'map-selected' : here ? 'map-here' : 'alt'} map-travel-btn" data-select="${id}" ${visited || here ? '' : 'disabled'}>
+          <b>${t(m.name)}</b><span class="sub">${t(m.region.toUpperCase())} · ${status}</span>
+        </button>`;
+      }).join('');
+      const charmRow = (state.returnCharges ?? 0) > 0 && state.map !== 'town'
+        ? `<button class="btn alt map-charm-btn" data-returncharm>${icon('coin', 14)} ${t('Return Charm')} ×${state.returnCharges} → ${t('Palmwind Town')}</button>`
+        : '';
+      const hint = previewing && !hasMap
+        ? t('Buy World Map at Shopkeeper Mira ({price} coins) to unlock Fast Travel.', { price: WORLDMAP_PRICE })
+        : previewing
+          ? t('Select a destination to preview, then press Enter to travel.')
+          : t('Select a visited destination to preview its map.');
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${t('World Map — {name}', { name: t(viewMap.name) })}${previewing ? ` <span class="map-preview-badge">${t('Preview')}</span>` : ''}</h2><span class="sub" style="color:#9fb2c8;font-size:11px">${t('Region')}: ${t(viewMap.region.toUpperCase())}</span></div>
+        <div class="map-grid">
+          <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
+          <div class="map-side">
+            <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ff9a4a"></i>${t('Cave')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span><span><i style="background:#ff4d4d"></i>${t('Objective')}</span></div>
+            <h3>${t('Fast Travel')}</h3>
+            <div class="sub map-lock-note">${hint}</div>
+            <div class="map-travel-list">${travelRows}</div>
+            <div class="sub map-lock-note">${t('Caves and underground floors are walk-only.')}</div>
+            ${charmRow}
+          </div>
         </div>
-      </div>
-      <div class="menu-foot"><button class="btn" data-close>${t('Close')}</button></div>
-    `);
-    panel.classList.add('map-panel');
-    const canvas = panel.querySelector<HTMLCanvasElement>('[data-mapcanvas]')!;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const rows = map.rows;
-      const H = rows.length;
-      const W = rows[0].length;
-      const scale = Math.min(480 / W, 480 / H);
-      const ox = (480 - W * scale) / 2;
-      const oy = (480 - H * scale) / 2;
-      ctx.fillStyle = '#0d1520';
-      ctx.fillRect(0, 0, 480, 480);
-      const region = map.region;
-      const colors: Record<string, string> = region === 'frostpeak'
-        ? { '.': '#e6f0f7', ',': '#9fd8c0', '=': '#b9c9d8', '~': '#7fd4e8', 'T': '#3f7f6a', '#': '#9fb4c4', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff9fb8' }
-        : region === 'tidal'
-        ? { '.': '#e8d5a3', ',': '#6fae4f', '=': '#d6b87a', '~': '#2fa8d8', 'T': '#2f9f6a', '#': '#a8a29a', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff6f91' }
-        : region === 'ember'
-          ? { '.': '#7d6353', ',': '#5aa04f', '=': '#5c4b44', '~': '#8a5a3f', 'T': '#6b5a3a', '#': '#6f6a68', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
-          : region === 'mosswood'
-            ? { '.': '#4f9f5a', ',': '#2f8f4a', '=': '#b99b6b', '~': '#3a86c8', 'T': '#1f5f35', '#': '#7b8a80', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
-            : { '.': '#6cbf5a', ',': '#3e9b4a', '=': '#dcc48f', '~': '#3f8fd6', 'T': '#2f8f4e', '#': '#8b8f96', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' };
-      for (let z = 0; z < H; z++) {
-        for (let x = 0; x < W; x++) {
-          const ch = rows[z][x];
-          let col = colors[ch];
-          if (!col) col = ch === 'H' || ch === 'o' ? '#e7d8b6' : ch === 'D' ? '#ff9a4a' : '#dcc48f';
-          ctx.fillStyle = col;
-          ctx.fillRect(ox + x * scale, oy + z * scale, Math.ceil(scale), Math.ceil(scale));
+        <div class="menu-foot">
+          ${previewing ? `<button class="btn alt" data-clearpreview>${t('Show Current')}</button>` : ''}
+          <button class="btn" data-enter ${canEnter ? '' : 'disabled'}>${previewing ? t('Enter: {name}', { name: t(viewMap.name) }) : t('Enter')}</button>
+          <button class="btn alt" data-close>${t('Close')}</button>
+        </div>
+      `);
+      panel.classList.add('map-panel');
+      const canvas = panel.querySelector<HTMLCanvasElement>('[data-mapcanvas]')!;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const rows = viewMap.rows;
+        const H = rows.length;
+        const W = rows[0].length;
+        const scale = Math.min(480 / W, 480 / H);
+        const ox = (480 - W * scale) / 2;
+        const oy = (480 - H * scale) / 2;
+        ctx.fillStyle = '#0d1520';
+        ctx.fillRect(0, 0, 480, 480);
+        const region = viewMap.region;
+        const colors: Record<string, string> = region === 'frostpeak'
+          ? { '.': '#e6f0f7', ',': '#9fd8c0', '=': '#b9c9d8', '~': '#7fd4e8', 'T': '#3f7f6a', '#': '#9fb4c4', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff9fb8' }
+          : region === 'tidal'
+          ? { '.': '#e8d5a3', ',': '#6fae4f', '=': '#d6b87a', '~': '#2fa8d8', 'T': '#2f9f6a', '#': '#a8a29a', 'L': '#ff7a2a', 'S': '#b07d48', 'F': '#ff6f91' }
+          : region === 'ember'
+            ? { '.': '#7d6353', ',': '#5aa04f', '=': '#5c4b44', '~': '#8a5a3f', 'T': '#6b5a3a', '#': '#6f6a68', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
+            : region === 'mosswood'
+              ? { '.': '#4f9f5a', ',': '#2f8f4a', '=': '#b99b6b', '~': '#3a86c8', 'T': '#1f5f35', '#': '#7b8a80', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' }
+              : { '.': '#6cbf5a', ',': '#3e9b4a', '=': '#dcc48f', '~': '#3f8fd6', 'T': '#2f8f4e', '#': '#8b8f96', 'L': '#ff6a1f', 'S': '#b07d48', 'F': '#ff6f91' };
+        for (let z = 0; z < H; z++) {
+          for (let x = 0; x < W; x++) {
+            const ch = rows[z][x];
+            let col = colors[ch];
+            if (!col) col = ch === 'H' || ch === 'o' ? '#e7d8b6' : ch === 'D' ? '#ff9a4a' : '#dcc48f';
+            ctx.fillStyle = col;
+            ctx.fillRect(ox + x * scale, oy + z * scale, Math.ceil(scale), Math.ceil(scale));
+          }
+        }
+        for (const wp of viewMap.warps) {
+          const wx = ox + (wp.x + 0.5) * scale;
+          const wy = oy + (wp.z + 0.5) * scale;
+          const cave = isCaveMap(wp.to);
+          ctx.fillStyle = cave ? '#ff9a4a' : '#4ad8ff';
+          ctx.beginPath();
+          ctx.arc(wx, wy, Math.max(2.5, scale * 0.55), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0d1520';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          const label = wp.label ? t(wp.label) : mapLabel(wp.to);
+          ctx.font = 'bold 9px system-ui, sans-serif';
+          const tw = ctx.measureText(label).width;
+          const lx = Math.min(480 - tw - 7, Math.max(4, wx + 5));
+          const ly = Math.min(476, Math.max(10, wy + 3));
+          ctx.fillStyle = 'rgba(8,13,20,.82)';
+          ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+          ctx.fillStyle = cave ? '#ffc48a' : '#bff0ff';
+          ctx.fillText(label, lx, ly);
+        }
+        const trackedId = getTrackedObjective();
+        const tracked = trackedId ? journalEntries(state).find((e) => e.id === trackedId) : null;
+        const marker = tracked ? objectiveMarker(tracked) : null;
+        if (marker && marker.mapId === viewMap.id) {
+          const mx = ox + (marker.x + 0.5) * scale;
+          const my = oy + (marker.z + 0.5) * scale;
+          ctx.strokeStyle = '#ff4d4d';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(mx, my, Math.max(6, scale * 1.1), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#ff4d4d';
+          ctx.beginPath();
+          ctx.moveTo(mx, my - 5); ctx.lineTo(mx + 5, my); ctx.lineTo(mx, my + 5); ctx.lineTo(mx - 5, my);
+          ctx.closePath();
+          ctx.fill();
+          ctx.font = 'bold 9px system-ui, sans-serif';
+          const label = t('Objective');
+          const tw = ctx.measureText(label).width;
+          const lx = Math.min(480 - tw - 7, Math.max(4, mx + 7));
+          const ly = Math.min(476, Math.max(10, my - 8));
+          ctx.fillStyle = 'rgba(8,13,20,.86)';
+          ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+          ctx.fillStyle = '#ff9b9b';
+          ctx.fillText(label, lx, ly);
+        }
+        for (const h of viewMap.hidden ?? []) {
+          if (state.flags[`item_${viewMap.id}_${h.x}_${h.z}`]) continue;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#ffcf4a';
+          ctx.lineWidth = 1;
+          const cx = ox + (h.x + 0.5) * scale;
+          const cy = oy + (h.z + 0.5) * scale;
+          const r = Math.max(2.4, scale * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - r);
+          ctx.lineTo(cx + r, cy);
+          ctx.lineTo(cx, cy + r);
+          ctx.lineTo(cx - r, cy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        for (const npc of viewMap.npcs) {
+          ctx.fillStyle = '#ffcf4a';
+          ctx.beginPath();
+          ctx.arc(ox + (npc.x + 0.5) * scale, oy + (npc.z + 0.5) * scale, Math.max(2, scale * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const px = previewing ? FAST_TRAVEL_SPOTS[viewId].x + 0.5 : state.px;
+        const pz = previewing ? FAST_TRAVEL_SPOTS[viewId].z + 0.5 : state.pz;
+        ctx.fillStyle = previewing ? '#5fe08a' : '#ff4d4d';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(ox + px * scale, oy + pz * scale, Math.max(3.5, scale * 0.8), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (previewing) {
+          ctx.font = 'bold 9px system-ui, sans-serif';
+          const label = t('Arrival');
+          const tw = ctx.measureText(label).width;
+          const ax = ox + px * scale;
+          const ay = oy + pz * scale;
+          const lx = Math.min(480 - tw - 7, Math.max(4, ax + 7));
+          const ly = Math.min(476, Math.max(10, ay - 7));
+          ctx.fillStyle = 'rgba(8,13,20,.86)';
+          ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+          ctx.fillStyle = '#a8ffc6';
+          ctx.fillText(label, lx, ly);
         }
       }
-      for (const wp of map.warps) {
-        const wx = ox + (wp.x + 0.5) * scale;
-        const wy = oy + (wp.z + 0.5) * scale;
-        const cave = isCaveMap(wp.to);
-        ctx.fillStyle = cave ? '#ff9a4a' : '#4ad8ff';
-        ctx.beginPath();
-        ctx.arc(wx, wy, Math.max(2.5, scale * 0.55), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#0d1520';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        const label = wp.label ? t(wp.label) : mapLabel(wp.to);
-        ctx.font = 'bold 9px system-ui, sans-serif';
-        const tw = ctx.measureText(label).width;
-        const lx = Math.min(480 - tw - 7, Math.max(4, wx + 5));
-        const ly = Math.min(476, Math.max(10, wy + 3));
-        ctx.fillStyle = 'rgba(8,13,20,.82)';
-        ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
-        ctx.fillStyle = cave ? '#ffc48a' : '#bff0ff';
-        ctx.fillText(label, lx, ly);
-      }
-      const trackedId = getTrackedObjective();
-      const tracked = trackedId ? journalEntries(state).find((e) => e.id === trackedId) : null;
-      const marker = tracked ? objectiveMarker(tracked) : null;
-      if (marker && marker.mapId === state.map) {
-        const mx = ox + (marker.x + 0.5) * scale;
-        const my = oy + (marker.z + 0.5) * scale;
-        ctx.strokeStyle = '#ff4d4d';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.max(6, scale * 1.1), 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#ff4d4d';
-        ctx.beginPath();
-        ctx.moveTo(mx, my - 5); ctx.lineTo(mx + 5, my); ctx.lineTo(mx, my + 5); ctx.lineTo(mx - 5, my);
-        ctx.closePath();
-        ctx.fill();
-        ctx.font = 'bold 9px system-ui, sans-serif';
-        const label = t('Objective');
-        const tw = ctx.measureText(label).width;
-        const lx = Math.min(480 - tw - 7, Math.max(4, mx + 7));
-        const ly = Math.min(476, Math.max(10, my - 8));
-        ctx.fillStyle = 'rgba(8,13,20,.86)';
-        ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
-        ctx.fillStyle = '#ff9b9b';
-        ctx.fillText(label, lx, ly);
-      }
-      for (const h of map.hidden ?? []) {
-        if (state.flags[`item_${map.id}_${h.x}_${h.z}`]) continue;
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#ffcf4a';
-        ctx.lineWidth = 1;
-        const cx = ox + (h.x + 0.5) * scale;
-        const cy = oy + (h.z + 0.5) * scale;
-        const r = Math.max(2.4, scale * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r, cy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      for (const npc of map.npcs) {
-        ctx.fillStyle = '#ffcf4a';
-        ctx.beginPath();
-        ctx.arc(ox + (npc.x + 0.5) * scale, oy + (npc.z + 0.5) * scale, Math.max(2, scale * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = '#ff4d4d';
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(ox + state.px * scale, oy + state.pz * scale, Math.max(3.5, scale * 0.8), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    panel.querySelectorAll<HTMLButtonElement>('[data-travel]').forEach((b) => {
-      b.onclick = () => {
-        const id = b.dataset.travel!;
-        if (!onTravel || !canFastTravel(id, state)) return;
-        onTravel(id);
+      panel.querySelectorAll<HTMLButtonElement>('[data-select]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.select!;
+          if (!state.flags[`visited_map_${id}`] && id !== state.map) return;
+          previewId = previewId === id ? null : id;
+          render();
+        };
+      });
+      panel.querySelector<HTMLButtonElement>('[data-enter]')!.onclick = () => {
+        if (!canEnter || !previewId) return;
+        onTravel?.(previewId);
       };
-    });
-    panel.querySelector<HTMLButtonElement>('[data-returncharm]')?.addEventListener('click', () => onReturnCharm?.());
-    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+      panel.querySelector<HTMLButtonElement>('[data-clearpreview]')?.addEventListener('click', () => { previewId = null; render(); });
+      panel.querySelector<HTMLButtonElement>('[data-returncharm]')?.addEventListener('click', () => onReturnCharm?.());
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
+
 }
