@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.13.1 — Fix: character kept walking by itself after a battle on mobile
+
+- **Stuck joystick input (`src/main.ts`, `src/ui/overlays.ts`):** on touch devices, walking into a wild encounter kept the left thumb on the joystick while `startBattle()` hid the HUD (`hideHud()`), so the pointer-up never reached the joystick handlers and `touchMove` kept its last non-zero value. When the battle ended and the HUD came back, the character resumed walking forward on its own. The same could happen when a dialog opened while the stick was held.
+- **Fix (input authority):** `Game.animate()` now clears `touchMove` on every frame where `mode !== 'world'` (battle, dialog, menu, fishing, transitions), and `startBattle()` zeroes it together with `keys.clear()`.
+- **Fix (joystick release):** `Overlays.hideHud()` releases any active joystick drag before removing the HUD (resetting the knob, `floating-active` state and sending `(0, 0)`), `showDialog()` releases it when `.dialog-open` is applied, and window-level `pointerup` / `pointercancel` / `blur` / `visibilitychange` listeners act as safety nets (removed with the HUD). New `Overlays` fields `releaseJoystick` and `hudCleanup`.
+- **PWA:** service worker cache `pukimon3d-v50`; Credits version 2.13.1.
+
 ## v2.13.0 — Mobile Smooth: auto quality, adaptive resolution, instant multi-touch, custom joystick
 
 - **Auto quality on phones (`src/ui/settings.ts`, `src/main.ts`):** first run now picks a quality tier from the device (`detectDefaultQuality()`): phones with ≤4 cores or ≤4 GB RAM start on **Low**, other touch devices on **Medium**, desktops on **High**. An explicit choice in Settings → Graphics (or an imported settings file) is saved and respected, while the `high` value auto-saved by older versions is ignored on phones so existing players still get the lighter tier; explicit picks are remembered via `pukimon3d_gfx_user`.

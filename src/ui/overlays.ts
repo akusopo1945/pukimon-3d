@@ -266,6 +266,8 @@ export class Overlays {
   private onPartyClick: ((index: number) => void) | null = null;
   private touchRunActive = false;
   private touchCfg: TouchSettings = { ...DEFAULT_TOUCH };
+  private releaseJoystick: (() => void) | null = null;
+  private hudCleanup: (() => void)[] = [];
 
   setAudio(audio: GameAudio): void {
     this.audio = audio;
@@ -515,7 +517,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.13.0' })}</p>
+              <p>${t('Version {v}', { v: '2.13.1' })}</p>
             </div>
           </div>`;
       }
@@ -868,7 +870,7 @@ export class Overlays {
       try { (fromZone ? joyZone : joy).setPointerCapture(e.pointerId); } catch { /* ignore */ }
       setJoy(e);
     };
-    const endJoy = (e: PointerEvent) => {
+    const endJoy = (e: { pointerId: number }) => {
       if (e.pointerId !== joyId) return;
       joyId = null;
       knob.style.transform = '';
@@ -897,6 +899,27 @@ export class Overlays {
       el.addEventListener('pointercancel', endJoy);
       el.addEventListener('lostpointercapture', endJoy);
     }
+    // Safety nets: release the stick when a pointer is lifted anywhere, the app loses focus or the
+    // HUD is hidden / a dialog opens, so movement can never stay stuck on a finger that is already gone.
+    const releaseJoy = () => {
+      if (joyId === null) return;
+      endJoy({ pointerId: joyId });
+    };
+    this.releaseJoystick = releaseJoy;
+    const onWinUp = (e: PointerEvent) => { if (e.pointerId === joyId) endJoy(e); };
+    const onWinCancel = (e: PointerEvent) => { if (e.pointerId === joyId) endJoy(e); };
+    const onBlur = () => releaseJoy();
+    const onVisibility = () => { if (document.hidden) releaseJoy(); };
+    window.addEventListener('pointerup', onWinUp, true);
+    window.addEventListener('pointercancel', onWinCancel, true);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibility);
+    this.hudCleanup.push(() => {
+      window.removeEventListener('pointerup', onWinUp, true);
+      window.removeEventListener('pointercancel', onWinCancel, true);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+    });
     this.root.append(hud);
     this.hud = hud;
     this.applyTouchClasses();
@@ -905,6 +928,12 @@ export class Overlays {
   }
 
   hideHud(): void {
+    // Stop any active joystick drag before the HUD goes away (battle, transition, menu):
+    // a finger lifted after the controls are hidden must never leave movement stuck on.
+    this.releaseJoystick?.();
+    this.releaseJoystick = null;
+    for (const off of this.hudCleanup) off();
+    this.hudCleanup = [];
     this.hud?.remove();
     this.hud = null;
     this.promptEl = null;
@@ -1081,6 +1110,7 @@ export class Overlays {
       window.addEventListener('keydown', onKey, true);
       render();
       this.audio?.dialogueStart();
+      this.releaseJoystick?.();
       this.hud?.classList.add('dialog-open');
       this.root.append(el);
     });

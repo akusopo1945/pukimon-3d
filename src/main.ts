@@ -2671,6 +2671,8 @@ class Game {
     if (this.rideBike) this.dismountBike(true, false);
     this.mode = 'battle';
     this.keys.clear();
+    this.touchMove.x = 0;
+    this.touchMove.y = 0;
     this.dragging = false;
     if (this.follower) this.follower.visible = false;
     this.overlays.setPrompt(null);
@@ -3603,6 +3605,9 @@ class Game {
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
+    // Joystick input is only valid while the player is actually walking around the world.
+    // Battle, dialog, menu, fishing and transitions hide the touch controls, so any held value is stale.
+    if (this.mode !== 'world') { this.touchMove.x = 0; this.touchMove.y = 0; }
     this.updateAdaptiveResolution(dt);
     this.sky.update(dt);
     const pad = this.pad.poll(dt);
