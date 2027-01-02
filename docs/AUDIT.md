@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.7.1
+# Audit Implementasi — PUKIMON 3D v2.7.2
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.7.1)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.7.2)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -20,6 +20,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.6.0 | Pilih karakter ♀ **Loki** / ♂ **Ush** saat New Game + preview 3D, `gender` tersimpan di save; BGM MP3 per wilayah dengan crossfade & fallback prosedural; SFX preload/decode + trim leading silence, SFX dialog saat kotak dialog terbuka | `src/ui/overlays.ts`, `src/engine/models.ts`, `src/engine/title-scene.ts`, `src/game/state.ts`, `src/audio.ts`, `src/main.ts`, `public/bgm/` |
 | Penambahan v2.7.0 | Main menu grid 2 kolom + toggle bahasa cepat, 3 kartu slot sejajar, Settings 4 tab, Pause Menu 6 tab dengan Resume pinned; seluruh panel menu tanpa scroll | `src/ui/overlays.ts`, `src/style.css`, `src/i18n.ts` |
 | Penambahan v2.7.1 | Layar pembuka "Press SPACE or click anywhere to continue" sebelum Main Menu, sekaligus membuka audio (autoplay unlock) | `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts` |
+| Penambahan v2.7.2 | Peta dunia (TAB) tanpa scroll: layout 2 kolom, canvas menyesuaikan `dvh`, Fast Travel 2–4 kolom, tombol Close di-pin | `src/ui/overlays.ts`, `src/style.css` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

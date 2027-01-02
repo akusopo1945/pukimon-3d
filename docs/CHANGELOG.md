@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.7.2 — No-scroll world map
+
+- **Map (`src/ui/overlays.ts`, `src/style.css`):** TAB map now uses a 2-column layout (canvas left, legend + Fast Travel right) sized to `dvh`, with Fast Travel as compact 2–4 column tiles and a pinned Close button. No vertical scroll on desktop, mobile, or landscape.
+- **Docs/PWA:** Credits version 2.7.2; service worker cache `pukimon3d-v39`.
+
 ## v2.7.1 — Press-start splash gate
 
 - **Startup (`src/ui/overlays.ts`, `src/main.ts`, `src/style.css`):** added a centered "Press SPACE or click anywhere to continue" gate before the Main Menu; any key or pointer click dismisses it and calls `audio.unlock()` so title BGM starts reliably. Main Menu itself stays centered.

@@ -335,7 +335,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.7.1' })}</p>
+              <p>${t('Version {v}', { v: '2.7.2' })}</p>
             </div>
           </div>`;
       }
@@ -1820,19 +1820,23 @@ export class Overlays {
     const travelRows = visited.map((id) => {
       const m = MAPS[id];
       const here = id === state.map;
-      return `<div class="menu-row">
-        <div class="info"><b>${t(m.name)}</b> <span class="sub">${t(m.region.toUpperCase())}${here ? ` · ${t('You are here')}` : ''}</span></div>
-        <button class="btn ${here ? 'alt' : ''}" data-travel="${id}" ${here || !onTravel ? 'disabled' : ''}>${here ? t('Here') : t('Travel')}</button>
-      </div>`;
+      return `<button class="btn ${here ? 'map-here' : 'alt'} map-travel-btn" data-travel="${id}" ${here || !onTravel ? 'disabled' : ''}>
+        <b>${t(m.name)}</b><span class="sub">${t(m.region.toUpperCase())}${here ? ` · ${t('Here')}` : ''}</span>
+      </button>`;
     }).join('');
     const panel = this.openModalPanel(`
-      <div class="menu-head"><h2>${t('World Map — {name}', { name: t(map.name) })}</h2><span class="sub" style="color:#9fb2c8">${t('Region')}: ${t(map.region.toUpperCase())}</span></div>
-      <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
-      <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span></div>
-      <h3 style="margin:10px 0 6px;font-size:15px;color:#ffcf4a">${t('Fast Travel')}</h3>
-      <div class="menu-list" style="max-height:20vh">${travelRows || `<div class="menu-row"><div class="info"><span class="sub">${t('Explore new regions to unlock fast travel.')}</span></div></div>`}</div>
-      <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
+      <div class="menu-head"><h2>${t('World Map — {name}', { name: t(map.name) })}</h2><span class="sub" style="color:#9fb2c8;font-size:11px">${t('Region')}: ${t(map.region.toUpperCase())}</span></div>
+      <div class="map-grid">
+        <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
+        <div class="map-side">
+          <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span></div>
+          <h3>${t('Fast Travel')}</h3>
+          <div class="map-travel-list">${travelRows || `<div class="sub">${t('Explore new regions to unlock fast travel.')}</div>`}</div>
+        </div>
+      </div>
+      <div class="menu-foot"><button class="btn" data-close>${t('Close')}</button></div>
     `);
+    panel.classList.add('map-panel');
     const canvas = panel.querySelector<HTMLCanvasElement>('[data-mapcanvas]')!;
     const ctx = canvas.getContext('2d');
     if (ctx) {
