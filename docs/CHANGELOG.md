@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.7.0 — No-scroll tabbed menus
+
+- **Main menu (`src/ui/overlays.ts`, `src/style.css`):** compact logo + 2-column button grid with a full-width primary Continue/New Game, quick EN/ID/JV language toggle, no subtitles or bottom footer. Load/New Game now shows 3 side-by-side slot cards.
+- **Settings:** 4 tabs (General, Graphics, Keyboard, Gamepad) in a fixed panel, with Export/Import Settings moved to the header; keyboard and gamepad remaps are 2-column grids instead of a hidden `<details>` accordion.
+- **Pause Menu:** 6 tabs (Party, Quick, Display, Keys, Gamepad, Data) with a one-line stats header and a pinned Resume button; no nested scroll containers.
+- **Layout guardrails:** removed `overflow-y: auto` from `.title-overlay.main-title`, `.title-settings`, `.panel.menu-tabbed`, and `.menu-list` in menu panels; compact breakpoints for narrow/short screens. Credits version and recorded-SFX description updated.
+- **i18n/tests/PWA:** 6 new tab labels in EN/ID/JV added to `tests/run.ts` regression keys; service worker cache `pukimon3d-v37`; version 2.7.0.
+
 ## v2.6.0 — Region BGM & trainer selection
 
 - **Region BGM (`src/audio.ts`, `public/bgm/`):** added three looping MP3 tracks mapped by region/map — `Nature Song` (Palmwind, Mosswood, Tidal Shore), `Legend of Rock` (Ember Ridge, Battle), `Beyond the Final Gate` (Frostpeak, Title) — with 800 ms crossfade, volume/mute sync, autoplay unlock on first gesture, and procedural chiptune fallback for indoor/center themes or failed loads.

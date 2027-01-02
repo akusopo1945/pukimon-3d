@@ -155,6 +155,17 @@ export class Overlays {
     this.npcTags.innerHTML = tags.map((t) => `<div class="npc-tag" style="left:${t.x.toFixed(1)}px;top:${t.y.toFixed(1)}px">${t.marker ? `<span class="npc-marker">${t.marker}</span>` : ''}<span class="npc-name">${t.name}</span></div>`).join('');
   }
 
+  private tabsHtml(active: string, tabs: [string, string][]): string {
+    return `<div class="tab-bar" style="--tabs:${tabs.length}" role="tablist">${tabs.map(([id, label]) =>
+      `<button class="btn alt tab-btn ${id === active ? 'active' : ''}" data-tab="${id}" role="tab" aria-selected="${id === active}">${t(label)}</button>`).join('')}</div>`;
+  }
+
+  private bindTabs(root: HTMLElement, onTab: (id: string) => void): void {
+    root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => {
+      b.onclick = () => onTab(b.dataset.tab!);
+    });
+  }
+
   showTitle(
     slots: { slot: number; exists: boolean; label: string; backup?: boolean }[],
     cb: TitleCallbacks,
@@ -172,6 +183,7 @@ export class Overlays {
     el.className = 'overlay title-overlay main-title';
     this.titleOverlay = el;
     let view: 'main' | 'new' | 'load' | 'settings' | 'credits' = 'main';
+    let settingsTab: 'general' | 'graphics' | 'keyboard' | 'gamepad' = 'general';
     let curSlots = slots.map((s) => ({ ...s }));
     let curAudio = { ...audio };
     let curA11y = { ...a11y };
@@ -198,98 +210,95 @@ export class Overlays {
         const contSlot = curSlots.find((s) => s.slot === curContinue && s.exists);
         body = `
           <div class="panel title-menu">
-            <div class="menu-head"><h2>${t('Main Menu')}</h2><span class="sub" style="color:#9fb2c8">${t('3 slots · settings available from the title screen')}</span></div>
+            <div class="menu-head"><h2>${t('Main Menu')}</h2><span class="sub" style="color:#9fb2c8;font-size:11px">${t('3 slots · settings available from the title screen')}</span></div>
             <div class="title-menu-list">
-              <button class="btn main-btn" data-go="continue" ${contSlot ? '' : 'disabled'}>${t('Continue')}<span class="sub">${contSlot ? `Slot ${contSlot.slot} · ${contSlot.label}` : t('No save found.')}</span></button>
-              <button class="btn main-btn" data-go="new">${t('New Game')}<span class="sub">${t('Start a fresh adventure')}</span></button>
-              <button class="btn alt main-btn" data-go="load">${t('Load Game')}<span class="sub">${t('Load or delete a save slot')}</span></button>
-              <button class="btn alt main-btn" data-go="settings">${t('Settings')}<span class="sub">${t('Language, audio, graphics, controls')}</span></button>
-              <button class="btn alt main-btn" data-go="credits">${t('Credits')}<span class="sub">${t('About this game')}</span></button>
-              <button class="btn alt main-btn" data-go="install">${t('Install App')}<span class="sub">${t('Play offline from your home screen')}</span></button>
+              <button class="btn main-btn ${contSlot ? 'primary' : ''}" data-go="continue" ${contSlot ? '' : 'disabled'}>${t('Continue')}${contSlot ? ` <span class="sub">Slot ${contSlot.slot} · ${tr(contSlot.label)}</span>` : ''}</button>
+              <button class="btn main-btn ${contSlot ? '' : 'primary'}" data-go="new">${t('New Game')}</button>
+              <button class="btn alt main-btn" data-go="load">${t('Load Game')}</button>
+              <button class="btn alt main-btn" data-go="settings">${t('Settings')}</button>
+              <button class="btn alt main-btn" data-go="credits">${t('Credits')}</button>
+              <button class="btn alt main-btn" data-go="install">${t('Install App')}</button>
+              <button class="btn alt main-btn" data-lang-quick>${t('Language')}: ${LANG_LABELS[getLang()]}</button>
             </div>
           </div>`;
       } else if (view === 'new' || view === 'load') {
-        const rows = curSlots.map((sl) => {
+        const cards = curSlots.map((sl) => {
           const btns = view === 'load'
-            ? `${sl.exists ? `<button class="btn alt" data-continue="${sl.slot}">${t('Continue')}</button>
+            ? `${sl.exists ? `<button class="btn" data-continue="${sl.slot}">${t('Continue')}</button>
                <button class="btn alt" data-export-slot="${sl.slot}">${t('Export .puki')}</button>` : ''}
                ${sl.backup ? `<button class="btn alt" data-restore-slot="${sl.slot}">${t('Restore Backup')}</button>` : ''}
-               <button class="btn alt" data-new="${sl.slot}">${t('New Game')}</button>
+               <button class="btn alt" data-new="${sl.slot}">${sl.exists ? t('New Game') : t('Start')}</button>
                ${sl.exists ? `<button class="btn danger" data-delete="${sl.slot}">${t('Delete')}</button>` : ''}`
             : `<button class="btn" data-new="${sl.slot}">${sl.exists ? t('New Game') : t('Start')}</button>`;
-          return `<div class="menu-row slot-row">
-            <div class="info"><b>${t('Slot {n}', { n: sl.slot })}</b><div class="sub">${sl.exists ? tr(sl.label) : t('Empty slot')}</div></div>
+          return `<div class="slot-card">
+            <div class="slot-title">${t('Slot {n}', { n: sl.slot })}</div>
+            <div class="slot-desc">${sl.exists ? tr(sl.label) : t('Empty slot')}</div>
             <div class="row-actions">${btns}</div>
           </div>`;
         }).join('');
         body = `
           <div class="panel title-menu">
             <div class="menu-head"><h2>${view === 'new' ? t('New Game') : t('Load Game')}</h2><div class="row-actions"><button class="btn alt" data-import-puki>${t('Import .puki')}</button><button class="btn alt" data-back>${t('Back')}</button></div></div>
-            <div class="menu-list">${rows}</div>
+            <div class="slot-cards">${cards}</div>
           </div>`;
       } else if (view === 'settings') {
         const lang = getLang();
+        let tabBody = '';
+        if (settingsTab === 'general') {
+          tabBody = `
+            <div class="settings-section"><h3>${t('Audio')}</h3><div class="settings-grid">
+              <label class="setting-row"><input type="checkbox" data-music-on ${curAudio.musicOn ? 'checked' : ''}> ${t('Music')}</label>
+              <input type="range" min="0" max="100" value="${Math.round(curAudio.musicVol * 100)}" data-music-vol>
+              <label class="setting-row"><input type="checkbox" data-sfx-on ${curAudio.sfxOn ? 'checked' : ''}> ${t('SFX')}</label>
+              <input type="range" min="0" max="100" value="${Math.round(curAudio.sfxVol * 100)}" data-sfx-vol>
+            </div></div>
+            <div class="settings-section"><h3>${t('Language')} &amp; ${t('Fast text')}</h3><div class="settings-grid">
+              <label class="setting-row">${t('Language')}</label>
+              <select class="quality-select" data-lang>
+                ${(['en', 'id', 'jv'] as Lang[]).map((l) => `<option value="${l}" ${lang === l ? 'selected' : ''}>${LANG_LABELS[l]}</option>`).join('')}
+              </select>
+              <label class="setting-row"><input type="checkbox" data-fast ${curFast ? 'checked' : ''}> ${t('Fast text')}</label>
+              <span class="sub">${t('Battle & dialog text appears quickly')}</span>
+            </div></div>`;
+        } else if (settingsTab === 'graphics') {
+          tabBody = `
+            <div class="settings-section"><h3>${t('Graphics')}</h3><div class="settings-grid">
+              <label class="setting-row">${t('Graphics quality')}</label>
+              <select class="quality-select" data-quality>
+                <option value="low" ${curQuality === 'low' ? 'selected' : ''}>${t('Low (fastest)')}</option>
+                <option value="medium" ${curQuality === 'medium' ? 'selected' : ''}>${t('Medium (grading + vignette)')}</option>
+                <option value="high" ${curQuality === 'high' ? 'selected' : ''}>${t('High (bloom + all effects)')}</option>
+              </select>
+              <label class="setting-row"><input type="checkbox" data-pet-hidden ${curPetHidden ? 'checked' : ''}> ${t('Pukimon in bag')}</label>
+              <span class="sub">${t('Hide your follower as if tucked into your bag')}</span>
+            </div></div>
+            <div class="settings-section"><h3>${t('Accessibility')}</h3><div class="settings-grid">
+              <label class="setting-row"><input type="checkbox" data-a11y-motion ${curA11y.reduceMotion ? 'checked' : ''}> ${t('Reduce motion')}</label>
+              <span class="sub">${t('Disables UI animations and camera shake')}</span>
+              <label class="setting-row"><input type="checkbox" data-a11y-text ${curA11y.largeText ? 'checked' : ''}> ${t('Large text')}</label>
+              <span class="sub">${t('Scales UI larger')}</span>
+              <label class="setting-row"><input type="checkbox" data-a11y-contrast ${curA11y.contrast ? 'checked' : ''}> ${t('High contrast')}</label>
+              <span class="sub">${t('Stronger borders and brighter text')}</span>
+            </div></div>`;
+        } else if (settingsTab === 'keyboard') {
+          tabBody = `<div class="key-grid">
+            ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+              <label class="key-row">${t(label)}
+                <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${curKeys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+              </label>`).join('')}
+          </div>`;
+        } else {
+          tabBody = padSettingsHtml(curPad);
+        }
         body = `
           <div class="panel title-menu title-settings">
-            <div class="menu-head"><h2>${t('Settings')}</h2><button class="btn alt" data-back>${t('Back')}</button></div>
-            <div class="settings-section">
-              <h3>${t('Language')}</h3>
-              <div class="settings-grid">
-                <label class="setting-row">${t('Language')}</label>
-                <select class="quality-select" data-lang>
-                  ${(['en', 'id', 'jv'] as Lang[]).map((l) => `<option value="${l}" ${lang === l ? 'selected' : ''}>${LANG_LABELS[l]}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div class="settings-section">
-              <h3>${t('Audio')}</h3>
-              <div class="settings-grid">
-                <label class="setting-row"><input type="checkbox" data-music-on ${curAudio.musicOn ? 'checked' : ''}> ${t('Music')}</label>
-                <input type="range" min="0" max="100" value="${Math.round(curAudio.musicVol * 100)}" data-music-vol>
-                <label class="setting-row"><input type="checkbox" data-sfx-on ${curAudio.sfxOn ? 'checked' : ''}> ${t('SFX')}</label>
-                <input type="range" min="0" max="100" value="${Math.round(curAudio.sfxVol * 100)}" data-sfx-vol>
-              </div>
-            </div>
-            <div class="settings-section">
-              <h3>${t('Graphics')}</h3>
-              <div class="settings-grid">
-                <label class="setting-row"><input type="checkbox" data-fast ${curFast ? 'checked' : ''}> ${t('Fast text')}</label>
-                <span class="sub">${t('Battle & dialog text appears quickly')}</span>
-                <label class="setting-row"><input type="checkbox" data-pet-hidden ${curPetHidden ? 'checked' : ''}> ${t('Pukimon in bag')}</label>
-                <span class="sub">${t('Hide your follower as if tucked into your bag')}</span>
-                <label class="setting-row">${t('Graphics quality')}</label>
-                <select class="quality-select" data-quality>
-                  <option value="low" ${curQuality === 'low' ? 'selected' : ''}>${t('Low (fastest)')}</option>
-                  <option value="medium" ${curQuality === 'medium' ? 'selected' : ''}>${t('Medium (grading + vignette)')}</option>
-                  <option value="high" ${curQuality === 'high' ? 'selected' : ''}>${t('High (bloom + all effects)')}</option>
-                </select>
-              </div>
-            </div>
-            <div class="settings-section">
-              <h3>${t('Accessibility')}</h3>
-              <div class="settings-grid">
-                <label class="setting-row"><input type="checkbox" data-a11y-motion ${curA11y.reduceMotion ? 'checked' : ''}> ${t('Reduce motion')}</label>
-                <span class="sub">${t('Disables UI animations and camera shake')}</span>
-                <label class="setting-row"><input type="checkbox" data-a11y-text ${curA11y.largeText ? 'checked' : ''}> ${t('Large text')}</label>
-                <span class="sub">${t('Scales UI larger')}</span>
-                <label class="setting-row"><input type="checkbox" data-a11y-contrast ${curA11y.contrast ? 'checked' : ''}> ${t('High contrast')}</label>
-                <span class="sub">${t('Stronger borders and brighter text')}</span>
-              </div>
-            </div>
-            <details class="adv-settings">
-              <summary>${t('Controls')}</summary>
-              <div class="key-grid">
-                ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
-                  <label class="key-row">${t(label)}
-                    <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${curKeys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
-                  </label>`).join('')}
-              </div>
-              ${padSettingsHtml(curPad)}
-            </details>
-            <div class="menu-actions">
+            <div class="menu-head"><h2>${t('Settings')}</h2><div class="row-actions">
               <button class="btn alt" data-export-settings>${t('Export Settings')}</button>
               <button class="btn alt" data-import-settings>${t('Import Settings')}</button>
-            </div>
+              <button class="btn alt" data-back>${t('Back')}</button>
+            </div></div>
+            ${this.tabsHtml(settingsTab, [['general', 'General'], ['graphics', 'Graphics'], ['keyboard', 'Keyboard'], ['gamepad', 'Gamepad']])}
+            <div class="tab-body">${tabBody}</div>
           </div>`;
       } else {
         body = `
@@ -297,13 +306,13 @@ export class Overlays {
             <div class="menu-head"><h2>${t('Credits')}</h2><button class="btn alt" data-back>${t('Back')}</button></div>
             <div class="credits-body">
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
-              <p>${t('Built with Three.js, TypeScript and Vite. All models, textures, music and sound effects are generated procedurally in code.')}</p>
+              <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.5.0' })}</p>
+              <p>${t('Version {v}', { v: '2.7.0' })}</p>
             </div>
           </div>`;
       }
-      el.innerHTML = `${logo}${body}<div class="title-foot">${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</div>`;
+      el.innerHTML = `${logo}${body}`;
 
       el.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => {
         b.onclick = () => {
@@ -322,6 +331,12 @@ export class Overlays {
       el.querySelectorAll<HTMLButtonElement>('[data-back]').forEach((b) => {
         b.onclick = () => { view = 'main'; render(); };
       });
+      el.querySelector<HTMLButtonElement>('[data-lang-quick]')?.addEventListener('click', () => {
+        const langs: Lang[] = ['en', 'id', 'jv'];
+        cb.onLang(langs[(langs.indexOf(getLang()) + 1) % langs.length]);
+        render();
+      });
+      this.bindTabs(el, (tab) => { settingsTab = tab as typeof settingsTab; render(); });
       el.querySelectorAll<HTMLButtonElement>('[data-new]').forEach((b) => {
         b.onclick = () => {
           const slot = Number(b.dataset.new);
@@ -889,8 +904,9 @@ export class Overlays {
     const el = document.createElement('div');
     el.className = 'overlay';
     const panel = document.createElement('div');
-    panel.className = 'panel';
+    panel.className = 'panel menu-tabbed';
     el.append(panel);
+    let menuTab: 'party' | 'quick' | 'display' | 'keys' | 'gamepad' | 'data' = 'party';
     const render = () => {
       const rows = state.party.map((p, i) => {
         const sp = SPECIES[p.species];
@@ -916,55 +932,59 @@ export class Overlays {
       const totalSpecies = Object.keys(SPECIES).length;
       const seenCount = Object.values(dex).filter((v) => v === 'seen' || v === 'caught').length;
       const caughtCount = Object.values(dex).filter((v) => v === 'caught').length;
-      panel.innerHTML = `
-        <div class="menu-head"><h2>${t('Pause Menu')}</h2><span class="sub" style="color:#9fb2c8">${t('Dex')}: <b>${seenCount}/${totalSpecies}</b> ${t('seen')} · <b>${caughtCount}</b> ${t('caught')}<br>${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b> · ${icon('greatorb', 13)} <b>${state.bag.greatorb}</b> · ${icon('potion', 13)} <b>${state.bag.potion}</b> · ${icon('berry', 13)} <b>${state.bag.berry}</b> · ${icon('medal', 13)} <b>${state.bag.evostone}</b> · Band <b>${state.bag.band}</b> · Shell <b>${state.bag.shell}</b></span></div>
-        <div class="menu-list">${rows}</div>
-        <div class="settings-grid">
-          <label class="setting-row">${t('Language')}</label>
-          <select class="quality-select" data-lang>
-            ${(['en', 'id', 'jv'] as Lang[]).map((l) => `<option value="${l}" ${getLang() === l ? 'selected' : ''}>${LANG_LABELS[l]}</option>`).join('')}
-          </select>
-          <label class="setting-row"><input type="checkbox" data-music-on ${audio.musicOn ? 'checked' : ''}> ${t('Music')}</label>
-          <input type="range" min="0" max="100" value="${Math.round(audio.musicVol * 100)}" data-music-vol>
-          <label class="setting-row"><input type="checkbox" data-sfx-on ${audio.sfxOn ? 'checked' : ''}> ${t('SFX')}</label>
-          <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
-          <label class="setting-row"><input type="checkbox" data-fast ${fast ? 'checked' : ''}> ${t('Fast text')}</label>
-          <span class="sub">${t('Battle & dialog text appears quickly')}</span>
-          <label class="setting-row"><input type="checkbox" data-pet-hidden ${petHidden ? 'checked' : ''}> ${t('Pukimon in bag')}</label>
-          <span class="sub">${t('Hide your follower as if tucked into your bag')}</span>
-        </div>
-        <details class="adv-settings">
-          <summary>${t('Accessibility & Controls')}</summary>
+      let tabBody = '';
+      if (menuTab === 'party') {
+        tabBody = `<div class="menu-list">${rows}</div>`;
+      } else if (menuTab === 'quick') {
+        tabBody = `
           <div class="settings-grid">
-            <label class="setting-row"><input type="checkbox" data-a11y-motion ${a11y.reduceMotion ? 'checked' : ''}> ${t('Reduce motion')}</label>
-            <span class="sub">${t('Disables UI animations and camera shake')}</span>
-            <label class="setting-row"><input type="checkbox" data-a11y-text ${a11y.largeText ? 'checked' : ''}> ${t('Large text')}</label>
-            <span class="sub">${t('Scales UI larger')}</span>
-            <label class="setting-row"><input type="checkbox" data-a11y-contrast ${a11y.contrast ? 'checked' : ''}> ${t('High contrast')}</label>
-            <span class="sub">${t('Stronger borders and brighter text')}</span>
+            <label class="setting-row">${t('Language')}</label>
+            <select class="quality-select" data-lang>
+              ${(['en', 'id', 'jv'] as Lang[]).map((l) => `<option value="${l}" ${getLang() === l ? 'selected' : ''}>${LANG_LABELS[l]}</option>`).join('')}
+            </select>
+            <label class="setting-row"><input type="checkbox" data-music-on ${audio.musicOn ? 'checked' : ''}> ${t('Music')}</label>
+            <input type="range" min="0" max="100" value="${Math.round(audio.musicVol * 100)}" data-music-vol>
+            <label class="setting-row"><input type="checkbox" data-sfx-on ${audio.sfxOn ? 'checked' : ''}> ${t('SFX')}</label>
+            <input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-sfx-vol>
+            <label class="setting-row"><input type="checkbox" data-fast ${fast ? 'checked' : ''}> ${t('Fast text')}</label>
+            <span class="sub">${t('Battle & dialog text appears quickly')}</span>
+            <label class="setting-row"><input type="checkbox" data-pet-hidden ${petHidden ? 'checked' : ''}> ${t('Pukimon in bag')}</label>
+            <span class="sub">${t('Hide your follower as if tucked into your bag')}</span>
+          </div>
+          <div class="menu-actions"><button class="btn alt" data-outfit>${t('Outfit')} ${(state.outfit ?? 0) + 1}/5</button></div>`;
+      } else if (menuTab === 'display') {
+        tabBody = `
+          <div class="settings-grid">
             <label class="setting-row">${t('Graphics quality')}</label>
             <select class="quality-select" data-quality>
               <option value="low" ${quality === 'low' ? 'selected' : ''}>${t('Low (fastest)')}</option>
               <option value="medium" ${quality === 'medium' ? 'selected' : ''}>${t('Medium (grading + vignette)')}</option>
               <option value="high" ${quality === 'high' ? 'selected' : ''}>${t('High (bloom + all effects)')}</option>
             </select>
+            <label class="setting-row"><input type="checkbox" data-a11y-motion ${a11y.reduceMotion ? 'checked' : ''}> ${t('Reduce motion')}</label>
+            <span class="sub">${t('Disables UI animations and camera shake')}</span>
+            <label class="setting-row"><input type="checkbox" data-a11y-text ${a11y.largeText ? 'checked' : ''}> ${t('Large text')}</label>
+            <span class="sub">${t('Scales UI larger')}</span>
+            <label class="setting-row"><input type="checkbox" data-a11y-contrast ${a11y.contrast ? 'checked' : ''}> ${t('High contrast')}</label>
+            <span class="sub">${t('Stronger borders and brighter text')}</span>
           </div>
-          <div class="key-grid">
-            ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
-              <label class="key-row">${t(label)}
-                <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
-              </label>`).join('')}
-          </div>
-          ${padSettingsHtml(pad)}
-        </details>
-        <div class="menu-actions">
-          <button class="btn alt" data-map>${icon('map', 14)} ${t('Map')}</button>
-          <button class="btn alt" data-journal>${icon('journal', 14)} ${t('Journal')}</button>
-          <button class="btn alt" data-ach>${icon('medal', 14)} ${t('Medals')} (${achievementCount(state)}/${ACHIEVEMENTS.length})</button>
-          <button class="btn alt" data-box>${icon('box', 14)} ${t('Box')} (${state.box.length})</button>
-          <button class="btn alt" data-outfit>${t('Outfit')} ${(state.outfit ?? 0) + 1}/5</button>
-        </div>
-        <div class="menu-actions">
+          <div class="menu-actions">
+            <button class="btn alt" data-map>${icon('map', 14)} ${t('Map')}</button>
+            <button class="btn alt" data-journal>${icon('journal', 14)} ${t('Journal')}</button>
+            <button class="btn alt" data-ach>${icon('medal', 14)} ${t('Medals')} (${achievementCount(state)}/${ACHIEVEMENTS.length})</button>
+            <button class="btn alt" data-box>${icon('box', 14)} ${t('Box')} (${state.box.length})</button>
+          </div>`;
+      } else if (menuTab === 'keys') {
+        tabBody = `<div class="key-grid">
+          ${([['interact', 'Interact'], ['fish', 'Fish'], ['bag', 'Bag'], ['pet', 'Pet'], ['hint', 'Hide hints'], ['journal', 'Journal'], ['map', 'Map'], ['sound', 'Sound'], ['menu', 'Menu']] as const).map(([k, label]) => `
+            <label class="key-row">${t(label)}
+              <select data-key="${k}">${KEY_OPTIONS.map((o) => `<option value="${o.code}" ${keys[k] === o.code ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+            </label>`).join('')}
+        </div>`;
+      } else if (menuTab === 'gamepad') {
+        tabBody = padSettingsHtml(pad);
+      } else {
+        tabBody = `<div class="menu-actions">
           ${[1, 2, 3].map((sl) => `<button class="btn ${sl === activeSlot ? '' : 'alt'}" data-save="${sl}">${t('Save Slot {n}', { n: sl })}</button>`).join('')}
           <button class="btn alt" data-export>${t('Export')}</button>
           <button class="btn alt" data-import>${t('Import')}</button>
@@ -973,8 +993,13 @@ export class Overlays {
           <button class="btn alt" data-restore-backup>${t('Restore Backup')}</button>
           <button class="btn alt" data-export-settings>${t('Export Settings')}</button>
           <button class="btn alt" data-import-settings>${t('Import Settings')}</button>
-          <button class="btn" data-close>${t('Resume')}</button>
         </div>`;
+      }
+      panel.innerHTML = `
+        <div class="menu-head"><h2>${t('Pause Menu')}</h2><span class="stats-line">${t('Dex')}: <b>${seenCount}/${totalSpecies}</b> ${t('seen')} · <b>${caughtCount}</b> ${t('caught')} · ${icon('coin', 13)} <b>${state.coins}</b> · ${icon('orb', 13)} <b>${state.bag.orb}</b></span></div>
+        ${this.tabsHtml(menuTab, [['party', 'Party'], ['quick', 'Quick'], ['display', 'Display'], ['keys', 'Keys'], ['gamepad', 'Gamepad'], ['data', 'Data']])}
+        <div class="tab-body">${tabBody}</div>
+        <div class="menu-foot"><button class="btn" data-close>${t('Resume')}</button></div>`;
       panel.querySelectorAll<HTMLButtonElement>('[data-potion]').forEach((b) => {
         b.onclick = () => {
           cb.onUsePotion(Number(b.dataset.potion));
@@ -1007,11 +1032,11 @@ export class Overlays {
       });
       const langSel = panel.querySelector<HTMLSelectElement>('[data-lang]');
       if (langSel) langSel.onchange = () => { cb.onLang(langSel.value as Lang); render(); };
-      panel.querySelector<HTMLButtonElement>('[data-export-puki]')!.onclick = () => cb.onExportPuki();
-      panel.querySelector<HTMLButtonElement>('[data-import-puki]')!.onclick = () => cb.onImportPuki();
-      panel.querySelector<HTMLButtonElement>('[data-restore-backup]')!.onclick = () => cb.onRestoreBackup();
-      panel.querySelector<HTMLButtonElement>('[data-export-settings]')!.onclick = () => cb.onExportSettings();
-      panel.querySelector<HTMLButtonElement>('[data-import-settings]')!.onclick = () => cb.onImportSettings();
+      panel.querySelector<HTMLButtonElement>('[data-export-puki]')?.addEventListener('click', () => cb.onExportPuki());
+      panel.querySelector<HTMLButtonElement>('[data-import-puki]')?.addEventListener('click', () => cb.onImportPuki());
+      panel.querySelector<HTMLButtonElement>('[data-restore-backup]')?.addEventListener('click', () => cb.onRestoreBackup());
+      panel.querySelector<HTMLButtonElement>('[data-export-settings]')?.addEventListener('click', () => cb.onExportSettings());
+      panel.querySelector<HTMLButtonElement>('[data-import-settings]')?.addEventListener('click', () => cb.onImportSettings());
       const audioNow = (): AudioSettings => ({
         musicOn: panel.querySelector<HTMLInputElement>('[data-music-on]')!.checked,
         sfxOn: panel.querySelector<HTMLInputElement>('[data-sfx-on]')!.checked,
@@ -1030,17 +1055,17 @@ export class Overlays {
       panel.querySelectorAll<HTMLInputElement>('[data-a11y-motion],[data-a11y-text],[data-a11y-contrast]').forEach((inp) => {
         inp.onchange = () => cb.onA11y(a11yNow());
       });
-      panel.querySelector<HTMLSelectElement>('[data-quality]')!.onchange = (e) => {
+      panel.querySelector<HTMLSelectElement>('[data-quality]')?.addEventListener('change', (e) => {
         cb.onQuality((e.target as HTMLSelectElement).value as GraphicsQuality);
-      };
-      panel.querySelector<HTMLInputElement>('[data-fast]')!.onchange = (e) => {
+      });
+      panel.querySelector<HTMLInputElement>('[data-fast]')?.addEventListener('change', (e) => {
         fast = (e.target as HTMLInputElement).checked;
         cb.onFast(fast);
-      };
-      panel.querySelector<HTMLInputElement>('[data-pet-hidden]')!.onchange = (e) => {
+      });
+      panel.querySelector<HTMLInputElement>('[data-pet-hidden]')?.addEventListener('change', (e) => {
         petHidden = (e.target as HTMLInputElement).checked;
         cb.onPetHidden(petHidden);
-      };
+      });
       panel.querySelectorAll<HTMLSelectElement>('[data-key]').forEach((sel) => {
         sel.onchange = () => {
           const next: KeyMap = { ...keys };
@@ -1071,14 +1096,14 @@ export class Overlays {
           cb.onPad(pad);
         };
       });
-      panel.querySelector<HTMLButtonElement>('[data-map]')!.onclick = () => cb.onMap();
-      panel.querySelector<HTMLButtonElement>('[data-journal]')!.onclick = () => cb.onJournal();
-      panel.querySelector<HTMLButtonElement>('[data-ach]')!.onclick = () => cb.onAchievements();
-      panel.querySelector<HTMLButtonElement>('[data-box]')!.onclick = () => cb.onBox();
-      panel.querySelector<HTMLButtonElement>('[data-outfit]')!.onclick = () => {
+      panel.querySelector<HTMLButtonElement>('[data-map]')?.addEventListener('click', () => cb.onMap());
+      panel.querySelector<HTMLButtonElement>('[data-journal]')?.addEventListener('click', () => cb.onJournal());
+      panel.querySelector<HTMLButtonElement>('[data-ach]')?.addEventListener('click', () => cb.onAchievements());
+      panel.querySelector<HTMLButtonElement>('[data-box]')?.addEventListener('click', () => cb.onBox());
+      panel.querySelector<HTMLButtonElement>('[data-outfit]')?.addEventListener('click', () => {
         cb.onOutfit();
         render();
-      };
+      });
       panel.querySelectorAll<HTMLButtonElement>('[data-save]').forEach((b) => {
         b.onclick = () => {
           const sl = Number(b.dataset.save);
@@ -1087,9 +1112,10 @@ export class Overlays {
           render();
         };
       });
-      panel.querySelector<HTMLButtonElement>('[data-export]')!.onclick = () => cb.onExport();
-      panel.querySelector<HTMLButtonElement>('[data-import]')!.onclick = () => cb.onImport();
-      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => cb.onClose();
+      panel.querySelector<HTMLButtonElement>('[data-export]')?.addEventListener('click', () => cb.onExport());
+      panel.querySelector<HTMLButtonElement>('[data-import]')?.addEventListener('click', () => cb.onImport());
+      panel.querySelector<HTMLButtonElement>('[data-close]')?.addEventListener('click', () => cb.onClose());
+      this.bindTabs(panel, (tab) => { menuTab = tab as typeof menuTab; render(); });
     };
     render();
     this.modal = el;

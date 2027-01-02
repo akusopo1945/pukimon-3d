@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.6.0
+# Audit Implementasi — PUKIMON 3D v2.7.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.6.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.7.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -18,6 +18,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Platform | PWA offline cache + icon PNG 192/512/maskable, auto-fullscreen + tombol, touch controls + pinch zoom, gamepad + fokus UI + sembunyi tombol touch + rumble/pilih controller/remap/deadzone, fallback WebGL + pemulihan context loss, modal internal, `npm test` di CI | `public/sw.js`, `public/manifest.webmanifest`, `src/ui/fullscreen.ts`, `src/ui/gamepad.ts`, `src/ui/settings.ts`, `src/main.ts`, `tests/run.ts` |
 | Perbaikan v2.3.x | Bike kembali ke samping Home saat respawn; NPC gua tidak memblokir pintu; pintu kanan palsu lantai bawah dihapus | `src/main.ts`, `src/engine/world.ts`, `src/data/dungeons.ts` |
 | Penambahan v2.6.0 | Pilih karakter ♀ **Loki** / ♂ **Ush** saat New Game + preview 3D, `gender` tersimpan di save; BGM MP3 per wilayah dengan crossfade & fallback prosedural; SFX preload/decode + trim leading silence, SFX dialog saat kotak dialog terbuka | `src/ui/overlays.ts`, `src/engine/models.ts`, `src/engine/title-scene.ts`, `src/game/state.ts`, `src/audio.ts`, `src/main.ts`, `public/bgm/` |
+| Penambahan v2.7.0 | Main menu grid 2 kolom + toggle bahasa cepat, 3 kartu slot sejajar, Settings 4 tab, Pause Menu 6 tab dengan Resume pinned; seluruh panel menu tanpa scroll | `src/ui/overlays.ts`, `src/style.css`, `src/i18n.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 
