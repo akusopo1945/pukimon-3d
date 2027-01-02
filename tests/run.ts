@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import * as THREE from 'three';
 import path from 'node:path';
 import { MAPS, FAST_TRAVEL_SPOTS, getMap, tileAt, BLOCKED } from '../src/data/maps';
 import { SPECIES, MOVES, STARTERS, effectiveness } from '../src/data/species';
-import { canStand } from '../src/engine/world';
+import { canStand, World } from '../src/engine/world';
+import { Instancer } from '../src/engine/world-batch';
 import { MOVE_FX, TYPE_FX_COLOR } from '../src/engine/move-fx';
 import { buildBike } from '../src/engine/models';
 import {
@@ -487,6 +489,37 @@ const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
 assert(html.includes('apple-touch-icon" href="./icon-192.png"'), 'apple touch icon png');
 const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
 assert(sw.includes('./icon-192.png') && sw.includes('./icon-maskable-512.png'), 'sw precache icons');
+
+// --- v2.14.0 performance pass: instancing buckets, pooled lights & free-list slots ---
+const townWorld = new World('town');
+townWorld.buildSync();
+const townCounts = townWorld.inst.counts();
+assert(townCounts.buckets > 0 && townCounts.buckets <= 40, 'town instanced buckets: ' + townCounts.buckets);
+assert(townCounts.instances > 2500, 'town instanced parts: ' + townCounts.instances);
+let townMeshes = 0;
+townWorld.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) townMeshes++; });
+assert(townMeshes <= 40, 'town draw calls: ' + townMeshes);
+assert((townWorld as unknown as { lightSites: unknown[] }).lightSites.length >= 12, 'town light sites registered');
+townWorld.setLightBudget(2);
+assert(townWorld.activeLights() <= 2, 'point light budget respected');
+townWorld.update(1 / 60, true, 12.5, 16, { outfit: 1 });
+assert(townWorld.activeLights() <= 2, 'point light budget respected after focus');
+townWorld.dispose();
+
+const inst = new Instancer(new THREE.Group());
+const geo = new THREE.BoxGeometry(1, 1, 1);
+const srcMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+const a = inst.alloc(geo, srcMat, true, true);
+const b = inst.alloc(geo, srcMat, true, true);
+const tpl = inst.buckets[a.b].material as THREE.MeshStandardMaterial;
+assert(a.b === b.b && a.i !== b.i && tpl.color.getHex() === 0xffffff, 'same geometry/material share one white bucket');
+inst.setMatrix(a.b, a.i, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0xff0000);
+inst.setMatrix(b.b, b.i, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0x00ff00);
+inst.release(a.b, a.i);
+const c = inst.alloc(geo, srcMat, true, true);
+assert(c.b === b.b && c.i === a.i, 'released slot reused from free list');
+inst.dispose();
+
 
 console.log('PUKIMON TESTS OK', {
   species: Object.keys(SPECIES).length,

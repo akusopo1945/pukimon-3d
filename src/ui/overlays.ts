@@ -256,9 +256,14 @@ export class Overlays {
   private npcTagsKey = '';
   private hud: HTMLElement | null = null;
   private promptEl: HTMLElement | null = null;
+  /** Last prompt written to the DOM (undefined = nothing yet); the world loop asks every frame. */
+  private promptShown: string | null | undefined = undefined;
   private modal: HTMLElement | null = null;
   private emoteEl: HTMLElement | null = null;
   private emoteTimer = 0;
+  private emoteX = NaN;
+  private emoteY = NaN;
+  private emoteVis = true;
   private fast = false;
   private hintHidden = false;
   private titleOverlay: HTMLElement | null = null;
@@ -517,7 +522,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.13.1' })}</p>
+              <p>${t('Version {v}', { v: '2.14.0' })}</p>
             </div>
           </div>`;
       }
@@ -924,6 +929,7 @@ export class Overlays {
     this.hud = hud;
     this.applyTouchClasses();
     this.promptEl = hud.querySelector<HTMLElement>('[data-prompt]');
+    this.promptShown = undefined;
     if (this.hintHidden) this.setHintHidden(true);
   }
 
@@ -937,6 +943,7 @@ export class Overlays {
     this.hud?.remove();
     this.hud = null;
     this.promptEl = null;
+    this.promptShown = undefined;
     this.clearEmote();
   }
 
@@ -947,6 +954,9 @@ export class Overlays {
     el.textContent = text;
     this.root.append(el);
     this.emoteEl = el;
+    this.emoteX = NaN;
+    this.emoteY = NaN;
+    this.emoteVis = true;
     this.emoteTimer = window.setTimeout(() => {
       el.remove();
       if (this.emoteEl === el) this.emoteEl = null;
@@ -955,6 +965,11 @@ export class Overlays {
 
   positionEmote(x: number, y: number, visible: boolean): void {
     if (!this.emoteEl) return;
+    // 60 Hz callers: only touch the style when the bubble actually moved by a visible amount.
+    if (Math.abs(x - this.emoteX) < 0.5 && Math.abs(y - this.emoteY) < 0.5 && visible === this.emoteVis) return;
+    this.emoteX = x;
+    this.emoteY = y;
+    this.emoteVis = visible;
     this.emoteEl.style.left = `${x}px`;
     this.emoteEl.style.top = `${y}px`;
     this.emoteEl.style.opacity = visible ? '1' : '0';
@@ -1008,7 +1023,12 @@ export class Overlays {
   }
 
   setPrompt(text: string | null): void {
-    if (!this.promptEl) return;
+    if (!this.promptEl) {
+      this.promptShown = undefined;
+      return;
+    }
+    if (text === this.promptShown) return;
+    this.promptShown = text;
     if (!text) {
       this.promptEl.classList.add('hidden');
       return;

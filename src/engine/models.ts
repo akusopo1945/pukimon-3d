@@ -9,7 +9,7 @@ export function mat(color: number, opts: { emissive?: number; opacity?: number; 
   if (!m) {
     m = new THREE.MeshStandardMaterial({
       color,
-      flatShading: true,
+      flatShading: false,
       roughness: opts.rough ?? 0.85,
       metalness: 0.05,
       emissive: opts.emissive ?? 0x000000,
@@ -22,15 +22,43 @@ export function mat(color: number, opts: { emissive?: number; opacity?: number; 
   return m;
 }
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const CONE = new THREE.ConeGeometry(0.5, 1, 8);
-const SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
+// Unit geometries shared with the world batcher: every part is a scaled copy of one of these,
+// so the same geometry uuid is produced on both sides.
+export const UNIT_BOX = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 1, 1);
+export const UNIT_CONE = (): THREE.BufferGeometry => new THREE.ConeGeometry(0.5, 1, 6);
+export const UNIT_SPHERE = (): THREE.BufferGeometry => new THREE.SphereGeometry(0.5, 8, 6);
+
+/** Geometry identity used to share instancing buckets (serialisable, survives module order). */
+export function geoKey(geo: THREE.BufferGeometry): string {
+  const p = (geo as unknown as { parameters?: Record<string, number> }).parameters;
+  return `${geo.type}:${Math.round(p?.segments ?? 0)}:${Math.round(p?.heightSegments ?? 0)}:${Math.round(p?.widthSegments ?? 0)}`;
+}
+
+/**
+ * Material identity with the `color` channel removed: white materials become a shared instancing
+ * template and the real colour travels per instance (instanceColor), so hundreds of colours share
+ * one draw call. `keepColor` marks materials whose colour must stay on the material.
+ */
+export function matKey(m: THREE.MeshStandardMaterial): string {
+  const color = m.userData.keepColor ? m.color.getHex() : 0xffffff;
+  return `${m.type}|${color}|${m.emissive.getHex()}|${m.roughness}|${m.metalness}|${m.transparent ? m.opacity : 1}|${m.flatShading ? 1 : 0}|${m.emissiveIntensity.toFixed(3)}|${m.side}`;
+}
+
+const BOX = UNIT_BOX();
+const CONE = UNIT_CONE();
+const SPHERE = UNIT_SPHERE();
+
+/** Marks a mesh as a batchable low-poly part (unit geometry + shared material). */
+function tagPart(m: THREE.Mesh): void {
+  m.userData.part = true;
+}
 
 export function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number, opts?: Parameters<typeof mat>[1]): THREE.Mesh {
   const m = new THREE.Mesh(BOX, mat(color, opts));
   m.scale.set(w, h, d);
   m.position.set(x, y, z);
   m.castShadow = true;
+  tagPart(m);
   return m;
 }
 
@@ -39,6 +67,7 @@ function ellip(r: number, color: number, x: number, y: number, z: number, sx = 1
   m.scale.set(r * 2 * sx, r * 2 * sy, r * 2 * sz);
   m.position.set(x, y, z);
   m.castShadow = true;
+  tagPart(m);
   return m;
 }
 
@@ -48,6 +77,7 @@ function cone(r: number, h: number, color: number, x: number, y: number, z: numb
   m.position.set(x, y, z);
   m.rotation.set(rx, 0, rz);
   m.castShadow = true;
+  tagPart(m);
   return m;
 }
 
@@ -228,8 +258,8 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
   const accent = female ? 0x2f6fdc : 0x8fd3f0;
   const shoe = female ? 0xe04a4a : 0x2f6fdc;
   const sole = female ? 0x2f6fdc : 0xffffff;
-  const shirtMat = mat(shirtColor).clone();
-  const shirtMats: THREE.MeshStandardMaterial[] = [shirtMat];
+  const shirtMat = mat(shirtColor);
+  const recolorable: THREE.Mesh[] = [];
 
   // hips & legs: full thighs connect under the belt down to knees, then calves/socks/shoes
   g.add(ellip(0.21, pants, 0, 0.54, 0, 1.8, 0.55, 0.95));
@@ -260,6 +290,8 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
   torso.scale.set(female ? 0.68 : 0.72, 0.66, 0.44);
   torso.position.set(0, 0.86, 0);
   torso.castShadow = true;
+  tagPart(torso);
+  recolorable.push(torso);
   g.add(torso);
   g.add(ellip(0.17, 0xffffff, 0, 0.90, 0.16, 1, 1.15, 0.5));
   g.add(ellip(0.16, 0xffffff, 0, 1.16, 0.04, 1, 0.24, 0.9));
@@ -286,6 +318,7 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
   for (const arm of [armL, armR]) {
     const sleeve = ellip(0.085, shirtColor, 0, -0.18, 0, 1, 2.1, 1);
     sleeve.material = shirtMat;
+    recolorable.push(sleeve);
     arm.add(sleeve);
     arm.add(ellip(0.086, accent, 0, -0.36, 0, 1, 0.38, 1));
     arm.add(ellip(0.075, skin, 0, -0.44, 0, 1, 1, 1));
@@ -352,7 +385,11 @@ function buildMiraStyleTrainer(shirtColor: number, opts: TrainerOptions): THREE.
 
   g.userData.legs = [legL, legR];
   g.userData.arms = [armL, armR];
-  g.userData.shirtMats = shirtMats;
+  g.userData.shirtMats = [shirtMat];
+  g.userData.shirtColor = shirtColor;
+  // The shirt material is the shared template: outfit changes recolour only the listed parts
+  // (per-instance colour in the world batcher), never the shared material itself.
+  g.userData.recolorable = recolorable;
   g.userData.eyes = eyes;
   g.userData.gender = female ? 'female' : 'male';
   g.userData.style = 'mira';
@@ -379,11 +416,14 @@ export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THR
   }
   g.add(legL, legR);
 
-  const shirtMat = mat(shirtColor).clone();
+  const recolorable: THREE.Mesh[] = [];
+  const shirtMat = mat(shirtColor);
   const torso = new THREE.Mesh(SPHERE, shirtMat);
   torso.scale.set(0.68, 0.66, 0.44);
   torso.position.set(0, 0.86, 0);
   torso.castShadow = true;
+  tagPart(torso);
+  recolorable.push(torso);
   shirtMats.push(shirtMat);
   g.add(torso);
   g.add(ellip(0.17, 0xffcf4a, 0, 0.58, 0.02, 2.0, 0.35, 1.1));
@@ -400,6 +440,7 @@ export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THR
   for (const arm of [armL, armR]) {
     const sleeve = ellip(0.085, shirtColor, 0, -0.18, 0, 1, 2.2, 1);
     sleeve.material = shirtMat;
+    recolorable.push(sleeve);
     arm.add(sleeve);
     arm.add(ellip(0.09, skin, 0, -0.48, 0, 1, 1.05, 1));
   }
@@ -434,7 +475,11 @@ export function buildTrainer(shirtColor: number, opts: TrainerOptions = {}): THR
 
   g.userData.legs = [legL, legR];
   g.userData.arms = [armL, armR];
-  g.userData.shirtMats = shirtMats;
+  g.userData.shirtMats = [shirtMat];
+  g.userData.shirtColor = shirtColor;
+  // The shirt material is the shared template: outfit changes recolour only the listed parts
+  // (per-instance colour in the world batcher), never the shared material itself.
+  g.userData.recolorable = recolorable;
   g.userData.eyes = eyes;
   return g;
 }

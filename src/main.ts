@@ -159,7 +159,20 @@ class Game {
   private fpsFrames = 0;
   private fpsLowTime = 0;
   private fpsHighTime = 0;
+  /** Frame counter used by the 30 Hz world shadow refresh (medium) and the 30 Hz world render behind menus. */
+  private frameNo = 0;
   private npcTagTimer = 1;
+  /** Prompt / interaction target refresh timer (10 Hz; the player has to move > 0.1 tile to refresh sooner). */
+  private promptTimer = 0;
+  private promptX = NaN;
+  private promptZ = NaN;
+  /** Recently visited maps (most recent last): going back is instant, the LRU tail is disposed. */
+  private worldCache: { key: string; world: World }[] = [];
+  /** True when the previous world frame was drawn in a non-walking mode (30 Hz throttling state). */
+  private worldHiddenRendered = false;
+  private dayApplied = -1;
+  /** World-space probe vector reused by the emote + name-tag projections. */
+  private static readonly PROJ_V = new THREE.Vector3();
   private fast = loadFast();
   private petHidden = loadPetHidden();
   private hintHidden = loadHintHidden();
@@ -203,7 +216,8 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
     this.composer = new EffectComposer(this.renderer);
     this.renderPass = new RenderPass(this.worldScene, this.camera);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.55, 0.86);
+    // Bloom runs at half resolution: it is a soft glow, so this is visually identical and ~4x cheaper.
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2))), 0.32, 0.55, 0.86);
     this.gradePass = new ShaderPass(GradeShader);
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloomPass);
@@ -228,6 +242,7 @@ class Game {
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 50;
     this.worldScene.add(sun);
+    this.applySunShadow();
     const rim = new THREE.DirectionalLight(0x9fd8ff, 0.55);
     rim.position.set(-9, 7, -11);
     this.worldScene.add(rim);
@@ -236,6 +251,7 @@ class Game {
     this.worldScene.add(this.sky.group);
 
     this.player = buildTrainer(OUTFITS_FEMALE[0], { style: 'mira', gender: 'female' });
+    this.privatizePlayerShirt();
     this.player.visible = false;
     this.legs = this.player.userData.legs as THREE.Group[];
     this.arms = this.player.userData.arms as THREE.Group[];
@@ -323,12 +339,51 @@ class Game {
     if (this.contextLost) return;
     this.renderer.shadowMap.enabled = q !== 'low';
     this.renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    // Medium re-renders the shadow map every other frame (see animate); High/Low render it each frame.
+    this.renderer.shadowMap.autoUpdate = true;
     this.renderer.shadowMap.needsUpdate = true;
     this.bloomPass.enabled = q === 'high';
+    this.applySunShadow();
+    this.world?.setLightBudget(this.lightBudget());
     this.weather?.setDensity(this.weatherDensity());
     this.applyPixelRatio();
     this.composer.setSize(window.innerWidth, window.innerHeight);
+    this.resizeBloom();
     this.refreshShadowMaterials();
+  }
+
+  /** Real-time point light budget per quality tier (0 = emissive lamp glow only). */
+  private lightBudget(): number {
+    return this.quality === 'low' ? 2 : this.quality === 'medium' ? 3 : 5;
+  }
+
+  /** Sun shadow map size / frustum per quality tier (High keeps the full 1024 map + soft shadows). */
+  private applySunShadow(): void {
+    const size = this.quality === 'high' ? 1024 : this.quality === 'medium' ? 512 : 256;
+    const extent = this.quality === 'high' ? 16 : 12;
+    const shadow = this.sun.shadow;
+    const cur = shadow.mapSize.x;
+    if (cur !== size) {
+      // three.js re-allocates the shadow render target lazily when the canvas size changes.
+      shadow.mapSize.set(size, size);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    if (shadow.camera.right !== extent) {
+      const cam = shadow.camera;
+      cam.left = -extent;
+      cam.right = extent;
+      cam.top = extent;
+      cam.bottom = -extent;
+      cam.updateProjectionMatrix();
+    }
+    shadow.needsUpdate = true;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** Half-resolution bloom target (resized together with the composer). */
+  private resizeBloom(): void {
+    this.bloomPass.setSize(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2)));
   }
 
   /** Shadow type/enable flags are baked into shader programs, so force a recompile after a quality switch. */
@@ -358,19 +413,25 @@ class Game {
   }
 
   private updateAdaptiveResolution(dt: number): void {
-    if (this.quality === 'high' || this.contextLost || dt <= 0) return;
+    if (this.contextLost || dt <= 0) return;
+    const lowQ = this.quality === 'low';
+    // Title / starter / battle frames are cheap and often capped: they must not drag the world scale down.
+    const measuring = this.mode === 'world' || this.mode === 'dialog' || this.mode === 'menu' || this.mode === 'fishing';
     this.fpsAccum += dt;
     this.fpsFrames++;
     if (this.fpsAccum < 1.2) return;
     const fps = this.fpsFrames / this.fpsAccum;
     this.fpsAccum = 0;
     this.fpsFrames = 0;
-    if (document.hidden) return;
+    if (document.hidden || !measuring) return;
+    // Low/Medium may drop to 60 % of the base resolution, High stops at 75 % (keeps the crisp desktop look).
+    const floor = lowQ ? 0.6 : this.quality === 'medium' ? 0.65 : 0.75;
+    const step = lowQ ? 0.15 : this.quality === 'medium' ? 0.1 : 0.125;
     if (fps < 45) {
       this.fpsLowTime += 1.2;
       this.fpsHighTime = 0;
-      if (this.fpsLowTime >= 2.4 && this.renderScale > 0.6) {
-        this.renderScale = Math.max(0.6, this.renderScale - 0.15);
+      if (this.fpsLowTime >= 2.4 && this.renderScale > floor + 0.001) {
+        this.renderScale = Math.max(floor, this.renderScale - step);
         this.fpsLowTime = 0;
         this.applyPixelRatio();
       }
@@ -378,7 +439,7 @@ class Game {
       this.fpsHighTime += 1.2;
       this.fpsLowTime = 0;
       if (this.fpsHighTime >= 6 && this.renderScale < 1) {
-        this.renderScale = Math.min(1, this.renderScale + 0.1);
+        this.renderScale = Math.min(1, this.renderScale + step);
         this.fpsHighTime = 0;
         this.applyPixelRatio();
       }
@@ -537,6 +598,23 @@ class Game {
     this.hat.visible = !!s && isHatUnlocked(s) && !!s.flags['hat_equipped'];
   }
 
+  /**
+   * The trainer builder shares one cached shirt material per colour (also used by the instanced
+   * world). The on-screen player gets private copies so recolouring it never tints world props.
+   */
+  private privatizePlayerShirt(): void {
+    const src = this.player.userData.shirtMats as THREE.MeshStandardMaterial[] | undefined;
+    if (!src || !src.length) return;
+    const shared = src[0];
+    const own = shared.clone();
+    own.userData.keepColor = true;
+    const recolorable = (this.player.userData.recolorable as THREE.Mesh[] | undefined) ?? [];
+    for (const mesh of recolorable) {
+      if (mesh.material === shared) mesh.material = own;
+    }
+    this.player.userData.shirtMats = [own];
+  }
+
   private applyOutfit(): void {
     const palette = outfitsFor(this.state?.gender);
     const idx = (this.state?.outfit ?? 0) % palette.length;
@@ -555,6 +633,8 @@ class Game {
     this.player.remove(this.hat);
     this.worldScene.remove(this.player);
     this.player = buildTrainer(outfitsFor(gender)[0], { style: 'mira', gender });
+    this.privatizePlayerShirt();
+    this.applyOutfit();
     this.player.visible = false;
     this.legs = this.player.userData.legs as THREE.Group[];
     this.arms = this.player.userData.arms as THREE.Group[];
@@ -659,6 +739,7 @@ class Game {
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer.setSize(window.innerWidth, window.innerHeight);
+      this.resizeBloom();
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.battleScene.resize(window.innerWidth / window.innerHeight);
@@ -668,10 +749,30 @@ class Game {
     this.titleScene.resize(window.innerWidth / window.innerHeight);
   }
 
-  private loadWorld(mapId: string): void {
-    if (this.world) {
-      this.worldScene.remove(this.world.group);
-      this.world.dispose();
+  /** Cache key of a built world: the map, plus the room style for Your Home (cosmetic redesign). */
+  private worldKey(mapId: string): string {
+    return mapId === 'home' ? `home:${this.state?.roomStyle ?? 0}` : mapId;
+  }
+
+  private attachWorld(w: World): void {
+    if (w.group.parent !== this.worldScene) this.worldScene.add(w.group);
+    w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
+    w.setLightBudget(this.lightBudget());
+    this.world = w;
+  }
+
+  /** Builds (or reuses) the world of a map; builds the map right away when `async` is not given. */
+  private acquireWorld(mapId: string): { world: World; cached: boolean } {
+    const key = this.worldKey(mapId);
+    const hit = this.worldCache.find((c) => c.key === key);
+    if (hit) {
+      // Touch for LRU: move to the most-recent end.
+      const i = this.worldCache.indexOf(hit);
+      if (i !== this.worldCache.length - 1) {
+        this.worldCache.splice(i, 1);
+        this.worldCache.push(hit);
+      }
+      return { world: hit.world, cached: true };
     }
     const w = new World(
       mapId,
@@ -680,9 +781,51 @@ class Game {
       this.state?.roomStyle ?? 0,
     );
     w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
-    w.buildSync();
-    this.world = w;
-    this.worldScene.add(w.group);
+    return { world: w, cached: false };
+  }
+
+  /** Stores a finished world in the LRU cache (cap 3) and disposes the least recently used ones. */
+  private cacheWorld(w: World): void {
+    const key = this.worldKey(w.map.id);
+    const i = this.worldCache.findIndex((c) => c.key === key);
+    if (i >= 0) this.worldCache.splice(i, 1);
+    this.worldCache.push({ key, world: w });
+    const evicted: World[] = [];
+    while (this.worldCache.length > 3) evicted.push(this.worldCache.shift()!.world);
+    for (const w of evicted) w.dispose();
+  }
+
+  /** Drops every cached world whose key matches (e.g. Home after a room redesign) so the next visit rebuilds it. */
+  private dropCached(pred: (key: string) => boolean): void {
+    const doomed: World[] = [];
+    this.worldCache = this.worldCache.filter((c) => {
+      if (!pred(c.key)) return true;
+      doomed.push(c.world);
+      return false;
+    });
+    for (const w of doomed) {
+      if (this.world === w) {
+        this.worldScene.remove(w.group);
+        this.world = null;
+      }
+      w.dispose();
+    }
+  }
+
+  /** Leaves the current world: it goes back into the LRU cache (kept alive for an instant return). */
+  private releaseWorld(): void {
+    if (!this.world) return;
+    this.worldScene.remove(this.world.group);
+    this.cacheWorld(this.world);
+    this.world = null;
+  }
+
+  private loadWorld(mapId: string): void {
+    this.releaseWorld();
+    const { world: w, cached } = this.acquireWorld(mapId);
+    if (!cached) w.buildSync();
+    this.attachWorld(w);
+    if (!cached) this.cacheWorld(w);
     this.applyEnvironment();
   }
 
@@ -692,7 +835,18 @@ class Game {
     return (getMap(mapId).region as 'palmwind' | 'mosswood' | 'ember' | 'tidal' | 'frostpeak') ?? 'palmwind';
   }
 
-  private applyEnvironment(): void {
+  /**
+   * Sky / light / lamp look only changes with the time of day, so the world loop refreshes it once
+   * per game minute (when the HUD clock ticks). `soft` skips the clock-hands + lamp re-pick work
+   * that is already covered by the per-minute step; explicit calls (map change, sleep, time set)
+   * pass `true` (default) to force the full refresh.
+   */
+  private applyEnvironment(force = true): void {
+    this.dayApplied = Math.floor(clockHour(this.dayTime) * 60) % 1440;
+    this.applyEnvironmentNow(force);
+  }
+
+  private applyEnvironmentNow(force = true): void {
     const w = this.world;
     if (!w) return;
     const indoor = w.map.id === 'center' || w.map.id === 'home' || w.map.id === 'hall' || !!w.map.cave;
@@ -708,7 +862,7 @@ class Game {
       this.hemi.color.setHex(cave ? 0x9fb4c8 : 0xdff1ff);
       this.hemi.groundColor.setHex(cave ? 0x2a2622 : 0x4a6b3f);
       w.setDay(cave ? 0 : 1);
-      w.setClock(this.dayTime);
+      if (force) w.setClock(this.dayTime);
       return;
     }
     const p = w.palette;
@@ -724,7 +878,7 @@ class Game {
     this.hemi.color.setHex(p.hemiSky);
     this.hemi.groundColor.setHex(p.hemiGround);
     w.setDay(b);
-    w.setClock(this.dayTime);
+    if (force) w.setClock(this.dayTime);
   }
 
   private persist(s: GameState): void {
@@ -1345,7 +1499,7 @@ class Game {
     const ex = this.emoteWorld?.x ?? s.px;
     const ez = this.emoteWorld?.z ?? s.pz;
     const ey = this.emoteWorld ? 2.05 : 2.35;
-    const v = new THREE.Vector3(ex, ey, ez).project(this.camera);
+    const v = Game.PROJ_V.set(ex, ey, ez).project(this.camera);
     this.overlays.positionEmote((v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight, v.z < 1);
   }
 
@@ -1522,7 +1676,17 @@ class Game {
       this.audio.sfx.buy();
     }
     s.roomStyle = id;
-    if (this.world?.map.id === 'home') this.loadWorld('home');
+    if (this.world?.map.id === 'home') {
+      // Home was built with the old style (and sits in the LRU): drop the stale copies, then rebuild.
+      const cur = this.world;
+      this.world = null;
+      this.worldScene.remove(cur.group);
+      cur.dispose();
+      this.dropCached((k) => k.startsWith('home:'));
+      this.loadWorld('home');
+    } else {
+      this.dropCached((k) => k.startsWith('home:'));
+    }
     this.applyEnvironment();
     this.audio.sfx.confirm();
     this.overlays.showToast(i18nT('Room style: {name}', { name: i18nT(style.name) }));
@@ -1760,39 +1924,61 @@ class Game {
     }
   }
 
+  /**
+   * Nearest interactable around the player. Called at 10 Hz from the world loop (and directly
+   * on interaction); the NPC check runs a cheap box reject before the square-distance test.
+   */
   private findTarget(): Target | null {
     if (!this.state || !this.world) return null;
     const s = this.state;
     const map = this.world.map;
+    const px = s.px;
+    const pz = s.pz;
     let best: Target | null = null;
-    let bestD = 1.75;
+    let bestD2 = 1.75 * 1.75;
     for (const npc of map.npcs) {
+      const dx = Math.abs(npc.x - px);
+      const dz = Math.abs(npc.z - pz);
+      if (dx > 4 || dz > 4) continue; // NPCs wander at most a few tiles from their spawn tile
       const pos = this.world.npcPos(npc.id);
-      const d = Math.hypot(pos.x - s.px, pos.z - s.pz);
-      if (d < bestD) { bestD = d; best = { type: 'npc', npc }; }
+      const ex = pos.x - px;
+      const ez = pos.z - pz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bestD2) { bestD2 = d2; best = { type: 'npc', npc }; }
     }
     for (const sign of map.signs) {
-      const d = Math.hypot(sign.x + 0.5 - s.px, sign.z + 0.5 - s.pz);
-      if (d < bestD) { bestD = d; best = { type: 'sign', sign }; }
+      const ex = sign.x + 0.5 - px;
+      const ez = sign.z + 0.5 - pz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bestD2) { bestD2 = d2; best = { type: 'sign', sign }; }
     }
     for (const h of map.hidden ?? []) {
       if (s.flags[`item_${map.id}_${h.x}_${h.z}`]) continue;
-      const d = Math.hypot(h.x + 0.5 - s.px, h.z + 0.5 - s.pz);
-      if (d < bestD) { bestD = d; best = { type: 'hidden', item: h }; }
+      const ex = h.x + 0.5 - px;
+      const ez = h.z + 0.5 - pz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bestD2) { bestD2 = d2; best = { type: 'hidden', item: h }; }
     }
     for (const g of map.garden ?? []) {
-      const d = Math.hypot(g.x + 0.5 - s.px, g.z + 0.5 - s.pz);
-      if (d < bestD) { bestD = d; best = { type: 'garden', plot: g }; }
+      const ex = g.x + 0.5 - px;
+      const ez = g.z + 0.5 - pz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bestD2) { bestD2 = d2; best = { type: 'garden', plot: g }; }
     }
     for (const prop of map.props ?? []) {
-      const d = Math.hypot(prop.x + 0.5 - s.px, prop.z + 0.5 - s.pz);
-      if (d < bestD) { bestD = d; best = { type: 'prop', prop }; }
+      const ex = prop.x + 0.5 - px;
+      const ez = prop.z + 0.5 - pz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bestD2) { bestD2 = d2; best = { type: 'prop', prop }; }
     }
     if (s.flags['has_bike'] && !this.rideBike) {
       const park = this.bikePark();
       if (park.map === map.id) {
-        const d = Math.hypot(park.x - s.px, park.z - s.pz);
-        if (d < Math.min(bestD, 1.9)) { bestD = d; best = { type: 'bike' }; }
+        const ex = park.x - px;
+        const ez = park.z - pz;
+        const d2 = ex * ex + ez * ez;
+        const lim = Math.min(bestD2, 1.9 * 1.9);
+        if (d2 < lim) { bestD2 = d2; best = { type: 'bike' }; }
       }
     }
     return best;
@@ -2389,7 +2575,6 @@ class Game {
     this.dayTime = (this.dayTime + dt / 240) % 1;
     s.timeOfDay = this.dayTime;
     this.tickClock(s);
-    this.applyEnvironment();
     this.updateFollower();
     this.updateFollowerFrame(dt);
     if (moved > 0) {
@@ -2453,28 +2638,41 @@ class Game {
       }
     }
 
-    const t = gatedWarp ? null : this.findTarget();
-    if (gatedWarp) {
+    // Interaction prompt: refreshed at 10 Hz (or immediately when the player moved more than 0.1 tile).
+    this.promptTimer -= dt;
+    const farFromProbe = Math.abs(s.px - this.promptX) + Math.abs(s.pz - this.promptZ) > 0.1;
+    if (this.promptTimer > 0 && !farFromProbe) {
+      // nothing to do: the prompt text cannot change while standing still (except a ripening plot).
+    } else if (gatedWarp) {
+      this.promptTimer = 0.1;
+      this.promptX = s.px;
+      this.promptZ = s.pz;
       this.overlays.setPrompt(this.caveWarpPrompt(gatedWarp));
-    } else if (t) {
-      const text = t.type === 'npc'
-        ? i18nT('[E] Talk to {name}', { name: t.npc.name })
-        : t.type === 'sign'
-          ? i18nT('[E] Read sign')
-          : t.type === 'hidden'
-            ? i18nT('[E] Inspect sparkle')
-            : t.type === 'prop'
-              ? this.propPrompt(t.prop)
-              : t.type === 'bike'
-                ? i18nT('[E] Ride Puki Bike')
-                : this.gardenPrompt(t.plot.x, t.plot.z);
-      this.overlays.setPrompt(text);
-    } else if (riding) {
-      this.overlays.setPrompt(i18nT('[E] Park bike'));
-    } else if (this.nearWater()) {
-      this.overlays.setPrompt(i18nT('[F] Fish'));
     } else {
-      this.overlays.setPrompt(null);
+      this.promptTimer = 0.1;
+      this.promptX = s.px;
+      this.promptZ = s.pz;
+      const t = this.findTarget();
+      if (t) {
+        const text = t.type === 'npc'
+          ? i18nT('[E] Talk to {name}', { name: t.npc.name })
+          : t.type === 'sign'
+            ? i18nT('[E] Read sign')
+            : t.type === 'hidden'
+              ? i18nT('[E] Inspect sparkle')
+              : t.type === 'prop'
+                ? this.propPrompt(t.prop)
+                : t.type === 'bike'
+                  ? i18nT('[E] Ride Puki Bike')
+                  : this.gardenPrompt(t.plot.x, t.plot.z);
+        this.overlays.setPrompt(text);
+      } else if (riding) {
+        this.overlays.setPrompt(i18nT('[E] Park bike'));
+      } else if (this.nearWater()) {
+        this.overlays.setPrompt(i18nT('[F] Fish'));
+      } else {
+        this.overlays.setPrompt(null);
+      }
     }
 
     this.emoteCooldown = Math.max(0, this.emoteCooldown - dt);
@@ -2492,8 +2690,11 @@ class Game {
     const tz = Math.floor(z);
     if (map.warps.some((w) => w.x === tx && w.z === tz)) return false;
     for (const npc of map.npcs) {
+      if (Math.abs(npc.x - x) > 4 || Math.abs(npc.z - z) > 4) continue; // wander box is < 3 tiles
       const pos = this.world?.npcPos(npc.id) ?? { x: npc.x + 0.5, z: npc.z + 0.5 };
-      if (Math.hypot(pos.x - x, pos.z - z) < 0.55) return true;
+      const dx = pos.x - x;
+      const dz = pos.z - z;
+      if (dx * dx + dz * dz < 0.55 * 0.55) return true;
     }
     return false;
   }
@@ -2514,6 +2715,11 @@ class Game {
     this.lastClockMin = mins;
     this.lastClockHour = hour;
     this.overlays.updateClock(s.dayCount ?? 1, this.dayTime);
+    // Sky colours, sun/hemi intensity and lamp emissive only shift once per game minute (1.7 s).
+    if (this.dayApplied !== mins) {
+      this.applyEnvironment(false);
+      if (this.world?.map.id === 'town') this.world.setClock(this.dayTime);
+    }
     if (prevHour >= 0 && hour !== prevHour && s.alarm !== null && s.alarm !== undefined && s.alarm === hour) {
       this.overlays.showToast(i18nT('Alarm! It is {time}.', { time: formatClock(this.dayTime) }));
       this.audio.sfx.confirm();
@@ -2536,10 +2742,12 @@ class Game {
     const w = this.world;
     if (!s || !w) { this.overlays.setNpcTags([]); return; }
     const tags: { name: string; x: number; y: number; marker?: string }[] = [];
-    const v = new THREE.Vector3();
+    const v = Game.PROJ_V;
     for (const npc of w.map.npcs) {
       const pos = w.npcPos(npc.id);
-      if (Math.hypot(pos.x - s.px, pos.z - s.pz) > 4.8) continue;
+      const nx = pos.x - s.px;
+      const nz = pos.z - s.pz;
+      if (nx * nx + nz * nz > 4.8 * 4.8) continue;
       v.set(pos.x, 2.15, pos.z).project(this.camera);
       if (v.z > 1 || v.z < -1) continue;
       const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
@@ -2585,27 +2793,18 @@ class Game {
     await this.cinematics.fadeToBlack();
     this.cinematics.showLoading(region.name, dest.name);
 
-    if (this.world) {
-      this.worldScene.remove(this.world.group);
-      this.world.dispose();
-      this.world = null;
-    }
+    this.releaseWorld();
     const start = performance.now();
-    const w = new World(
-      warp.to,
-      (x, z) => !!this.state?.flags[`item_${warp.to}_${x}_${z}`],
-      (x, z) => this.gardenStage(x, z),
-      this.state?.roomStyle ?? 0,
-    );
-    w.onNpcEmote = (x, z, text) => this.showEmoteAt(x, z, text, 1600);
-    await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
+    const { world: w, cached } = this.acquireWorld(warp.to);
+    if (!cached) await w.buildAsync((p) => this.cinematics.setProgress(p * 0.9));
+    else this.cinematics.setProgress(0.9);
     const elapsed = performance.now() - start;
     if (elapsed < 1200) await new Promise<void>((r) => window.setTimeout(r, 1200 - elapsed));
     this.cinematics.setProgress(1);
     await new Promise<void>((r) => window.setTimeout(r, 140));
 
-    this.world = w;
-    this.worldScene.add(w.group);
+    this.attachWorld(w);
+    if (!cached) this.cacheWorld(w);
     s.map = warp.to;
     s.px = warp.toX + 0.5;
     s.pz = warp.toZ + 0.5;
@@ -3639,13 +3838,34 @@ class Game {
         this.npcTagTimer = 1;
         this.overlays.setNpcTags([]);
       }
-      this.renderFrame(this.worldScene, this.camera);
+      // Medium quality: shadows are re-rendered every other frame (30 Hz) instead of every frame.
+      if (this.quality === 'medium') {
+        const drawShadow = (this.frameNo & 1) === 0;
+        this.renderer.shadowMap.autoUpdate = drawShadow;
+        if (drawShadow) this.renderer.shadowMap.needsUpdate = true;
+      }
+      // Behind menus, dialogs and the fishing overlay the world is mostly covered: render it at 30 Hz.
+      // The first frame after returning to walking is always drawn so there is no visible hitch.
+      const liveWorld = this.mode === 'world';
+      const worldDue = liveWorld || !this.worldHiddenRendered || (this.frameNo & 1) === 0;
+      if (worldDue) {
+        this.renderFrame(this.worldScene, this.camera);
+        this.worldHiddenRendered = !liveWorld;
+      }
     }
+    this.frameNo++;
   };
 }
 
 function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer | null {
+  // Phones / tablets: let the browser pick the power-saver GPU adapter. Desktop: ask for the
+  // dedicated GPU when a laptop has both, and fall back to the defaults if that fails.
+  let mobile = false;
+  try {
+    mobile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  } catch { /* ignore */ }
   const attempts: THREE.WebGLRendererParameters[] = [
+    { canvas, antialias: true, powerPreference: mobile ? 'default' : 'high-performance' },
     { canvas, antialias: true },
     { canvas, antialias: false },
     { canvas, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false },
