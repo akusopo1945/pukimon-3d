@@ -1,4 +1,4 @@
-import { ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, maxPp } from '../data/species';
+import { ABILITY_DESC, ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYPE_NAMES, maxPp } from '../data/species';
 import { FAST_TRAVEL_SPOTS, MAPS, getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import { pukiName, type GameState, type PukiInst } from '../game/state';
@@ -131,9 +131,15 @@ export class Overlays {
   private hintHidden = false;
   private titleOverlay: HTMLElement | null = null;
   private audio: GameAudio | null = null;
+  private onPartyClick: ((index: number) => void) | null = null;
 
   setAudio(audio: GameAudio): void {
     this.audio = audio;
+  }
+
+  /** Registers the handler fired when a HUD party chip is clicked (or activated by keyboard). */
+  setPartyClickHandler(fn: (index: number) => void): void {
+    this.onPartyClick = fn;
   }
 
   constructor(private root: HTMLElement) {
@@ -344,7 +350,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.10.0' })}</p>
+              <p>${t('Version {v}', { v: '2.11.0' })}</p>
             </div>
           </div>`;
       }
@@ -626,6 +632,12 @@ export class Overlays {
     hud.querySelector<HTMLButtonElement>('[data-touch-f]')!.onclick = () => onFish?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-b]')!.onclick = () => onBag?.();
     hud.querySelector<HTMLButtonElement>('[data-touch-p]')!.onclick = () => onPet?.();
+    hud.querySelector<HTMLElement>('[data-party]')!.addEventListener('click', (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-party-index]');
+      if (!chip || !this.onPartyClick) return;
+      const idx = Number(chip.dataset.partyIndex);
+      if (Number.isFinite(idx)) this.onPartyClick(idx);
+    });
     const joy = hud.querySelector<HTMLElement>('[data-joy]')!;
     const knob = hud.querySelector<HTMLElement>('[data-knob]')!;
     let joyId: number | null = null;
@@ -723,14 +735,14 @@ export class Overlays {
       const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
       const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
       const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
-      return `<div class="party-chip${i === 0 ? ' lead' : ''}">
+      return `<button type="button" class="party-chip${i === 0 ? ' lead' : ''}" data-party-index="${i}" title="${escAttr(t('Inspect {name}', { name: pukiName(p) }))}" aria-label="${escAttr(t('Inspect {name}', { name: pukiName(p) }))}">
         <img class="portrait-xs${p.shiny ? ' shiny' : ''}" src="${portraitUrl(p.species)}" alt="">
         <div class="party-body">
           <div class="row"><span>${p.shiny ? '★ ' : ''}${pukiName(p)} ${status}${i === 0 ? ` <span class="lead-pill">${t('Lead')}</span>` : ''}</span><span>Lv.${p.level}</span></div>
           <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
           <div class="row" style="color:#9fb2c8"><span>${p.hp}/${p.maxHp} HP · ♥${p.friendship ?? 70}</span><span>${TYPE_NAMES[sp.type]}</span></div>
         </div>
-      </div>`;
+      </button>`;
     }).join('');
   }
 
@@ -1882,6 +1894,91 @@ export class Overlays {
       const reduce = document.documentElement.classList.contains('a11y-reduce-motion');
       window.setTimeout(() => { el.remove(); resolve(); }, reduce ? 500 : 2900);
     });
+  }
+
+  /** Detail card for one party member: stats, ability, held item and moves. */
+  showPukiDetail(state: GameState, startIdx: number, onSetLead: (idx: number) => void, onClose: () => void): void {
+    const count = state.party.length;
+    if (!count) return;
+    let idx = Math.max(0, Math.min(count - 1, startIdx));
+    const render = () => {
+      const p = state.party[idx];
+      if (!p) { onClose(); return; }
+      const sp = SPECIES[p.species];
+      const pct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+      const cls = pct > 50 ? '' : pct > 20 ? 'mid' : 'low';
+      const xpMax = Math.max(1, p.level * p.level * 6);
+      const xpPct = Math.max(0, Math.min(100, ((p.xp ?? 0) / xpMax) * 100));
+      const friend = Math.max(0, Math.min(255, p.friendship ?? 70));
+      const fPct = (friend / 255) * 100;
+      const bonded = friend >= 200;
+      const status = p.status ? `<span class="status-pill status-${p.status}">${STATUS_NAMES[p.status]}</span>` : '';
+      const heldNames: Record<string, [string, string]> = {
+        band: [t('Power Band'), t('Boosts Attack while held.')],
+        shell: [t('Guard Shell'), t('Boosts Defense while held.')],
+        berry: [t('Berry'), t('Heals 20 HP')],
+      };
+      const held = p.held ? heldNames[p.held] : null;
+      const moves = p.moves.map((id, mi) => {
+        const m = MOVES[id];
+        if (!m) return '';
+        const cur = p.pp?.[mi] ?? maxPp(id);
+        return `<div class="puki-move">
+          <div class="row"><b>${m.name}</b><span class="type-badge" style="background:${TYPE_COLORS[m.type]}">${TYPE_NAMES[m.type]}</span></div>
+          <div class="sub">${m.desc}</div>
+          <div class="puki-move-meta"><span>${m.power > 0 ? `PWR ${m.power}` : 'STATUS'}</span><span class="${cur <= 0 ? 'pp-low' : ''}">PP ${cur}/${m.pp}</span></div>
+        </div>`;
+      }).join('');
+      const statCell = (label: string, val: number) => `<div class="puki-stat"><span class="sub">${label}</span><b>${val}</b></div>`;
+      const panel = this.openModalPanel(`
+        <div class="menu-head">
+          <h2>${icon('pet', 22)} ${t('Pukimon Details')}</h2>
+          <span class="sub" style="color:#9fb2c8">${idx + 1} / ${count}</span>
+        </div>
+        <div class="puki-card">
+          <div class="puki-card-left">
+            <div class="puki-portrait${p.shiny ? ' shiny' : ''}">
+              <img src="${portraitUrl(p.species)}" alt="${escAttr(sp.name)}">
+              <span class="puki-lv">Lv.${p.level}</span>
+            </div>
+            <div class="puki-name">${p.shiny ? '★ ' : ''}${escAttr(pukiName(p))} ${status}${idx === 0 ? ` <span class="lead-pill">${t('Lead')}</span>` : ''}</div>
+            <div class="puki-tags"><span class="type-badge" style="background:${TYPE_COLORS[sp.type]}">${TYPE_NAMES[sp.type]}</span><span class="sub">${sp.name}</span></div>
+            <div class="puki-bar-row"><span class="sub">HP</span><b>${p.hp}/${p.maxHp}</b></div>
+            <div class="hpbar ${cls}"><i style="width:${pct}%"></i></div>
+            <div class="puki-bar-row"><span class="sub">${t('XP to next level: {n}', { n: Math.max(0, xpMax - (p.xp ?? 0)) })}</span><b>${p.xp ?? 0}/${xpMax}</b></div>
+            <div class="xpbar"><i style="width:${xpPct}%"></i></div>
+            <div class="puki-bar-row"><span class="sub">${t('Friendship')} ♥</span><b>${friend}/255</b></div>
+            <div class="friendbar${bonded ? ' bonded' : ''}"><i style="width:${fPct}%"></i></div>
+            ${bonded ? `<div class="puki-bond">${t('Bond bonus active: +10% damage dealt, −10% damage taken.')}</div>` : ''}
+          </div>
+          <div class="puki-card-right">
+            <div class="puki-section">${t('Stats')}</div>
+            <div class="puki-stats">
+              ${statCell(t('Attack'), p.atk)}
+              ${statCell(t('Defense'), p.def)}
+              ${statCell(t('Speed'), p.spd)}
+            </div>
+            <div class="puki-section">${t('Ability')}</div>
+            <div class="puki-info"><b>${ABILITY_NAMES[sp.ability]}</b><div class="sub">${ABILITY_DESC[sp.ability]}</div></div>
+            <div class="puki-section">${t('Held Item')}</div>
+            <div class="puki-info">${held ? `<b>${held[0]}</b><div class="sub">${held[1]}</div>` : `<span class="sub">${t('No held item.')}</span>`}</div>
+          </div>
+        </div>
+        <div class="puki-section">${t('Moves')}</div>
+        <div class="puki-moves">${moves}</div>
+        <div class="menu-actions">
+          <button class="btn alt" data-prev ${count <= 1 ? 'disabled' : ''} aria-label="${t('Previous Pukimon')}">◀</button>
+          <button class="btn alt" data-next ${count <= 1 ? 'disabled' : ''} aria-label="${t('Next Pukimon')}">▶</button>
+          <button class="btn alt" data-lead ${idx === 0 ? 'disabled' : ''}>${t('Set as Lead')}</button>
+          <button class="btn" data-close>${t('Close')}</button>
+        </div>
+      `);
+      panel.querySelector<HTMLButtonElement>('[data-prev]')!.onclick = () => { idx = (idx - 1 + count) % count; render(); };
+      panel.querySelector<HTMLButtonElement>('[data-next]')!.onclick = () => { idx = (idx + 1) % count; render(); };
+      panel.querySelector<HTMLButtonElement>('[data-lead]')!.onclick = () => { onSetLead(idx); idx = 0; render(); };
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
 
   showClockPanel(currentHour: number, onSet: (hour: number) => void, onClose: () => void): void {

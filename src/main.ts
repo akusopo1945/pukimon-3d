@@ -518,6 +518,10 @@ class Game {
         else if (e.code === km.pet) this.setPetHidden(!this.petHidden);
         else if (e.code === km.hint) this.toggleHint();
         else if (e.code === km.menu || e.code === 'Escape') this.openMenu();
+        else if (/^Digit[1-6]$/.test(e.code)) {
+          const idx = Number(e.code.slice(5)) - 1;
+          if (idx < (this.state?.party.length ?? 0)) this.openPukiDetail(idx);
+        }
       } else if (this.mode === 'menu' && (e.code === km.menu || e.code === km.bag || e.code === 'Escape')) {
         this.closeMenu();
       }
@@ -846,6 +850,7 @@ class Game {
     this.lastClockMin = -1;
     this.lastClockHour = -1;
     this.dragging = false;
+    this.overlays.setPartyClickHandler((i) => this.openPukiDetail(i));
     this.overlays.createHud(() => this.openMenu(), () => this.tryInteract(), () => void this.startFishing(), (x, y) => { this.touchMove.x = x; this.touchMove.y = y; }, this.keyMap, () => this.setPetHidden(!this.petHidden), () => this.openBag());
     this.overlays.updateHud(this.state);
     this.overlays.setPrompt(null);
@@ -1537,6 +1542,27 @@ class Game {
     this.overlays.updateHud(s);
     this.persist(s);
     this.mode = 'world';
+  }
+
+  private openPukiDetail(index: number): void {
+    const s = this.state;
+    if (!s || this.mode !== 'world') return;
+    if (index < 0 || index >= s.party.length) return;
+    this.openPanel();
+    this.audio.sfx.click();
+    this.overlays.showPukiDetail(s, index, (i) => this.setLead(i), () => this.closeMenu());
+  }
+
+  private setLead(index: number): void {
+    const s = this.state;
+    if (!s || index <= 0 || index >= s.party.length) return;
+    const [p] = s.party.splice(index, 1);
+    s.party.unshift(p);
+    this.audio.sfx.confirm();
+    this.showEmote('♪');
+    this.overlays.showToast(i18nT('Lead swapped to {name}.', { name: pukiName(p) }));
+    this.overlays.updateHud(s);
+    this.persist(s);
   }
 
   private toggleSound(): void {

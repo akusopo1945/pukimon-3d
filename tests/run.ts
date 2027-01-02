@@ -283,6 +283,26 @@ const townKeys = [
   'Alarm! It is {time}.',
 ];
 for (const k of townKeys) strings.add(k);
+const detailKeys = [
+  'Pukimon Details',
+  'Stats',
+  'Attack',
+  'Defense',
+  'Speed',
+  'Friendship',
+  'Ability',
+  'Held Item',
+  'Moves',
+  'No held item.',
+  'Set as Lead',
+  'Lead swapped to {name}.',
+  'Previous Pukimon',
+  'Next Pukimon',
+  'Bond bonus active: +10% damage dealt, −10% damage taken.',
+  'XP to next level: {n}',
+  'Inspect {name}',
+];
+for (const k of detailKeys) strings.add(k);
 for (const lang of ['id', 'jv'] as const) {
   setLang(lang);
   const missing = [...strings].filter((x) => !['Berry', 'Power Band', 'Guard Shell', 'RECOIL!'].includes(x) && t(x) === x);

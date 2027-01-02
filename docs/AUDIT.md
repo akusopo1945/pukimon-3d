@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.10.0
+# Audit Implementasi — PUKIMON 3D v2.11.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.10.0)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.11.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -28,6 +28,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.9.0 | Fast Travel jadi fitur berbayar: **World Map** 38.888 coins membuka teleport ke region yang sudah dikunjungi (+ hub Palmwind), **Return Charm** 5.000 coins (3× pulang ke Town); map basic & semua gua tetap wajib jalan kaki | `src/game/travel.ts`, `src/game/economy.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css` |
 | Penambahan v2.9.1 | Peta TAB jadi dua langkah: pilih tujuan → pratinjau canvas + titik tiba + badge Preview → konfirmasi `Enter: {name}` | `src/ui/overlays.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 | Penambahan v2.10.0 | Rombak Palmwind Town (Paket A+B): **Palmwind Hall** baru (Clockkeeper Oren, papan quest, dinding piala, baling-baling cuaca, penginapan), Puki Center tetap satu-satunya, Home diperluas + kasur/alarm/dapur/lemari; jam kota + HUD `Day N · HH:MM` (ikon matahari/bulan), cutscene tidur, reset harian minigame per `dayCount`, jadwal malam NPC, resep masakan (Berry Tea, Energy Tart), gaya kamar (Meadow/Sunset/Ocean/Starry), cuaca Rain/Snow/Auto, lampu jalan & menara jam beranimasi | `src/game/time.ts`, `src/game/town.ts`, `src/data/maps.ts`, `src/engine/world.ts`, `src/engine/weather.ts`, `src/ui/overlays.ts`, `src/ui/icons.ts`, `src/main.ts`, `src/game/state.ts`, `src/game/guide.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
+| Penambahan v2.11.0 | Chip party di HUD kiri-bawah jadi tombol interaktif (klik/tap atau tombol `1`–`6`): membuka kartu **Pukimon Details** (portrait, tipe, HP/XP/Friendship + Bond, ATK/DEF/SPD, Ability, Held Item, 4 jurus dengan PP), navigasi `◀`/`▶`, dan **Set as Lead** | `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts`, `tests/run.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 

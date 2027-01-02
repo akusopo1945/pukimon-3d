@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.11.0 — Clickable party chips & Pukimon detail card
+
+- **HUD party list (`src/ui/overlays.ts`, `src/style.css`):** each party chip under the `Day N · HH:MM` clock is now a real `<button>` with hover/press/focus states. Clicking or tapping one (or pressing `1`–`6` in the world) pauses the world and opens the **Pukimon Details** card for that member.
+- **Detail card (`src/ui/overlays.ts`, `src/main.ts`):** shows a large portrait (gold frame when shiny), name + level, type badge, status and Lead pill; HP bar, XP-to-next-level bar and Friendship bar (with a highlighted Bond bonus note at ≥200); Attack / Defense / Speed stats; Ability name + description; held item with effect; and all known moves with type badge, power, PP and short description.
+- **Navigation (`src/ui/overlays.ts`, `src/main.ts`):** `◀` / `▶` cycle through the party without closing the card, **Set as Lead** moves the inspected Pukimon to the front of the party (persisted, HUD refreshed, toast `Lead swapped to {name}.`), and Close / Esc / M / B returns to the world.
+- **i18n / tests / PWA:** 17 new EN/ID/JV strings + regression keys in `tests/run.ts`; Credits version 2.11.0; service worker cache `pukimon3d-v47`.
+
 ## v2.10.0 — Palmwind Town Overhaul (Paket A + B)
 
 - **Palmwind Hall (`src/data/maps.ts`, `src/engine/world.ts`, `src/main.ts`):** the left `HHHHH` building in Palmwind Town is now its own map, **Palmwind Hall**, reached through the left door. The centre `ooooo` stays the only Puki Center and the right building stays **Your Home**. Inside: Clockkeeper Oren, Clerk Bimo, quest board, trophy wall, animated town clock, weather vane and inn rest corner. A new sign points to the Hall.
