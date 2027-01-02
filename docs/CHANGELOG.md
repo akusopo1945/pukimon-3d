@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.8.3 — Wider cave interact radius
+
+- **Cave prompt (`src/main.ts`):** `caveWarpAtPlayer()` now uses a 1.3-tile radius around the cave warp center instead of requiring the exact tile, so `[E] Enter/Exit {name}` appears while standing just in front of the cave mouth or glowing door.
+- **PWA:** Credits version 2.8.3; service worker cache `pukimon3d-v43`.
+
 ## v2.8.2 — Interact-to-enter caves
 
 - **Cave/underground gate (`src/main.ts`):** stepping onto a cave or underground warp no longer teleports automatically. Every warp into or out of a cave map (`map.cave || getMap(warp.to).cave`) now requires pressing the interact button (`E`, touch E, or gamepad Confirm). A contextual prompt `[E] Enter {name}` / `[E] Exit to {name}` appears while standing on the entrance tile. Regular region gates and doors remain automatic.

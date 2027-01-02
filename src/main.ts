@@ -1587,9 +1587,14 @@ class Game {
   private caveWarpAtPlayer(): WarpDef | null {
     if (!this.state || !this.world) return null;
     const map = this.world.map;
-    const tx = Math.floor(this.state.px);
-    const tz = Math.floor(this.state.pz);
-    return map.warps.find((w) => w.x === tx && w.z === tz && (map.cave || getMap(w.to).cave)) ?? null;
+    let best: WarpDef | null = null;
+    let bestD = 1.3;
+    for (const w of map.warps) {
+      if (!map.cave && !getMap(w.to).cave) continue;
+      const d = Math.hypot(w.x + 0.5 - this.state.px, w.z + 0.5 - this.state.pz);
+      if (d < bestD) { bestD = d; best = w; }
+    }
+    return best;
   }
 
   private caveWarpPrompt(warp: WarpDef): string {
@@ -2017,7 +2022,7 @@ class Game {
     const tz = Math.floor(s.pz);
     s.camYaw = this.camYaw;
     const warp = map.warps.find((w) => w.x === tx && w.z === tz);
-    const gatedWarp = warp && this.warpLock <= 0 && (map.cave || getMap(warp.to).cave) ? warp : null;
+    const gatedWarp = this.warpLock <= 0 ? this.caveWarpAtPlayer() : null;
     if (warp && !gatedWarp) {
       this.doWarp(warp);
       return;
