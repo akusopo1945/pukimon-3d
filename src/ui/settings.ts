@@ -54,6 +54,18 @@ export function saveBloom(on: boolean): void {
   try { localStorage.setItem('pukimon3d_bloom', on ? '1' : '0'); } catch { /* ignore */ }
 }
 
+/** Close-up character look: realistic PBR by default, optional stylized cel shading. */
+export type RenderStyle = 'pbr' | 'toon';
+
+export function loadStyle(): RenderStyle {
+  try { return localStorage.getItem('pukimon3d_style') === 'toon' ? 'toon' : 'pbr'; } catch { /* ignore */ }
+  return 'pbr';
+}
+
+export function saveStyle(style: RenderStyle): void {
+  try { localStorage.setItem('pukimon3d_style', style); } catch { /* ignore */ }
+}
+
 export interface KeyMap {
   interact: string;
   fish: string;
@@ -324,6 +336,7 @@ export interface ExportedSettings {
   touch: TouchSettings;
   quality: GraphicsQuality;
   bloom: boolean;
+  style: RenderStyle;
   fast: boolean;
   petHidden: boolean;
   hintHidden: boolean;
@@ -339,6 +352,7 @@ export function exportSettings(): string {
     touch: loadTouchSettings(),
     quality: loadQuality(),
     bloom: loadBloom(),
+    style: loadStyle(),
     fast: loadFast(),
     petHidden: loadPetHidden(),
     hintHidden: loadHintHidden(),
@@ -365,6 +379,7 @@ export function importSettings(raw: string): ExportedSettings | null {
       touch,
       quality,
       bloom: d.bloom === undefined ? false : !!d.bloom,
+      style: d.style === 'toon' ? 'toon' : 'pbr',
       fast: !!d.fast,
       petHidden: !!d.petHidden,
       hintHidden: !!d.hintHidden,
@@ -376,6 +391,7 @@ export function importSettings(raw: string): ExportedSettings | null {
     saveTouchSettings(out.touch);
     saveQuality(out.quality, true);
     saveBloom(out.bloom);
+    saveStyle(out.style);
     saveFast(out.fast);
     savePetHidden(out.petHidden);
     saveHintHidden(out.hintHidden);

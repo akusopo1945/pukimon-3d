@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildTrainer, mat } from './models';
 import { buildProceduralCreature, blinkAmount, setCreatureBlink } from './procedural';
-import { applyToonLook } from './toon';
+import { applyCloseupStyle, type RenderStyle } from './pbr';
 
 export class TitleScene {
   readonly scene = new THREE.Scene();
@@ -12,6 +12,7 @@ export class TitleScene {
   private t = 0;
   private baseHeroY = 1.72;
   private baseArm = 0;
+  private style: RenderStyle = 'pbr';
 
   constructor() {
     const s = this.scene;
@@ -81,7 +82,7 @@ export class TitleScene {
     s.add(island);
 
     this.hero = buildProceduralCreature('emberkit', false, 'title-hero');
-    applyToonLook(this.hero);
+    applyCloseupStyle(this.hero, this.style);
     this.hero.scale.setScalar(1.45);
     this.hero.position.set(0.6, this.baseHeroY, 0.4);
     this.hero.rotation.y = 0.5;
@@ -123,7 +124,7 @@ export class TitleScene {
     const g = buildTrainer(gender === 'female' ? 0xe04a4a : 0x2f6fdc, {
       style: 'mira', gender, hat: false, cap: true,
     });
-    applyToonLook(g);
+    applyCloseupStyle(g, this.style);
     g.scale.setScalar(1.35);
     g.position.set(2.3, 0.45, 1.5);
     g.rotation.y = -0.55;
@@ -134,6 +135,22 @@ export class TitleScene {
 
   setTrainerGender(gender: 'male' | 'female'): void {
     if (this.trainer.userData.gender === gender) return;
+    this.scene.remove(this.trainer);
+    this.trainer = this.makeTrainer(gender);
+    this.scene.add(this.trainer);
+  }
+
+  setStyle(style: RenderStyle): void {
+    if (this.style === style) return;
+    this.style = style;
+    this.scene.remove(this.hero);
+    this.hero = buildProceduralCreature('emberkit', false, 'title-hero');
+    applyCloseupStyle(this.hero, style);
+    this.hero.scale.setScalar(1.45);
+    this.hero.position.set(0.6, this.baseHeroY, 0.4);
+    this.hero.rotation.y = 0.5;
+    this.scene.add(this.hero);
+    const gender = this.trainer.userData.gender === 'male' ? 'male' : 'female';
     this.scene.remove(this.trainer);
     this.trainer = this.makeTrainer(gender);
     this.scene.add(this.trainer);

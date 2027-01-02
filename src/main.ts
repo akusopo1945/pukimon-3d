@@ -6,6 +6,7 @@ import { ABILITY_NAMES, MOVES, SPECIES, TYPE_COLORS, TYPE_NAMES, effectiveness, 
 import { World, canStand } from './engine/world';
 import { buildTrainer, buildBike, mat } from './engine/models';
 import { buildProceduralCreature, blinkAmount, setCreatureBlink } from './engine/procedural';
+import { applyCloseupStyle } from './engine/pbr';
 import { BattleScene } from './engine/battle-scene';
 import { moveFxFor } from './engine/move-fx';
 import { Weather } from './engine/weather';
@@ -33,7 +34,7 @@ import {
   BERRY_TEA_FRIENDSHIP, BERRY_TEA_HEAL, ENERGY_TART_PP, INN_COST, INN_REST_HOUR, ROOM_STYLES, SLEEP_WAKE_HOUR,
   recipeById, type RecipeId, type WeatherOption,
 } from './game/town';
-import { applyA11y, applyTouchSettings, exportSettings, importSettings, keyLabel, loadA11y, loadBloom, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, loadTouchSettings, saveA11y, saveBloom, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, saveTouchSettings, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings, type TouchSettings } from './ui/settings';
+import { applyA11y, applyTouchSettings, exportSettings, importSettings, keyLabel, loadA11y, loadBloom, loadFast, loadHintHidden, loadKeys, loadPadSettings, loadPetHidden, loadQuality, loadStyle, loadTouchSettings, saveA11y, saveBloom, saveFast, saveHintHidden, saveKeys, savePadSettings, savePetHidden, saveQuality, saveStyle, saveTouchSettings, type A11ySettings, type GraphicsQuality, type KeyMap, type PadSettings, type RenderStyle, type TouchSettings } from './ui/settings';
 import {
   DAYCARE_STEPS,
   SAVE_SLOTS,
@@ -156,6 +157,7 @@ class Game {
   private gradePass: ShaderPass;
   private quality: GraphicsQuality = loadQuality();
   private bloom = loadBloom();
+  private style: RenderStyle = loadStyle();
   private renderScale = 1;
   private fpsAccum = 0;
   private fpsFrames = 0;
@@ -311,6 +313,8 @@ class Game {
       this.footFx.push({ mesh, life: 0, vel: new THREE.Vector3() });
     }
 
+    this.titleScene.setStyle(this.style);
+    this.battleScene.setStyle(this.style);
     applyA11y(this.a11y);
     applyTouchSettings(this.touchSettings);
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -326,8 +330,8 @@ class Game {
     });
     this.animate();
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      // Cache-buster forces Cloudflare edge to serve the current worker (v52) immediately.
-      void navigator.serviceWorker.register('./sw.js?v=54').catch(() => {});
+      // Cache-buster forces Cloudflare edge to serve the current worker (v55) immediately.
+      void navigator.serviceWorker.register('./sw.js?v=55').catch(() => {});
     }
   }
 
@@ -354,6 +358,15 @@ class Game {
     this.composer.setSize(window.innerWidth, window.innerHeight);
     this.resizeBloom();
     this.refreshShadowMaterials();
+  }
+
+  /** Switches close-up character rendering between realistic PBR and stylized cel shading. */
+  private setStyle(style: RenderStyle): void {
+    this.style = style;
+    saveStyle(style);
+    this.titleScene.setStyle(style);
+    this.battleScene.setStyle(style);
+    this.updateFollower(true);
   }
 
   /** Real-time point light budget per quality tier (0 = emissive lamp glow only). */
@@ -485,6 +498,7 @@ class Game {
       this.followerAnim = null;
       if (this.follower) this.worldScene.remove(this.follower);
       const f = buildProceduralCreature(lead.species, !!lead.shiny, lead.uid);
+      applyCloseupStyle(f, this.style);
       f.scale.setScalar(0.8);
       f.position.set(s.px, 0, s.pz);
       this.worldScene.add(f);
@@ -941,6 +955,7 @@ class Game {
         onPad: (cfg) => { this.padSettings = cfg; savePadSettings(cfg); this.pad.setSettings(cfg); },
         onQuality: (q) => { this.applyQuality(q, true); },
         onBloom: (on) => { this.bloom = on; saveBloom(on); this.bloomPass.enabled = on; },
+        onStyle: (s) => { this.setStyle(s); },
         onFast: (v) => { this.fast = v; saveFast(v); this.battleUI.setFast(v); this.battleScene.setFast(v); this.overlays.setFast(v); },
         onPetHidden: (hidden) => { this.setPetHidden(hidden); },
         onTouch: (cfg) => { this.touchSettings = cfg; saveTouchSettings(cfg); applyTouchSettings(cfg); this.overlays.setTouchSettings(cfg); },
@@ -978,6 +993,7 @@ class Game {
       this.lastSlot(),
       this.touchSettings,
       this.bloom,
+      this.style,
     );
   }
 
@@ -1003,6 +1019,7 @@ class Game {
       this.bloom = cfg.bloom;
       saveBloom(cfg.bloom);
       this.bloomPass.enabled = cfg.bloom;
+      this.setStyle(cfg.style);
       this.fast = cfg.fast;
       this.battleUI.setFast(cfg.fast);
       this.overlays.setFast(cfg.fast);
@@ -1463,6 +1480,7 @@ class Game {
           saveBloom(on);
           this.bloomPass.enabled = on;
         },
+        onStyle: (s) => { this.setStyle(s); },
         onFast: (v) => {
           this.fast = v;
           saveFast(v);
@@ -1490,6 +1508,7 @@ class Game {
       this.petHidden,
       this.touchSettings,
       this.bloom,
+      this.style,
     );
   }
 

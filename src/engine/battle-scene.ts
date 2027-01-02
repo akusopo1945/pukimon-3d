@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildTrainer, mat } from './models';
 import { buildProceduralCreature, blinkFromTimer, setCreatureBlink } from './procedural';
-import { applyToonLook } from './toon';
+import { applyCloseupStyle, type RenderStyle } from './pbr';
 import type { BattleWeather } from '../game/battle';
 import { MOVE_FX, TYPE_FX_COLOR, type MoveFxDef } from './move-fx';
 import type { PukiType } from '../data/species';
@@ -48,6 +48,9 @@ export class BattleScene {
   private enemyGroup: THREE.Group | null = null;
   private playerTrainer: THREE.Group;
   private enemyTrainer: THREE.Group;
+  private style: RenderStyle = 'pbr';
+  private lastP: { sp: string; shiny: boolean; seed?: number | string } | null = null;
+  private lastE: { sp: string; shiny: boolean; seed?: number | string } | null = null;
   private arena: THREE.Group | null = null;
   private anim: Anim | null = null;
   private t = 0;
@@ -95,13 +98,13 @@ export class BattleScene {
     this.scene.add(rim);
 
     this.playerTrainer = buildTrainer(0x2f6fdc, { hat: false, cap: true });
-    applyToonLook(this.playerTrainer);
+    applyCloseupStyle(this.playerTrainer, this.style);
     this.playerTrainer.position.set(5.6, 0, 4.2);
     this.playerTrainer.rotation.y = -0.55;
     this.playerTrainer.visible = false;
     this.scene.add(this.playerTrainer);
     this.enemyTrainer = buildTrainer(0xe0566f, { hat: true, hatColor: 0xffcf4a, cap: false });
-    applyToonLook(this.enemyTrainer);
+    applyCloseupStyle(this.enemyTrainer, this.style);
     this.enemyTrainer.position.set(-5.6, 0, -4.1);
     this.enemyTrainer.rotation.y = Math.PI - 0.55;
     this.enemyTrainer.visible = false;
@@ -297,13 +300,15 @@ export class BattleScene {
     for (const g of [this.playerGroup, this.enemyGroup]) {
       if (g) this.scene.remove(g);
     }
+    this.lastP = { sp: playerSpecies, shiny: playerShiny, seed: playerSeed };
+    this.lastE = { sp: enemySpecies, shiny: enemyShiny, seed: enemySeed };
     const p = buildProceduralCreature(playerSpecies, playerShiny, playerSeed);
-    applyToonLook(p);
+    applyCloseupStyle(p, this.style);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
     const e = buildProceduralCreature(enemySpecies, enemyShiny, enemySeed);
-    applyToonLook(e);
+    applyCloseupStyle(e, this.style);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.playerGroup = p;
@@ -314,8 +319,9 @@ export class BattleScene {
   setPlayerSpecies(species: string, shiny = false, seed?: number | string): void {
     this.setStatusFx('player', null);
     if (this.playerGroup) this.scene.remove(this.playerGroup);
+    this.lastP = { sp: species, shiny, seed };
     const p = buildProceduralCreature(species, shiny, seed);
-    applyToonLook(p);
+    applyCloseupStyle(p, this.style);
     p.scale.setScalar(1.55);
     p.position.copy(PLAYER_BASE);
     p.rotation.y = Math.PI;
@@ -325,12 +331,34 @@ export class BattleScene {
 
   setEnemySpecies(species: string, shiny = false, seed?: number | string): void {
     if (this.enemyGroup) this.scene.remove(this.enemyGroup);
+    this.lastE = { sp: species, shiny, seed };
     const e = buildProceduralCreature(species, shiny, seed);
-    applyToonLook(e);
+    applyCloseupStyle(e, this.style);
     e.scale.setScalar(1.55);
     e.position.copy(ENEMY_BASE);
     this.enemyGroup = e;
     this.scene.add(e);
+  }
+
+  setStyle(style: RenderStyle): void {
+    if (this.style === style) return;
+    this.style = style;
+    this.scene.remove(this.playerTrainer);
+    this.scene.remove(this.enemyTrainer);
+    this.playerTrainer = buildTrainer(0x2f6fdc, { hat: false, cap: true });
+    applyCloseupStyle(this.playerTrainer, style);
+    this.playerTrainer.position.set(5.6, 0, 4.2);
+    this.playerTrainer.rotation.y = -0.55;
+    this.playerTrainer.visible = false;
+    this.scene.add(this.playerTrainer);
+    this.enemyTrainer = buildTrainer(0xe0566f, { hat: true, hatColor: 0xffcf4a, cap: false });
+    applyCloseupStyle(this.enemyTrainer, style);
+    this.enemyTrainer.position.set(-5.6, 0, -4.1);
+    this.enemyTrainer.rotation.y = Math.PI - 0.55;
+    this.enemyTrainer.visible = false;
+    this.scene.add(this.enemyTrainer);
+    if (this.lastP) this.setPlayerSpecies(this.lastP.sp, this.lastP.shiny, this.lastP.seed);
+    if (this.lastE) this.setEnemySpecies(this.lastE.sp, this.lastE.shiny, this.lastE.seed);
   }
 
   removeCombatant(side: Side): void {

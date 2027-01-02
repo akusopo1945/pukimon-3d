@@ -9,6 +9,9 @@ import { MOVE_FX, TYPE_FX_COLOR } from '../src/engine/move-fx';
 import { buildBike } from '../src/engine/models';
 import { buildProceduralCreature, evolutionStage, traitsFor, hashSeed } from '../src/engine/procedural';
 import { applyToonLook, toonMat } from '../src/engine/toon';
+import { applyPbrLook, applyCloseupStyle } from '../src/engine/pbr';
+import { finishTextures, finishTextureCount } from '../src/engine/textures';
+import { mat, matKey } from '../src/engine/models';
 import {
   newGame, createPuki, saveGame, loadGame, hasBackup, loadBackup, restoreBackup,
   exportPuki, importPuki, importSave, exportSave, slotInfo, pukiFileName, PUKI_FILE_FORMAT,
@@ -592,6 +595,45 @@ toonTarget.traverse((o) => {
 });
 assert(shells > 8 && toonMeshes > 8, 'toon shading and inverted hull outlines applied');
 assert(partCount(toonTarget) === beforeParts, 'outline shells are not batchable parts');
+
+// --- PBR materials & procedural textures ---
+const skinTex = finishTextures('skin')!;
+const furTex = finishTextures('fur')!;
+assert(!!skinTex && !!skinTex.normal && !!skinTex.roughness, 'procedural skin normal + roughness maps');
+assert(skinTex.normal.userData.texKey === 'skin:normal' && skinTex.roughness.userData.texKey === 'skin:rough', 'texture keys are stable');
+assert(skinTex.normal === finishTextures('skin')!.normal, 'procedural textures are cached');
+assert(finishTextureCount() >= 2, 'multiple procedural finishes generated');
+const pbrSkin = mat(0xff8844, { finish: 'skin' });
+const pbrFur = mat(0xff8844, { finish: 'fur' });
+assert(!!pbrSkin.normalMap && !!pbrSkin.roughnessMap, 'standard materials carry procedural maps');
+assert(matKey(pbrSkin) !== matKey(pbrFur), 'finish textures separate instancing buckets');
+const furry = buildProceduralCreature('wispurr', false, 'fur-check');
+assert(traitsFor(SPECIES.wispurr, 'fur-check').furry, 'furry trait is deterministic');
+let glossy = 0;
+let furParts = 0;
+furry.traverse((o) => {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || !m.userData.part) return;
+  const fin = (m.material as THREE.MeshStandardMaterial).userData.finish;
+  if (fin === 'polish') glossy++;
+  if (fin === 'fur') furParts++;
+});
+assert(glossy >= 8 && furParts > 12, 'eyes use glossy finish and furry creatures have fur-textured parts + tufts');
+const pbrTarget = buildProceduralCreature('blazefang', true, 'pbr-test');
+applyPbrLook(pbrTarget);
+let physical = 0;
+let clearcoat = 0;
+pbrTarget.traverse((o) => {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || m.userData.outline) return;
+  const p = m.material as THREE.MeshPhysicalMaterial;
+  if (p.isMeshPhysicalMaterial) physical++;
+  if ((p.clearcoat ?? 0) > 0.5) clearcoat++;
+});
+assert(physical > 8 && clearcoat >= 8, 'close-up PBR uses physical materials with clearcoat');
+const styleTarget = buildProceduralCreature('emberkit');
+applyCloseupStyle(styleTarget, 'toon');
+assert(styleTarget.children.some((c) => (c as THREE.Mesh).isMesh && ((c as THREE.Mesh).material as THREE.Material).type === 'MeshToonMaterial'), 'style toggle selects cel shading');
 
 console.log('PUKIMON TESTS OK', {
   species: Object.keys(SPECIES).length,

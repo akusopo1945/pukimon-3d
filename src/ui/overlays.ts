@@ -18,7 +18,7 @@ import {
   type RecipeId, type WeatherOption,
 } from '../game/town';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
-import { DEFAULT_TOUCH, KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings, type TouchSettings } from './settings';
+import { DEFAULT_TOUCH, KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type RenderStyle, type PadSettings, type TouchSettings } from './settings';
 import { LANG_LABELS, getLang, t, tr, type Lang } from '../i18n';
 
 export interface TitleCallbacks {
@@ -32,6 +32,7 @@ export interface TitleCallbacks {
   onPad: (pad: PadSettings) => void;
   onQuality: (q: GraphicsQuality) => void;
   onBloom: (on: boolean) => void;
+  onStyle: (s: RenderStyle) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
   onTouch: (t: TouchSettings) => void;
@@ -70,6 +71,7 @@ export interface MenuCallbacks {
   onPad: (pad: PadSettings) => void;
   onQuality: (q: GraphicsQuality) => void;
   onBloom: (on: boolean) => void;
+  onStyle: (s: RenderStyle) => void;
   onFast: (fast: boolean) => void;
   onPetHidden: (hidden: boolean) => void;
   onTouch: (t: TouchSettings) => void;
@@ -391,6 +393,7 @@ export class Overlays {
     continueSlot: number | null,
     touch: TouchSettings = DEFAULT_TOUCH,
     bloom = false,
+    style: RenderStyle = 'pbr',
   ): void {
     this.titleOverlay?.remove();
     const el = document.createElement('div');
@@ -406,6 +409,7 @@ export class Overlays {
     let curTouch: TouchSettings = { ...touch };
     let curQuality = quality;
     let curBloom = bloom;
+    let curStyle = style;
     let curFast = fast;
     let curPetHidden = petHidden;
     let curContinue = continueSlot;
@@ -487,6 +491,8 @@ export class Overlays {
               </select>
               <label class="setting-row"><input type="checkbox" data-bloom ${curBloom ? 'checked' : ''}> ${t('Cinematic bloom & grading')}</label>
               <span class="sub">${t('Adds soft glow and color grading; slightly heavier')}</span>
+              <label class="setting-row"><input type="checkbox" data-style ${curStyle === 'toon' ? 'checked' : ''}> ${t('Stylized cel shading')}</label>
+              <span class="sub">${t('Toon bands + outlines instead of realistic PBR')}</span>
               <label class="setting-row"><input type="checkbox" data-pet-hidden ${curPetHidden ? 'checked' : ''}> ${t('Pukimon in bag')}</label>
               <span class="sub">${t('Hide your follower as if tucked into your bag')}</span>
             </div></div>
@@ -528,7 +534,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.15.1' })}</p>
+              <p>${t('Version {v}', { v: '2.16.0' })}</p>
             </div>
           </div>`;
       }
@@ -625,6 +631,8 @@ export class Overlays {
       if (qSel) qSel.onchange = () => { curQuality = qSel.value as GraphicsQuality; cb.onQuality(curQuality); };
       const bloomEl = el.querySelector<HTMLInputElement>('[data-bloom]');
       if (bloomEl) bloomEl.onchange = () => { curBloom = bloomEl.checked; cb.onBloom(curBloom); };
+      const styleEl = el.querySelector<HTMLInputElement>('[data-style]');
+      if (styleEl) styleEl.onchange = () => { curStyle = styleEl.checked ? 'toon' : 'pbr'; cb.onStyle(curStyle); };
       const fastEl = el.querySelector<HTMLInputElement>('[data-fast]');
       if (fastEl) fastEl.onchange = () => { curFast = fastEl.checked; cb.onFast(curFast); };
       const petEl = el.querySelector<HTMLInputElement>('[data-pet-hidden]');
@@ -1252,7 +1260,7 @@ export class Overlays {
     render();
   }
 
-  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, pad: PadSettings, quality: GraphicsQuality = 'high', fast = false, petHidden = false, touch: TouchSettings = DEFAULT_TOUCH, bloom = false): void {
+  openMenu(state: GameState, cb: MenuCallbacks, audio: AudioSettings, activeSlot: number, a11y: A11ySettings, keys: KeyMap, pad: PadSettings, quality: GraphicsQuality = 'high', fast = false, petHidden = false, touch: TouchSettings = DEFAULT_TOUCH, bloom = false, style: RenderStyle = 'pbr'): void {
     this.closeMenu();
     const el = document.createElement('div');
     el.className = 'overlay';
@@ -1316,6 +1324,8 @@ export class Overlays {
             </select>
             <label class="setting-row"><input type="checkbox" data-bloom ${bloom ? 'checked' : ''}> ${t('Cinematic bloom & grading')}</label>
             <span class="sub">${t('Adds soft glow and color grading; slightly heavier')}</span>
+            <label class="setting-row"><input type="checkbox" data-style ${style === 'toon' ? 'checked' : ''}> ${t('Stylized cel shading')}</label>
+            <span class="sub">${t('Toon bands + outlines instead of realistic PBR')}</span>
             <label class="setting-row"><input type="checkbox" data-a11y-motion ${a11y.reduceMotion ? 'checked' : ''}> ${t('Reduce motion')}</label>
             <span class="sub">${t('Disables UI animations and camera shake')}</span>
             <label class="setting-row"><input type="checkbox" data-a11y-text ${a11y.largeText ? 'checked' : ''}> ${t('Large text')}</label>
@@ -1418,6 +1428,10 @@ export class Overlays {
       panel.querySelector<HTMLInputElement>('[data-bloom]')?.addEventListener('change', (e) => {
         bloom = (e.target as HTMLInputElement).checked;
         cb.onBloom(bloom);
+      });
+      panel.querySelector<HTMLInputElement>('[data-style]')?.addEventListener('change', (e) => {
+        style = (e.target as HTMLInputElement).checked ? 'toon' : 'pbr';
+        cb.onStyle(style);
       });
       panel.querySelector<HTMLInputElement>('[data-fast]')?.addEventListener('change', (e) => {
         fast = (e.target as HTMLInputElement).checked;

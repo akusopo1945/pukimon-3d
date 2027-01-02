@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPECIES, type PukiType, type SpeciesDef } from '../data/species';
 import { BOX, CAPSULE, DISC, DROP, OCTA, SPHERE, TORUS, mat, tagPart } from './models';
+import type { Finish } from './textures';
 
 /**
  * Procedural Anatomy Grammar for Pukimon 3D.
@@ -56,6 +57,7 @@ export interface CreatureTraits {
   pattern: Pattern;
   patternCount: number;
   ring: boolean;
+  furry: boolean;
   r: () => number;
 }
 
@@ -88,11 +90,14 @@ export function traitsFor(sp: SpeciesDef, seed?: number | string): CreatureTrait
     pattern: TYPE_PATTERN[sp.type],
     patternCount: Math.min(7, 2 + stage + Math.floor(indRng() * 3)),
     ring: stage >= 1,
+    furry: sp.type === 'normal' || sp.type === 'grass' || indRng() < 0.28,
     r: indRng,
   };
 }
 
 type PartOpts = Parameters<typeof mat>[1];
+/** Finish applied to parts that do not specify their own; set per creature inside buildProceduralCreature. */
+let curFinish: Finish = 'skin';
 
 function part(
   geo: THREE.BufferGeometry, color: number,
@@ -100,7 +105,7 @@ function part(
   sx: number, sy: number, sz: number,
   rx = 0, ry = 0, rz = 0, opts?: PartOpts,
 ): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat(color, opts));
+  const m = new THREE.Mesh(geo, mat(color, opts ?? { finish: curFinish }));
   m.position.set(x, y, z);
   m.rotation.set(rx, ry, rz);
   m.scale.set(sx, sy, sz);
@@ -148,11 +153,12 @@ function procEyes(g: THREE.Group, x: number, y: number, z: number, size: number,
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(side * x, y, z);
-    eye.add(ellip(size * 0.78, 0xffffff, 0, 0, 0, 1, 1.2, 0.45));
-    eye.add(ellip(size * 0.54, brow, side * -0.012, -0.006, size * 0.16, 0.95, 1.15, 0.4));
-    eye.add(ellip(size * 0.34, 0x16202b, side * -0.018, -0.008, size * 0.28, 0.9, 1.05, 0.35));
-    eye.add(ellip(size * 0.16, 0xffffff, side * -0.055, size * 0.2, size * 0.4, 1, 1, 0.6));
-    eye.add(ellip(size * 0.08, 0xffffff, side * 0.04, -size * 0.2, size * 0.38, 1, 1, 0.6));
+    // Glossy clearcoat finish gives eyes a wet, lifelike catchlight in close-up PBR.
+    eye.add(ellip(size * 0.78, 0xffffff, 0, 0, 0, 1, 1.2, 0.45, { finish: 'polish' }));
+    eye.add(ellip(size * 0.54, brow, side * -0.012, -0.006, size * 0.16, 0.95, 1.15, 0.4, { finish: 'polish' }));
+    eye.add(ellip(size * 0.34, 0x16202b, side * -0.018, -0.008, size * 0.28, 0.9, 1.05, 0.35, { finish: 'polish' }));
+    eye.add(ellip(size * 0.16, 0xffffff, side * -0.055, size * 0.2, size * 0.4, 1, 1, 0.6, { finish: 'polish' }));
+    eye.add(ellip(size * 0.08, 0xffffff, side * 0.04, -size * 0.2, size * 0.38, 1, 1, 0.6, { finish: 'polish' }));
     // Eyelid parks off-screen by default: adoptModel() copies transforms but ignores visible flags,
     // so overworld wild creatures never show a lid. setCreatureBlink() lowers it for blink frames.
     const lid = new THREE.Group();
@@ -235,10 +241,10 @@ function procEars(g: THREE.Group, type: PukiType, accent: number, x: number, y: 
     } else if (type === 'electric') {
       p.add(part(BOX, accent, s * 0.02, 0.12 * l, 0, 0.08, 0.28 * l, 0.08, 0, 0, s * 0.25 + tr.earTilt, { emissive: accent }));
       p.add(part(BOX, mixColor(accent, 0xffffff, 0.4), s * 0.09, 0.28 * l, 0, 0.07, 0.2 * l, 0.07, 0, 0, s * -0.45));
-      p.add(octa(0.07, 0xfff3b0, s * 0.13, 0.39 * l, 0, 0, 0, 0, { emissive: 0xffe066 }));
+      p.add(octa(0.07, 0xfff3b0, s * 0.13, 0.39 * l, 0, 0, 0, 0, { emissive: 0xffe066, finish: 'polish' }));
     } else if (type === 'fire') {
       p.add(drop(0.13 * l, 0.42 * l, accent, 0, 0, 0, 0, 0, s * -0.22 + tr.earTilt));
-      p.add(drop(0.08 * l, 0.26 * l, 0xffe38a, s * 0.03, 0.1 * l, 0.02, 0, 0, s * -0.3, { emissive: 0xff9a3d }));
+      p.add(drop(0.08 * l, 0.26 * l, 0xffe38a, s * 0.03, 0.1 * l, 0.02, 0, 0, s * -0.3, { emissive: 0xff9a3d, finish: 'polish' }));
     } else {
       p.add(cap(0.11 * l, 0.19 * l, accent, 0, 0, 0, 0, 0, s * -0.18 + tr.earTilt));
       p.add(ellip(0.07 * l, mixColor(accent, 0xffffff, 0.4), s * 0.02, -0.02, 0.06, 0.7, 1.1, 0.4));
@@ -259,9 +265,9 @@ function procTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: 
 
   if (type === 'fire') {
     p.add(cap(0.11, 0.34 * flourish, baseCol, 0, 0.04, -0.16, -1.05, 0, curl * 0.4));
-    p.add(drop(0.19 * flourish, 0.42 * flourish, 0xff7a3d, 0, 0.22, -0.42, -0.75, 0, curl, { emissive: glow }));
-    p.add(drop(0.11 * flourish, 0.28 * flourish, 0xffd166, 0, 0.42, -0.55, -0.55, 0, curl, { emissive: 0xff9a3d }));
-    if (tr.stage >= 1) p.add(drop(0.08, 0.2, 0xffe9a8, 0.12, 0.3, -0.5, -0.8, 0, -0.4, { emissive: 0xffb84d }));
+    p.add(drop(0.19 * flourish, 0.42 * flourish, 0xff7a3d, 0, 0.22, -0.42, -0.75, 0, curl, { emissive: glow, finish: 'polish' }));
+    p.add(drop(0.11 * flourish, 0.28 * flourish, 0xffd166, 0, 0.42, -0.55, -0.55, 0, curl, { emissive: 0xff9a3d, finish: 'polish' }));
+    if (tr.stage >= 1) p.add(drop(0.08, 0.2, 0xffe9a8, 0.12, 0.3, -0.5, -0.8, 0, -0.4, { emissive: 0xffb84d, finish: 'polish' }));
   } else if (type === 'water') {
     p.add(cap(0.12, 0.32 * flourish, baseCol, 0, 0, -0.16, -1.1, 0, curl * 0.5));
     p.add(drop(0.23 * flourish, 0.46 * flourish, mixColor(accent, 0xffffff, 0.25), 0, 0.06, -0.46, -1.25, 0, curl));
@@ -274,9 +280,9 @@ function procTail(g: THREE.Group, type: PukiType, accent: number, x: number, y: 
     p.add(drop(0.18 * flourish, 0.46 * flourish, accent, 0, 0.1, -0.36, -1.2, 0, curl));
     p.add(cap(0.022, 0.22 * flourish, mixColor(accent, 0xffffff, 0.5), 0, 0.18, -0.44, -1.2, 0, curl));
   } else if (type === 'electric') {
-    p.add(part(BOX, accent, 0, 0.02, -0.14, 0.12, 0.14, 0.32, -0.3, 0, curl * 0.4, { emissive: glow }));
-    p.add(part(BOX, accent, 0.08, 0.13, -0.36, 0.12, 0.14, 0.3, 0.25, 0, -0.3, { emissive: glow }));
-    p.add(octa(0.12 * flourish, 0xfff3b0, 0.14, 0.22, -0.54, 0, 0, 0, { emissive: 0xffd23f }));
+    p.add(part(BOX, accent, 0, 0.02, -0.14, 0.12, 0.14, 0.32, -0.3, 0, curl * 0.4, { emissive: glow, finish: 'polish' }));
+    p.add(part(BOX, accent, 0.08, 0.13, -0.36, 0.12, 0.14, 0.3, 0.25, 0, -0.3, { emissive: glow, finish: 'polish' }));
+    p.add(octa(0.12 * flourish, 0xfff3b0, 0.14, 0.22, -0.54, 0, 0, 0, { emissive: 0xffd23f, finish: 'polish' }));
   } else if (type === 'rock') {
     p.add(octa(0.2 * flourish, baseCol, 0, 0, -0.18, 0.3, 0, curl));
     if (tr.stage >= 1) p.add(octa(0.13, mixColor(baseCol, 0xffffff, 0.25), 0.14, 0.12, -0.3, 0, 0.4, -0.3));
@@ -298,16 +304,16 @@ function procCrest(g: THREE.Group, tr: CreatureTraits, accent: number, light: nu
     const z = z0 - Math.abs(t) * 0.12;
     const sc = 1 + (1 - Math.abs(t)) * 0.28 + tr.stage * 0.08;
     if (tr.crest === 'flame') {
-      g.add(drop(0.11 * sc, 0.28 * sc, accent, x, y, z, -0.35, 0, t * 0.5, { emissive: glow }));
-      g.add(drop(0.06 * sc, 0.17 * sc, 0xffd166, x, y + 0.12 * sc, z - 0.03, -0.35, 0, t * 0.5, { emissive: 0xffa03d }));
+      g.add(drop(0.11 * sc, 0.28 * sc, accent, x, y, z, -0.35, 0, t * 0.5, { emissive: glow, finish: 'polish' }));
+      g.add(drop(0.06 * sc, 0.17 * sc, 0xffd166, x, y + 0.12 * sc, z - 0.03, -0.35, 0, t * 0.5, { emissive: 0xffa03d, finish: 'polish' }));
     } else if (tr.crest === 'fin') {
       g.add(drop(0.12 * sc, 0.3 * sc, accent, x, y, z, -0.45, 0, t * 0.65));
     } else if (tr.crest === 'leaf') {
       g.add(drop(0.1 * sc, 0.32 * sc, accent, x, y, z, -0.3, 0, t * 0.7));
       g.add(cap(0.015, 0.16 * sc, light, x, y + 0.08 * sc, z + 0.02, -0.3, 0, t * 0.7));
     } else if (tr.crest === 'bolt') {
-      g.add(part(BOX, accent, x, y + 0.06 * sc, z, 0.07, 0.22 * sc, 0.07, -0.2, 0, t * 0.7, { emissive: glow }));
-      g.add(octa(0.05 * sc, light, x, y + 0.19 * sc, z - 0.03, 0, 0, 0, { emissive: glow }));
+      g.add(part(BOX, accent, x, y + 0.06 * sc, z, 0.07, 0.22 * sc, 0.07, -0.2, 0, t * 0.7, { emissive: glow, finish: 'polish' }));
+      g.add(octa(0.05 * sc, light, x, y + 0.19 * sc, z - 0.03, 0, 0, 0, { emissive: glow, finish: 'polish' }));
     } else if (tr.crest === 'crystal') {
       g.add(octa(0.13 * sc, accent, x, y + 0.05 * sc, z, 0.25, 0, t * 0.6));
       g.add(octa(0.07 * sc, light, x + 0.03, y + 0.14 * sc, z, 0, 0.4, -0.2));
@@ -338,7 +344,7 @@ function procPattern(
     q.setFromUnitVectors(UP, normal);
     let p: THREE.Mesh;
     if (tr.pattern === 'runes') {
-      p = octa(sz * 0.8, accent, x, y, z, 0, 0, 0, { emissive: glow });
+      p = octa(sz * 0.8, accent, x, y, z, 0, 0, 0, { emissive: glow, finish: 'polish' });
       p.quaternion.copy(q);
     } else if (tr.pattern === 'stripes') {
       p = part(DISC, accent, x, y, z, sz * 0.4, 1, sz * 2.1);
@@ -350,6 +356,20 @@ function procPattern(
       p.quaternion.copy(q);
     }
     g.add(p);
+  }
+}
+
+/** Optional hair/fur silhouette detail: tapered tufts on crown/cheeks, all instancer-tagged. */
+function procFur(g: THREE.Group, tr: CreatureTraits, body: number, accent: number, yTop: number, r: number): void {
+  const n = 6 + Math.floor(tr.r() * 5);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + tr.r() * 0.4;
+    const rad = r * (0.42 + tr.r() * 0.42);
+    const x = Math.cos(a) * rad;
+    const z = Math.sin(a) * rad * 0.85;
+    const col = i % 3 === 0 ? mixColor(body, accent, 0.45) : body;
+    g.add(drop(0.032 + tr.r() * 0.018, 0.11 + tr.r() * 0.09, col, x, yTop, z,
+      (tr.r() - 0.5) * 0.4, a, (tr.r() - 0.5) * 0.5, { finish: 'fur' }));
   }
 }
 
@@ -369,6 +389,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
   const dark = 0x16202b;
   const glow = shiny ? accent : (sp.type === 'electric' || sp.type === 'fire' ? accent : 0x000000);
   const tr = traitsFor(sp, seed);
+  curFinish = tr.furry ? 'fur' : 'skin';
   const h = tr.head;
   const b = tr.bulk;
   const s = tr.sleek;
@@ -380,6 +401,8 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
   let patternRadii = new THREE.Vector3();
   let crestY = 1.2;
   let crestZ = -0.2;
+  let furY = 1.0;
+  let furR = 0.3;
 
   if (sp.shape === 'quad') {
     g.add(ellip(0.46 * b, body, 0, 0.58, 0, 0.95, 0.78 * b, 1.15 * s));
@@ -394,7 +417,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
       for (const sz of [-1, 1]) {
         g.add(cap(0.11 * s, 0.16 * s, accent, sx * 0.26 * b, 0.28, sz * 0.34, 0, 0, 0));
         g.add(ellip(0.15 * b, body, sx * 0.26 * b, 0.14, sz * 0.36, 0.85, 0.5, 0.9));
-        if (tr.stage >= 1) g.add(octa(0.045, light, sx * 0.32 * b, 0.38, sz * 0.34, 0, 0, 0, { emissive: glow }));
+        if (tr.stage >= 1) g.add(octa(0.045, light, sx * 0.32 * b, 0.38, sz * 0.34, 0, 0, 0, { emissive: glow, finish: 'polish' }));
       }
     }
     tail = procTail(g, sp.type, accent, 0, 0.8, -0.56 * s, tr, glow);
@@ -402,6 +425,8 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     patternRadii = new THREE.Vector3(0.44 * b, 0.36 * b, 0.53 * s);
     crestY = 1.05;
     crestZ = -0.28;
+    furY = 1.22 * h;
+    furR = 0.26 * h;
   } else if (sp.shape === 'biped') {
     for (const sx of [-1, 1]) {
       g.add(cap(0.13 * s, 0.18 * s, accent, sx * 0.18, 0.23, 0, 0, 0, sx * -0.06));
@@ -423,6 +448,8 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     patternRadii = new THREE.Vector3(0.33 * b, 0.39 * b, 0.28 * s);
     crestY = 1.58 * h;
     crestZ = -0.02;
+    furY = 1.52 * h;
+    furR = 0.22 * h;
   } else {
     g.add(ellip(0.5 * b, body, 0, 0.58, 0, 1, 0.92 * b, 0.95 * s));
     g.add(ellip(0.32 * b, belly, 0, 0.46, 0.3, 1, 0.82, 0.55));
@@ -438,7 +465,11 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
     patternRadii = new THREE.Vector3(0.5 * b, 0.46 * b, 0.48 * s);
     crestY = 0.96;
     crestZ = -0.08;
+    furY = 0.98 * h;
+    furR = 0.38 * h;
   }
+
+  if (tr.furry) procFur(g, tr, body, accent, furY, furR);
 
   const crest = new THREE.Group();
   g.add(crest);
@@ -449,7 +480,7 @@ export function buildProceduralCreature(speciesId: string, shiny = false, seed?:
   const sparkles = new THREE.Group();
   g.add(sparkles);
   if (tr.ring) {
-    crest.add(torus(0.34 * h, 0.65, accent, 0, crestY + 0.22, crestZ, Math.PI / 2, 0, 0, { emissive: glow }));
+    crest.add(torus(0.34 * h, 0.65, accent, 0, crestY + 0.22, crestZ, Math.PI / 2, 0, 0, { emissive: glow, finish: 'polish' }));
   }
   if (shiny) {
     for (let i = 0; i < 4; i++) {

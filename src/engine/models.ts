@@ -1,22 +1,64 @@
 import * as THREE from 'three';
 import { SPECIES, type PukiType } from '../data/species';
+import { finishTextures, type Finish } from './textures';
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 
-export function mat(color: number, opts: { emissive?: number; opacity?: number; transparent?: boolean; rough?: number } = {}): THREE.MeshStandardMaterial {
-  const key = `${color}-${opts.emissive ?? 0}-${opts.opacity ?? 1}-${opts.transparent ?? false}-${opts.rough ?? 0.85}`;
+export interface MatOpts {
+  emissive?: number;
+  opacity?: number;
+  transparent?: boolean;
+  rough?: number;
+  finish?: Finish;
+  metalness?: number;
+  clearcoat?: number;
+  sheen?: number;
+}
+
+const FINISH_DEFAULTS: Record<Finish, { rough: number; metalness: number }> = {
+  matte:  { rough: 0.85, metalness: 0.05 },
+  skin:   { rough: 0.82, metalness: 0.04 },
+  fur:    { rough: 0.92, metalness: 0.0 },
+  polish: { rough: 0.32, metalness: 0.08 },
+  scale:  { rough: 0.62, metalness: 0.08 },
+  stone:  { rough: 0.88, metalness: 0.03 },
+  wood:   { rough: 0.80, metalness: 0.02 },
+  metal:  { rough: 0.34, metalness: 0.62 },
+};
+
+/**
+ * Shared PBR material factory. Default `skin` finish attaches cached procedural normal +
+ * roughness maps; identical finishes share the same texture objects, so instancing buckets
+ * stay grouped by geometry × finish × roughness instead of exploding per colour.
+ */
+export function mat(color: number, opts: MatOpts = {}): THREE.MeshStandardMaterial {
+  const finish: Finish = opts.finish ?? 'skin';
+  const def = FINISH_DEFAULTS[finish];
+  const rough = opts.rough ?? def.rough;
+  const metalness = opts.metalness ?? def.metalness;
+  const clearcoat = opts.clearcoat ?? 0;
+  const sheen = opts.sheen ?? 0;
+  const key = `${color}|${opts.emissive ?? 0}|${opts.opacity ?? 1}|${opts.transparent ?? false}|${rough}|${metalness}|${finish}|${clearcoat}|${sheen}`;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
+    const tex = finishTextures(finish);
+    const physical = clearcoat > 0 || sheen > 0;
+    const Ctor = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    m = new Ctor({
       color,
       flatShading: false,
-      roughness: opts.rough ?? 0.85,
-      metalness: 0.05,
+      roughness: rough,
+      metalness,
+      normalMap: tex?.normal ?? null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: tex?.roughness ?? null,
       emissive: opts.emissive ?? 0x000000,
       emissiveIntensity: opts.emissive ? 0.45 : 0,
       transparent: opts.transparent ?? false,
       opacity: opts.opacity ?? 1,
-    });
+      ...(physical ? { clearcoat, clearcoatRoughness: 0.18, sheen, sheenRoughness: 0.82 } : {}),
+    }) as THREE.MeshStandardMaterial;
+    m.userData.finish = finish;
     matCache.set(key, m);
   }
   return m;
@@ -53,7 +95,13 @@ export function geoKey(geo: THREE.BufferGeometry): string {
  */
 export function matKey(m: THREE.MeshStandardMaterial): string {
   const color = m.userData.keepColor ? m.color.getHex() : 0xffffff;
-  return `${m.type}|${color}|${m.emissive.getHex()}|${m.roughness}|${m.metalness}|${m.transparent ? m.opacity : 1}|${m.flatShading ? 1 : 0}|${m.emissiveIntensity.toFixed(3)}|${m.side}`;
+  const nm = (m.normalMap?.userData?.texKey as string) ?? '';
+  const rm = (m.roughnessMap?.userData?.texKey as string) ?? '';
+  const p = m as THREE.MeshPhysicalMaterial;
+  const cc = p.clearcoat ?? 0;
+  const ccr = p.clearcoatRoughness ?? 0;
+  const sh = p.sheen ?? 0;
+  return `${m.type}|${color}|${m.emissive.getHex()}|${m.roughness}|${m.metalness}|${m.transparent ? m.opacity : 1}|${m.flatShading ? 1 : 0}|${m.emissiveIntensity.toFixed(3)}|${m.side}|${nm}|${rm}|${cc}|${ccr}|${sh}`;
 }
 
 export const BOX = UNIT_BOX();
