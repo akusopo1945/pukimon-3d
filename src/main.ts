@@ -359,6 +359,9 @@ class Game {
 
   /** Sun shadow map size / frustum per quality tier (High keeps the full 1024 map + soft shadows). */
   private applySunShadow(): void {
+    // applyQuality() runs once in the constructor before the sun is created; the actual sun
+    // setup calls this again right after assigning this.sun.
+    if (!this.sun) return;
     const size = this.quality === 'high' ? 1024 : this.quality === 'medium' ? 512 : 256;
     const extent = this.quality === 'high' ? 16 : 12;
     const shadow = this.sun.shadow;
