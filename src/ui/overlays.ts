@@ -2,11 +2,13 @@ import { ABILITY_NAMES, MOVES, SPECIES, STARTERS, STATUS_NAMES, TYPE_COLORS, TYP
 import { FAST_TRAVEL_SPOTS, MAPS, getMap } from '../data/maps';
 import { ACHIEVEMENTS, achievementCount, isHatUnlocked } from '../game/achievements';
 import { pukiName, type GameState, type PukiInst } from '../game/state';
-import { loadTowerBoard } from '../game/tower';
 import type { AudioSettings, GameAudio } from '../audio';
 import { portraitUrl } from './portraits';
 import { icon } from './icons';
-import { QUESTS } from '../game/quests';
+import {
+  getTrackedObjective, setTrackedObjective, guideSteps, guideTravelMap,
+  journalEntries, objectiveMarker, mapLabel, isCaveMap,
+} from '../game/guide';
 import { RELEARN_COST, SHOP_ITEMS, type ShopItemId } from '../game/economy';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
 import { KEY_OPTIONS, PAD_ACTIONS, PAD_BUTTON_OPTIONS, keyLabel, type A11ySettings, type GraphicsQuality, type KeyMap, type PadAction, type PadSettings } from './settings';
@@ -335,7 +337,7 @@ export class Overlays {
               <p><b>PUKIMON 3D</b> — ${t('Original fan-made web game. Pukimon, Palmwind Town and all assets are original creations.')}</p>
               <p>${t('Built with Three.js, TypeScript and Vite. All models and textures are generated procedurally in code, with region-themed BGM tracks and recorded SFX.')}</p>
               <p>${t('Inspired by classic blocky 3D monster-collecting games. Not affiliated with any commercial franchise.')}</p>
-              <p>${t('Version {v}', { v: '2.7.2' })}</p>
+              <p>${t('Version {v}', { v: '2.8.0' })}</p>
             </div>
           </div>`;
       }
@@ -1378,45 +1380,67 @@ export class Overlays {
     render();
   }
 
-  showJournal(state: GameState, onClose: () => void): void {
-    const caught = Object.values(state.dex ?? {}).filter((v) => v === 'caught').length;
-    const quests: { title: string; done: boolean; hint: string }[] = [
-      { title: tr('Pick a starter Pukimon'), done: state.party.length + state.box.length > 0, hint: tr('Choose Emberkit, Tidepup or Leafling.') },
-      { title: tr('Visit Mosswood'), done: !!state.flags['visited_mosswood'], hint: tr('Head north from Palmwind Town.') },
-      { title: tr('Defeat Warden Fern of Mosswood'), done: !!state.flags['defeated_warden_mosswood'], hint: tr('Find her clearing east of the forest path.') },
-      { title: tr('Visit Ember Ridge'), done: !!state.flags['visited_ember'], hint: tr('Follow the east gate from Mosswood.') },
-      { title: tr('Defeat Warden Ignis of Ember Ridge'), done: !!state.flags['defeated_warden_ember'], hint: tr('North branch of the ridge path.') },
-      { title: tr('Visit Tidal Shore'), done: !!state.flags['visited_tidal'], hint: tr('South from Ember Ridge, or south from Stillwater Pond.') },
-      { title: tr('Defeat Warden Coral of Tidal Shore'), done: !!state.flags['defeated_warden_tidal'], hint: tr('Near the pier on the beach.') },
-      { title: t('Catch {n} Pukimon', { n: 3 }), done: caught >= 3, hint: t('Caught so far: {n}', { n: caught }) },
-      { title: tr('Visit Frostpeak'), done: !!state.flags['visited_frostpeak'], hint: tr('Head east from Tidal Shore.') },
-      { title: tr('Defeat Warden Bora of Frostpeak'), done: !!state.flags['defeated_warden_frost'], hint: tr('Find her near the frozen peak path.') },
-      { title: tr('Defeat Deep Warden Mire'), done: !!state.flags['defeated_warden_deep_moss'], hint: tr('Descend to the lower floor of Mossy Cave.') },
-      { title: tr('Defeat Deep Warden Cinder'), done: !!state.flags['defeated_warden_deep_ember'], hint: tr('Descend to the lower floor of Ember Mine.') },
-      { title: tr('Defeat Deep Warden Rime'), done: !!state.flags['defeated_warden_deep_frost'], hint: tr('Find Frost Hollow on the east side of Frostpeak.') },
-      { title: t('Battle Tower best streak: {n}', { n: state.towerBest ?? 0 }), done: (state.towerBest ?? 0) >= 3, hint: t('Endless mode — boss every 5 rounds. Local board: {board}', { board: loadTowerBoard().map((e) => e.streak).join(', ') || 'empty' }) },
-      { title: tr('Legend: Verdantle'), done: !!state.flags['legend_verdantle'], hint: tr('Defeat Warden Fern and Mossy Cave keeper, then visit Moss Shrine.') },
-      { title: tr('Legend: Cindrake'), done: !!state.flags['legend_cindrake'], hint: tr('Defeat Warden Ignis and Ember Mine keeper after Verdantle, then visit Ember Shrine.') },
-      { title: tr('Legend: Abyssaur'), done: !!state.flags['legend_abyssaur'], hint: tr('Defeat Warden Coral after Cindrake, then visit Tidal Shrine.') },
-      { title: tr('Nursery: hatch an egg'), done: !!state.flags['hatched_egg'], hint: tr('Leave two Pukimon with Breeder Nia in Your Home, walk around, then return.') },
-      { title: tr('Win a daily minigame'), done: (state.stats?.minigames ?? 0) >= 1, hint: tr('Talk to Game Host Pip in Palmwind Town.') },
-      { title: tr('Harvest berries at home'), done: (state.stats?.harvests ?? 0) >= 1, hint: tr('Plant, water, then harvest a garden plot in Your Home.') },
-      { title: tr('Collect 3 hidden sparkles'), done: (state.stats?.hidden ?? 0) >= 3, hint: t('Found so far: {n}', { n: state.stats?.hidden ?? 0 }) },
-      ...QUESTS.map((q) => ({
-        title: `${t('Side Quest: {title}', { title: tr(q.title) })}${state.flags[`quest_${q.id}`] ? ` ${tr('(claimed)')}` : ''}`,
-        done: q.done(state),
-        hint: `${tr(q.desc)} ${tr('Claim rewards from Quest Clerk Rani in Palmwind Town.')}`,
-      })),
-    ];
-    const rows = quests.map((q) => `<div class="menu-row">
-      <div class="info"><b>${q.done ? '✓' : '○'} ${q.title}</b><div class="sub">${q.hint}</div></div>
-    </div>`).join('');
-    const panel = this.openModalPanel(`
-      <div class="menu-head"><h2>${icon('journal', 22)} ${t('Journal')}</h2><span class="sub" style="color:#9fb2c8">${quests.filter((q) => q.done).length}/${quests.length} ${t('complete')}</span></div>
-      <div class="menu-list">${rows}</div>
-      <div class="menu-actions"><button class="btn" data-close>${t('Close')}</button></div>
-    `);
-    panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+  showJournal(
+    state: GameState,
+    onClose: () => void,
+    onTravel?: (mapId: string) => void,
+    onOpenMap?: () => void,
+  ): void {
+    const entries = journalEntries(state);
+    let trackedId = getTrackedObjective();
+    if (!entries.some((e) => e.id === trackedId)) trackedId = null;
+    let tab = 'main';
+
+    const render = () => {
+      const tracked = entries.find((e) => e.id === trackedId) ?? null;
+      const travelId = tracked ? guideTravelMap(tracked, state) : null;
+      const list = entries.filter((e) => (tab === 'main') !== e.id.startsWith('quest_'));
+      const rows = list.map((e) => {
+        const active = e.id === trackedId;
+        return `<div class="menu-row journal-row${active ? ' active' : ''}${e.done ? ' done' : ''}">
+          <div class="info"><b>${e.done ? '✓' : '○'} ${e.title}</b><div class="sub">${e.hint}</div></div>
+          <button class="btn alt journal-track-btn" data-track="${e.id}" ${active ? 'disabled' : ''}>${active ? t('Tracking') : t('Track')}</button>
+        </div>`;
+      }).join('');
+      const guideHtml = tracked
+        ? `<h3>${t('Active Guide')}</h3>
+           <div class="journal-guide-title">${tracked.done ? '✓' : '★'} ${tracked.title}</div>
+           <div class="sub journal-guide-place">${t('Objective')}: ${mapLabel(tracked.guide.mapId)} (${tracked.guide.x}, ${tracked.guide.z})${isCaveMap(tracked.guide.mapId) ? ` · ${t('Cave')}` : ''}</div>
+           <ol class="journal-steps">${guideSteps(tracked).map((s) => `<li>${s}</li>`).join('')}</ol>
+           <div class="journal-guide-actions">
+             ${travelId ? `<button class="btn" data-jtravel="${travelId}">${t('Fast Travel')}: ${mapLabel(travelId)}</button>` : ''}
+             <button class="btn alt" data-jmap>${t('Show on Map')}</button>
+             <button class="btn alt" data-juntrack>${t('Stop Tracking')}</button>
+           </div>`
+        : `<h3>${t('Active Guide')}</h3>
+           <div class="sub">${t('Track any objective to see step-by-step directions and a map marker.')}</div>`;
+      const panel = this.openModalPanel(`
+        <div class="menu-head"><h2>${icon('journal', 22)} ${t('Journal')}</h2><span class="sub" style="color:#9fb2c8">${entries.filter((e) => e.done).length}/${entries.length} ${t('complete')}</span></div>
+        ${this.tabsHtml(tab, [['main', 'Main'], ['side', 'Side Quests']])}
+        <div class="journal-grid">
+          <div class="journal-guide">${guideHtml}</div>
+          <div class="journal-list">${rows}</div>
+        </div>
+        <div class="menu-foot"><button class="btn" data-close>${t('Close')}</button></div>
+      `);
+      panel.classList.add('journal-panel');
+      this.bindTabs(panel, (id) => { tab = id; render(); });
+      panel.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((b) => {
+        b.onclick = () => {
+          trackedId = trackedId === b.dataset.track ? null : b.dataset.track!;
+          setTrackedObjective(trackedId);
+          render();
+        };
+      });
+      const jt = panel.querySelector<HTMLButtonElement>('[data-jtravel]');
+      if (jt) jt.onclick = () => { if (travelId && onTravel) onTravel(travelId); };
+      const jm = panel.querySelector<HTMLButtonElement>('[data-jmap]');
+      if (jm) jm.onclick = () => { onOpenMap?.(); };
+      const ju = panel.querySelector<HTMLButtonElement>('[data-juntrack]');
+      if (ju) ju.onclick = () => { trackedId = null; setTrackedObjective(null); render(); };
+      panel.querySelector<HTMLButtonElement>('[data-close]')!.onclick = onClose;
+    };
+    render();
   }
 
   showAchievements(state: GameState, onToggleHat: () => void, onClose: () => void): void {
@@ -1829,7 +1853,7 @@ export class Overlays {
       <div class="map-grid">
         <div class="map-wrap"><canvas width="480" height="480" data-mapcanvas></canvas></div>
         <div class="map-side">
-          <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span></div>
+          <div class="map-legend"><span><i style="background:#ff4d4d"></i>${t('You')}</span><span><i style="background:#4ad8ff"></i>${t('Gate')}</span><span><i style="background:#ff9a4a"></i>${t('Cave')}</span><span><i style="background:#ffcf4a"></i>${t('NPC')}</span><span><i style="background:#ffffff"></i>${t('Sparkle')}</span><span><i style="background:#5fe08a"></i>${t('Grass')}</span><span><i style="background:#3f8fd6"></i>${t('Water')}</span><span><i style="background:#ff4d4d"></i>${t('Objective')}</span></div>
           <h3>${t('Fast Travel')}</h3>
           <div class="map-travel-list">${travelRows || `<div class="sub">${t('Explore new regions to unlock fast travel.')}</div>`}</div>
         </div>
@@ -1862,16 +1886,57 @@ export class Overlays {
         for (let x = 0; x < W; x++) {
           const ch = rows[z][x];
           let col = colors[ch];
-          if (!col) col = ch === 'H' || ch === 'o' ? '#e7d8b6' : ch === 'D' ? '#7a5230' : '#dcc48f';
+          if (!col) col = ch === 'H' || ch === 'o' ? '#e7d8b6' : ch === 'D' ? '#ff9a4a' : '#dcc48f';
           ctx.fillStyle = col;
           ctx.fillRect(ox + x * scale, oy + z * scale, Math.ceil(scale), Math.ceil(scale));
         }
       }
       for (const wp of map.warps) {
-        ctx.fillStyle = '#4ad8ff';
+        const wx = ox + (wp.x + 0.5) * scale;
+        const wy = oy + (wp.z + 0.5) * scale;
+        const cave = isCaveMap(wp.to);
+        ctx.fillStyle = cave ? '#ff9a4a' : '#4ad8ff';
         ctx.beginPath();
-        ctx.arc(ox + (wp.x + 0.5) * scale, oy + (wp.z + 0.5) * scale, Math.max(2.5, scale * 0.6), 0, Math.PI * 2);
+        ctx.arc(wx, wy, Math.max(2.5, scale * 0.55), 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#0d1520';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        const label = wp.label ? t(wp.label) : mapLabel(wp.to);
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const lx = Math.min(480 - tw - 7, Math.max(4, wx + 5));
+        const ly = Math.min(476, Math.max(10, wy + 3));
+        ctx.fillStyle = 'rgba(8,13,20,.82)';
+        ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+        ctx.fillStyle = cave ? '#ffc48a' : '#bff0ff';
+        ctx.fillText(label, lx, ly);
+      }
+      const trackedId = getTrackedObjective();
+      const tracked = trackedId ? journalEntries(state).find((e) => e.id === trackedId) : null;
+      const marker = tracked ? objectiveMarker(tracked) : null;
+      if (marker && marker.mapId === state.map) {
+        const mx = ox + (marker.x + 0.5) * scale;
+        const my = oy + (marker.z + 0.5) * scale;
+        ctx.strokeStyle = '#ff4d4d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(mx, my, Math.max(6, scale * 1.1), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ff4d4d';
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 5); ctx.lineTo(mx + 5, my); ctx.lineTo(mx, my + 5); ctx.lineTo(mx - 5, my);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = 'bold 9px system-ui, sans-serif';
+        const label = t('Objective');
+        const tw = ctx.measureText(label).width;
+        const lx = Math.min(480 - tw - 7, Math.max(4, mx + 7));
+        const ly = Math.min(476, Math.max(10, my - 8));
+        ctx.fillStyle = 'rgba(8,13,20,.86)';
+        ctx.fillRect(lx - 3, ly - 9, tw + 6, 12);
+        ctx.fillStyle = '#ff9b9b';
+        ctx.fillText(label, lx, ly);
       }
       for (const h of map.hidden ?? []) {
         if (state.flags[`item_${map.id}_${h.x}_${h.z}`]) continue;

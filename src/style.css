@@ -629,3 +629,34 @@ html.a11y-reduce-motion .press-start-btn { animation: none; }
   .map-travel-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .map-travel-btn .sub { display: none; }
 }
+
+/* ===== v2.8.0 Guided Journal ===== */
+.panel.journal-panel { max-height: calc(100dvh - 24px); overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.panel.journal-panel .menu-head { flex-wrap: nowrap; align-items: center; gap: 8px; }
+.panel.journal-panel .menu-head h2 { font-size: 19px; }
+.journal-grid { display: grid; grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.25fr); gap: 10px; flex: 1; min-height: 0; }
+.journal-guide { display: flex; flex-direction: column; gap: 5px; padding: 9px 11px; border: 2px solid #33475c; border-radius: 12px; background: rgba(20,30,42,.72); min-height: 0; }
+.journal-guide h3 { margin: 0; font-size: 13px; color: #ffcf4a; }
+.journal-guide-title { font-size: 14px; font-weight: 700; color: #ffcf4a; }
+.journal-guide-place { font-size: 11px; }
+.journal-steps { margin: 2px 0 4px; padding-left: 18px; font-size: 12px; line-height: 1.35; }
+.journal-steps li { margin: 3px 0; }
+.journal-guide-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 5px; }
+.journal-guide-actions .btn { padding: 6px 9px; font-size: 11px; min-height: 32px; }
+.journal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 5px; overflow: hidden; }
+.journal-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; }
+.journal-row .info { min-width: 0; }
+.journal-row .info b { font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.journal-row .info .sub { font-size: 10px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.journal-row.active { border-color: #ffcf4a; background: rgba(255,207,74,.12); }
+.journal-row.done .info b { color: #5fe08a; }
+.journal-track-btn { flex: none; padding: 4px 7px; font-size: 10px; min-height: 28px; }
+.panel.journal-panel .menu-foot { flex: none; display: flex; justify-content: flex-end; padding-top: 6px; border-top: 1px solid #33475c; }
+@media (max-width: 720px) {
+  .journal-grid { grid-template-columns: 1fr; }
+  .journal-list { grid-template-columns: 1fr; }
+}
+@media (max-height: 620px) {
+  .journal-steps { font-size: 11px; }
+  .journal-row .info .sub { -webkit-line-clamp: 1; }
+}

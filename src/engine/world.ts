@@ -241,6 +241,13 @@ export class World {
         this.addBox(0x5b3a21, undefined, true, cx - 0.42, 0.85, cz, 0.14, 1.7, 0.2);
         this.addBox(0x5b3a21, undefined, true, cx + 0.42, 0.85, cz, 0.14, 1.7, 0.2);
         this.addBox(0x5b3a21, undefined, true, cx, 1.72, cz, 0.98, 0.18, 0.24);
+        // Glowing lanterns + floating beacon make cave entrances easy to spot from the path.
+        const beacon = this.map.region === 'ember' ? 0xff8a3d : this.map.region === 'frostpeak' ? 0x7fd4e8 : 0x5fe08a;
+        const glow = { emissive: beacon, rough: 0.2 };
+        for (const dx of [-0.42, 0.42]) {
+          this.addBox(0x8fd3ff, glow, false, cx + dx, 1.9, cz, 0.18, 0.26, 0.18);
+        }
+        this.addBox(beacon, glow, false, cx, 2.18, cz, 0.28, 0.28, 0.28, Math.PI / 4, 0, Math.PI / 4);
         break;
       }
       case 'S': {

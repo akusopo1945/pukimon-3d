@@ -1043,9 +1043,7 @@ class Game {
           });
         },
         onClose: () => this.closeMenu(),
-        onJournal: () => {
-          if (this.state) this.overlays.showJournal(this.state, () => this.closeMenu());
-        },
+        onJournal: () => this.openJournal(),
         onBox: () => {
           if (this.state) {
             this.overlays.showBox(
@@ -1243,11 +1241,18 @@ class Game {
   }
 
   private openJournal(): void {
-    if (this.mode !== 'world' || !this.state) return;
-    this.mode = 'menu';
-    this.keys.clear();
-    this.overlays.setPrompt(null);
-    this.overlays.showJournal(this.state, () => this.closeMenu());
+    if (!this.state) return;
+    if (this.mode !== 'menu') {
+      this.mode = 'menu';
+      this.keys.clear();
+      this.overlays.setPrompt(null);
+    }
+    this.overlays.showJournal(
+      this.state,
+      () => this.closeMenu(),
+      (id) => this.fastTravel(id),
+      () => { this.closeMenu(); this.openMap(); },
+    );
   }
 
   private openMap(): void {

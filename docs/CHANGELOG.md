@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.8.0 — Guided Journal & cave discoverability
+
+- **Active Journal (`src/game/guide.ts`, `src/ui/overlays.ts`, `src/style.css`):** new single source of truth for all 20 main checklist entries and 11 side quests, each with concrete step-by-step directions, objective coordinates and a recommended Fast Travel target. Journal is now tabbed (Main / Side Quests) with a pinned Active Guide panel, `Track` button per entry, `Fast Travel`, `Show on Map`, and `Stop Tracking`. Tracked objective persists in `localStorage`.
+- **Objective & warp markers (`src/ui/overlays.ts`):** TAB map now labels every warp destination, renders cave doors and cave warps in orange (vs blue gates), adds `Cave` and `Objective` legend entries, and draws a red ring/diamond marker at the tracked objective when on the same map.
+- **World signposting (`src/data/worldgen.ts`, `src/data/dungeons.ts`, `src/engine/world.ts`):** added Mosswood → Mossy Cave and Ember Ridge → Ember Mine signposts, extended Miner Darto / Scout Nela / Guide Toma / Scout Eira dialogs to point at the glowing east door, and gave every 3D cave door `D` glowing lanterns plus a floating beacon colored by region.
+- **Localization / PWA:** 64 new EN/ID/JV strings (guide steps, signs, dialogs, UI labels) with regression keys in `tests/run.ts`; Credits version 2.8.0; service worker cache `pukimon3d-v40`.
+
 ## v2.7.2 — No-scroll world map
 
 - **Map (`src/ui/overlays.ts`, `src/style.css`):** TAB map now uses a 2-column layout (canvas left, legend + Fast Travel right) sized to `dvh`, with Fast Travel as compact 2–4 column tiles and a pinned Close button. No vertical scroll on desktop, mobile, or landscape.

@@ -169,6 +169,7 @@ export function generateMosswood(): MapDef {
   const signs: SignDef[] = [
     { x: 33, z: 61, text: 'MOSS-WOOD — East: Ember Ridge. South: Palmwind Town.' },
     { x: 61, z: 29, text: 'Thick canopy ahead. Keep to the path.' },
+    { x: 36, z: 43, text: 'MOSSY CAVE — South branch from the central trail.' },
   ];
   const hidden = [
     { x: 34, z: 50, item: 'orb' as const, amount: 2 },
@@ -244,7 +245,7 @@ export function generateEmber(): MapDef {
       x: 33,
       z: 45,
       color: 0x7a6a5a,
-      dialog: ['Lava pools are too hot to cross.', 'Emberhorn love the warm stones near them.'],
+      dialog: ['Lava pools are too hot to cross.', 'Emberhorn love the warm stones near them.', 'Ember Mine is up the west branch from the main ridge path.'],
     },
     {
       id: 'shrine_ember',
@@ -260,6 +261,7 @@ export function generateEmber(): MapDef {
   const signs: SignDef[] = [
     { x: 3, z: 31, text: 'EMBER RIDGE — West: Mosswood. South: Tidal Shore.' },
     { x: 33, z: 61, text: 'Watch for lava. The path is safe.' },
+    { x: 24, z: 31, text: 'EMBER MINE — West branch off the main ridge path.' },
   ];
   const hidden = [
     { x: 31, z: 45, item: 'orb' as const, amount: 2 },

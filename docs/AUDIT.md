@@ -1,6 +1,6 @@
-# Audit Implementasi — PUKIMON 3D v2.7.2
+# Audit Implementasi — PUKIMON 3D v2.8.0
 
-Tanggal audit: 2027-01-02 (diperbarui untuk v2.7.2)
+Tanggal audit: 2027-01-02 (diperbarui untuk v2.8.0)
 Cakupan: seluruh `src/`, `public/`, `docs/`, `README.md`, `index.html`, `.github/workflows/`.
 Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data dan perilaku aktual.
 
@@ -21,6 +21,7 @@ Metode: pembacaan kode langsung + cross-check klaim dokumentasi terhadap data da
 | Penambahan v2.7.0 | Main menu grid 2 kolom + toggle bahasa cepat, 3 kartu slot sejajar, Settings 4 tab, Pause Menu 6 tab dengan Resume pinned; seluruh panel menu tanpa scroll | `src/ui/overlays.ts`, `src/style.css`, `src/i18n.ts` |
 | Penambahan v2.7.1 | Layar pembuka "Press SPACE or click anywhere to continue" sebelum Main Menu, sekaligus membuka audio (autoplay unlock) | `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/i18n.ts` |
 | Penambahan v2.7.2 | Peta dunia (TAB) tanpa scroll: layout 2 kolom, canvas menyesuaikan `dvh`, Fast Travel 2–4 kolom, tombol Close di-pin | `src/ui/overlays.ts`, `src/style.css` |
+| Penambahan v2.8.0 | Journal panduan aktif (`Track`/langkah demi langkah/Fast Travel/penanda objective), label warp & legenda Cave di peta TAB, papan petunjuk + dialog NPC ke pintu gua, beacon 3D bercahaya di pintu `D` | `src/game/guide.ts`, `src/ui/overlays.ts`, `src/main.ts`, `src/style.css`, `src/data/worldgen.ts`, `src/data/dungeons.ts`, `src/engine/world.ts` |
 
 ## 2. Belum terealisasi (roadmap / non-goal)
 
